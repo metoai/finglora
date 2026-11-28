@@ -1,8 +1,20 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Check, Copy, Share2, Maximize2, MessageCircle } from 'lucide-react';
+import { X, Check, Copy, Share2, Maximize2, ArrowUpRight } from 'lucide-react';
 import { SimpleTechSummary } from '@/lib/services/share-look';
+import { SocialBrandIcon, type SocialBrand } from './SocialBrandIcon';
+
+const SOCIAL_APPS: { name: SocialBrand; colors: string; website?: string }[] = [
+  { name: 'WhatsApp', colors: 'bg-[#128547] text-white' },
+  { name: 'Telegram', colors: 'bg-[#147DB5] text-white' },
+  { name: 'Instagram', colors: 'bg-[#C32AA3] text-white', website: 'https://www.instagram.com/direct/inbox/' },
+  { name: 'Messenger', colors: 'bg-[#0866FF] text-white', website: 'https://www.facebook.com/messages/' },
+  { name: 'Facebook', colors: 'bg-[#0866FF] text-white', website: 'https://www.facebook.com/' },
+  { name: 'Snapchat', colors: 'bg-[#FFFC00] text-black', website: 'https://www.snapchat.com/web/' },
+  { name: 'TikTok', colors: 'bg-[#171717] text-white', website: 'https://www.tiktok.com/' },
+  { name: 'X', colors: 'bg-black text-white', website: 'https://x.com/messages' },
+];
 
 export interface ShowToTechModalProps {
   isOpen: boolean;
@@ -23,31 +35,53 @@ export function ShowToTechModal({
   shareUrl,
   onShareClick,
 }: ShowToTechModalProps) {
-  const [copied, setCopied] = useState(false);
   const [containFit, setContainFit] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<{
+    success: boolean;
+    destination?: { name: SocialBrand; website: string };
+  } | null>(null);
 
   if (!isOpen || !imageUrl) return null;
 
-  const techNoteText = [
+  const handleClose = () => {
+    setCopyStatus(null);
+    onClose();
+  };
+
+  const techNotes = [
     `Hi! Here is the manicure look I'd like for my appointment:`,
     `Look: ${summary.title}`,
     `• Shape: ${summary.shape} (${summary.length} length)`,
     `• Finish: ${summary.finish}`,
     `• Technique: ${summary.technique}`,
     ...(summary.colors.length > 0 ? [`• Shades: ${summary.colors.join(', ')}`] : []),
-    ...(shareUrl ? [`Preview & salon spec: ${shareUrl}`] : []),
   ].join('\n');
 
+  const techNoteText = shareUrl ? `${techNotes}\nPreview & salon spec: ${shareUrl}` : techNotes;
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(techNoteText)}`;
+  const telegramUrl = shareUrl
+    ? `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(techNotes)}`
+    : undefined;
 
-  const handleCopyTechNotes = async () => {
+  const handleCopyTechNotes = async (destination?: { name: SocialBrand; website: string }) => {
     try {
       await navigator.clipboard.writeText(techNoteText);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      setCopyStatus({ success: true, destination });
     } catch {
-      // ignore clipboard errors
+      setCopyStatus({ success: false, destination });
     }
+  };
+
+  const handleShareMore = async () => {
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: summary.title, text: techNoteText });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+    await handleCopyTechNotes();
   };
 
   const showMiniInspo = Boolean(inspoImageUrl && inspoImageUrl !== imageUrl);
@@ -75,7 +109,10 @@ export function ShowToTechModal({
             {onShareClick && (
               <button
                 type="button"
-                onClick={onShareClick}
+                onClick={() => {
+                  setCopyStatus(null);
+                  onShareClick();
+                }}
                 className="w-9 h-9 rounded-full bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 flex items-center justify-center shadow-2xs transition cursor-pointer active:scale-95"
                 title="Share Look"
                 aria-label="Share Look"
@@ -85,7 +122,7 @@ export function ShowToTechModal({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="w-9 h-9 rounded-full bg-stone-900 hover:bg-stone-800 text-white flex items-center justify-center shadow-xs transition cursor-pointer active:scale-95"
               title="Close"
               aria-label="Close"
@@ -187,25 +224,89 @@ export function ShowToTechModal({
           </div>
         </div>
 
-        {/* Bottom High-Contrast Actions: 1-Tap WhatsApp + Copy + Done */}
-        <footer className="space-y-2 pb-2">
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full h-11 rounded-2xl bg-[#168A47] hover:bg-[#13743C] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition active:scale-95"
-          >
-            <MessageCircle className="w-4 h-4 shrink-0" />
-            <span>Send to Nail Tech on WhatsApp</span>
-          </a>
+        <footer className="space-y-3 pb-2">
+          <section aria-labelledby="tech-share-heading" className="space-y-2 rounded-2xl border border-stone-200 bg-white p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id="tech-share-heading" className="text-sm font-semibold text-stone-900">Send to Nail Tech</h3>
+              <button
+                type="button"
+                onClick={handleShareMore}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-berry-dark hover:bg-berry-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+              >
+                <Share2 aria-hidden="true" className="size-3.5" />
+                More Apps
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1">
+              {SOCIAL_APPS.map(({ name, colors, website }) => {
+                const href = name === 'WhatsApp' ? whatsappUrl : name === 'Telegram' ? telegramUrl : undefined;
+                const className = 'flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-stone-700 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry';
+                const content = (
+                  <>
+                    <span className={`grid size-9 place-items-center rounded-xl ${colors}`}>
+                      <SocialBrandIcon brand={name} className="size-5" />
+                    </span>
+                    <span>{name}</span>
+                  </>
+                );
+
+                return href ? (
+                  <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={className}>
+                    {content}
+                  </a>
+                ) : (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => website ? void handleCopyTechNotes({ name, website }) : void handleShareMore()}
+                    className={className}
+                  >
+                    {content}
+                  </button>
+                );
+              })}
+            </div>
+
+            {copyStatus && (
+              <div className="space-y-2 rounded-xl bg-berry-soft p-2.5 text-xs text-stone-700">
+                <p role="status">
+                  {copyStatus.success
+                    ? copyStatus.destination ? `Notes copied. Paste them into a chat in ${copyStatus.destination.name}.` : 'Tech notes copied.'
+                    : 'Select and copy the tech notes below.'}
+                </p>
+                {!copyStatus.success && (
+                  <textarea
+                    aria-label="Tech notes"
+                    readOnly
+                    value={techNoteText}
+                    rows={4}
+                    onFocus={(event) => event.currentTarget.select()}
+                    className="w-full select-text rounded-lg border border-stone-200 bg-white p-2 text-xs"
+                  />
+                )}
+                {copyStatus.destination && (
+                  <a
+                    href={copyStatus.destination.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 font-semibold text-berry-dark hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+                  >
+                    Open {copyStatus.destination.name}
+                    <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                  </a>
+                )}
+              </div>
+            )}
+          </section>
 
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={handleCopyTechNotes}
+              onClick={() => void handleCopyTechNotes()}
               className="h-11 rounded-2xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-900 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer active:scale-95"
             >
-              {copied ? (
+              {copyStatus?.success && !copyStatus.destination ? (
                 <>
                   <Check className="w-4 h-4 text-emerald-600" />
                   <span>Notes Copied</span>
@@ -220,7 +321,7 @@ export function ShowToTechModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="h-11 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center transition cursor-pointer active:scale-95 shadow-xs"
             >
               Done

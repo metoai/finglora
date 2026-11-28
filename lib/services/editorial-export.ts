@@ -1,3 +1,5 @@
+import { TRYON_BRAND_JPEG_BASE64, TRYON_BRAND_JPEG_HEADER } from '@/lib/tryon-image-brand';
+
 /**
  * Editorial Export Service for Finglora
  * Generates high-resolution branded images with luxury Finglora branding
@@ -20,15 +22,18 @@ export interface BrandedImageResult {
 /**
  * Loads any local/data/remote image safely for HTMLCanvasElement rendering without CORS cache taint.
  */
-async function loadImageForCanvas(imageUrl: string): Promise<HTMLImageElement> {
+async function loadImageForCanvas(imageUrl: string) {
   let objectUrlToRevoke: string | null = null;
   let resolvedSrc = imageUrl;
+  let hasBranding = imageUrl.startsWith(`data:image/jpeg;base64,${TRYON_BRAND_JPEG_BASE64}`);
 
-  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://') || imageUrl.startsWith('blob:')) {
     try {
       const res = await fetch(imageUrl, { mode: 'cors', credentials: 'omit' });
       if (res.ok) {
         const blob = await res.blob();
+        const header = new Uint8Array(await blob.slice(0, TRYON_BRAND_JPEG_HEADER.length).arrayBuffer());
+        hasBranding = String.fromCharCode(...header) === TRYON_BRAND_JPEG_HEADER;
         objectUrlToRevoke = URL.createObjectURL(blob);
         resolvedSrc = objectUrlToRevoke;
       }
@@ -48,7 +53,7 @@ async function loadImageForCanvas(imageUrl: string): Promise<HTMLImageElement> {
       img.onerror = () => reject(new Error('Failed to load image for export'));
       img.src = resolvedSrc;
     });
-    return img;
+    return { img, hasBranding };
   } finally {
     if (objectUrlToRevoke) {
       // Delay revocation slightly so browser decoder retains bitmap cleanly
@@ -102,7 +107,7 @@ export async function generateBrandedEditorialImage(
     storyAspect = false,
   } = options;
 
-  const img = await loadImageForCanvas(imageUrl);
+  const { img, hasBranding } = await loadImageForCanvas(imageUrl);
 
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -127,7 +132,12 @@ export async function generateBrandedEditorialImage(
     let sx = 0;
     let sy = 0;
 
-    if (imgAspect > targetAspect) {
+    if (hasBranding) {
+      const scale = Math.min(canvas.width / sWidth, canvas.height / sHeight);
+      const width = sWidth * scale;
+      const height = sHeight * scale;
+      ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    } else if (imgAspect > targetAspect) {
       sWidth = img.naturalHeight * targetAspect;
       sx = (img.naturalWidth - sWidth) / 2;
     } else {
@@ -135,7 +145,9 @@ export async function generateBrandedEditorialImage(
       sy = (img.naturalHeight - sHeight) / 2;
     }
 
-    ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+    if (!hasBranding) {
+      ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+    }
   } else {
     // Natural aspect ratio (scaled up to high-res min 1080px width)
     const scale = baseWidth / (img.naturalWidth || 1080);
@@ -144,75 +156,68 @@ export async function generateBrandedEditorialImage(
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   }
 
-  const w = canvas.width;
-  const h = canvas.height;
+  if (!hasBranding) {
+    const { img: logo } = await loadImageForCanvas('/assets/finglora-calligraphic-wordmark.png');
+    const w = canvas.width;
+    const h = canvas.height;
 
-  // Subtle Luxury Editorial Finglora Watermark
-  const badgeHeight = Math.max(54, Math.round(w * 0.056));
-  const flowerSize = Math.round(badgeHeight * 0.52);
-  const titleSize = Math.round(badgeHeight * 0.42);
-  const domainSize = Math.round(badgeHeight * 0.31);
+    // Subtle Luxury Editorial Finglora Watermark
+    const badgeHeight = Math.max(54, Math.round(w * 0.056));
+    const logoHeight = Math.round(badgeHeight * 0.72);
+    const logoWidth = logoHeight * logo.naturalWidth / logo.naturalHeight;
+    const domainSize = Math.round(badgeHeight * 0.31);
 
-  ctx.font = `600 ${titleSize}px "Playfair Display", Georgia, serif`;
-  const titleWidth = ctx.measureText('Finglora').width;
+    ctx.font = `500 ${domainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const domainWidth = ctx.measureText('finglora.com').width;
+    const dotWidth = ctx.measureText('·').width;
 
-  ctx.font = `500 ${domainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const domainWidth = ctx.measureText('finglora.com').width;
-  const dotWidth = ctx.measureText('·').width;
+    const gap = Math.round(badgeHeight * 0.18);
+    const padX = Math.round(badgeHeight * 0.42);
+    const totalContentWidth = logoWidth + gap + dotWidth + gap + domainWidth;
+    const badgeWidth = Math.round(totalContentWidth + padX * 2);
 
-  const gap = Math.round(badgeHeight * 0.18);
-  const padX = Math.round(badgeHeight * 0.42);
-  const totalContentWidth = flowerSize + gap + titleWidth + gap + dotWidth + gap + domainWidth;
-  const badgeWidth = Math.round(totalContentWidth + padX * 2);
+    // Position: centered at bottom with comfortable margin (above story safe zone when in 9:16)
+    const badgeX = Math.round((w - badgeWidth) / 2);
+    const badgeY = storyAspect
+      ? h - badgeHeight - 140
+      : h - badgeHeight - Math.round(w * 0.042);
 
-  // Position: centered at bottom with comfortable margin (above story safe zone when in 9:16)
-  const badgeX = Math.round((w - badgeWidth) / 2);
-  const badgeY = storyAspect
-    ? h - badgeHeight - 140
-    : h - badgeHeight - Math.round(w * 0.042);
+    ctx.save();
 
-  ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.strokeStyle = 'rgba(24, 20, 22, 0.12)';
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
 
-  ctx.fillStyle = 'rgba(20, 16, 18, 0.72)';
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.lineWidth = 1.5;
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 3;
+    drawRoundedRectPath(ctx, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight / 2);
+    ctx.fill();
+    ctx.stroke();
 
-  drawRoundedRectPath(ctx, badgeX, badgeY, badgeWidth, badgeHeight, badgeHeight / 2);
-  ctx.fill();
-  ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
 
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
+    const centerY = badgeY + badgeHeight / 2;
+    let curX = badgeX + padX;
 
-  const centerY = badgeY + badgeHeight / 2;
-  let curX = badgeX + padX;
+    ctx.drawImage(logo, curX, centerY - logoHeight / 2, logoWidth, logoHeight);
+    curX += logoWidth + gap;
 
-  ctx.fillStyle = '#E0246A';
-  ctx.font = `600 ${flowerSize}px serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('✿', curX, centerY);
-  curX += flowerSize + gap;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#78716c';
+    ctx.font = `500 ${domainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('·', curX, centerY);
+    curX += dotWidth + gap;
 
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `600 ${titleSize}px "Playfair Display", Georgia, serif`;
-  ctx.fillText('Finglora', curX, centerY);
-  curX += titleWidth + gap;
+    ctx.fillStyle = '#44403c';
+    ctx.font = `500 ${domainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('finglora.com', curX, centerY);
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-  ctx.font = `500 ${domainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillText('·', curX, centerY);
-  curX += dotWidth + gap;
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-  ctx.font = `500 ${domainSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillText('finglora.com', curX, centerY);
-
-  ctx.restore();
+    ctx.restore();
+  }
 
   const blob = await new Promise<Blob>((res, rej) => {
     canvas.toBlob(

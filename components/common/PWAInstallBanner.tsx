@@ -63,7 +63,7 @@ export default function PWAInstallBanner() {
       {/* Icon */}
       <div className="shrink-0 w-8 h-8 rounded-lg overflow-hidden bg-[#E0246A]/20 flex items-center justify-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/finglora_logo.png" alt="Finglora" className="w-7 h-7 object-contain" />
+        <img src="/assets/finglora-o-icon.png" alt="Finglora" className="w-7 h-7 object-contain" />
       </div>
 
       {/* Copy */}

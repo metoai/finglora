@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import ComparePollModal from '@/components/common/ComparePollModal';
 import {
   ArrowLeft,
   User,
   Check,
+  Columns2,
   Heart,
   ChevronRight,
   Bell,
@@ -258,6 +260,7 @@ export function ProfileView({
   const [fullscreenHistoryItem, setFullscreenHistoryItem] = useState<TryOnHistoryRecord | null>(null);
   const [shareHistoryItem, setShareHistoryItem] = useState<TryOnHistoryRecord | null>(null);
   const [techCardItem, setTechCardItem] = useState<TryOnHistoryRecord | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   const getMatchedHistoryDesign = (item: TryOnHistoryRecord) =>
     item.set_id
@@ -543,6 +546,34 @@ export function ProfileView({
 
         {/* History Grid or Empty State */}
         {tryOnHistory.length > 0 ? (
+          <>
+            {tryOnHistory.length >= 2 && (
+              <div className="flex items-center justify-between gap-3 bg-white rounded-2xl border border-stone-200/80 px-4 py-3 shadow-2xs">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#1F1A1C]">Can&apos;t decide between two looks?</p>
+                  <p className="text-xs text-stone-500 truncate">
+                    Create a side-by-side A vs B card for WhatsApp, iMessage, or IG Stories.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(true)}
+                  className="shrink-0 h-9 px-3.5 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-xs"
+                >
+                  <Columns2 className="w-3.5 h-3.5" />
+                  Ask Friends: A vs B
+                </button>
+              </div>
+            )}
+            <ComparePollModal
+              isOpen={compareOpen}
+              onClose={() => setCompareOpen(false)}
+              items={tryOnHistory.map((h) => ({
+                id: h.id,
+                imageUrl: h.image_url,
+                title: getMatchedHistoryDesign(h)?.title || 'Custom Look',
+              }))}
+            />
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
             {tryOnHistory.map((item) => (
               <div
@@ -649,6 +680,7 @@ export function ProfileView({
               </div>
             ))}
           </div>
+          </>
         ) : (
           /* Empty History State - Centered in viewport */
           <div className="w-full flex-1 flex items-center justify-center p-2">

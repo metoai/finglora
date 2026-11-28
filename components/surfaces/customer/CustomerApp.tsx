@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useId, useState, useEffect, useRef } from 'react';
 import { Home, Compass, Hand, Paintbrush, GalleryHorizontalEnd } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { ExploreDesignSet, Finger, NailDesign, NailShape, SkinTonePreset } from '@/types/nail';
 
 import { CustomerRoute, CustomerSidebar } from './CustomerSidebar';
@@ -17,6 +16,8 @@ import { ProfileView } from './ProfileView';
 import { PassportView } from './PassportView';
 import { getUserCreditStatus, useTryOnCredit } from '@/lib/services/credits';
 import { ProPaywallModal } from '@/components/common/ProPaywallModal';
+import ComparePollModal, { CompareLookItem } from '@/components/common/ComparePollModal';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export function CustomerApp({
   customerRoute,
@@ -183,12 +184,76 @@ export function CustomerApp({
   onCopyShareLink: () => void;
   onCustomerSignUpSubmit: () => void;
 }) {
+  const mobileNavMaskId = useId();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [isGuestFirstTry, setIsGuestFirstTry] = useState(false);
   const [aiCreationBaseImage, setAiCreationBaseImage] = useState<string | null>(null);
   const [autoApplyNonce, setAutoApplyNonce] = useState(0);
+  const [askFriendsOpen, setAskFriendsOpen] = useState(false);
+  const [askFriendsItems, setAskFriendsItems] = useState<CompareLookItem[]>([]);
+
+  const openAskFriends = async (overrideFirst?: { imageUrl: string; title: string }) => {
+    const items: CompareLookItem[] = [];
+    if (overrideFirst?.imageUrl) {
+      items.push({
+        id: `current-${Date.now()}`,
+        imageUrl: overrideFirst.imageUrl,
+        title: overrideFirst.title || 'Current Look',
+      });
+    } else if (synthesizedHandUrl) {
+      items.push({
+        id: 'current-synthesized',
+        imageUrl: synthesizedHandUrl,
+        title: activeSetName || 'Current Look',
+      });
+    }
+
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase
+          .from('try_on_history')
+          .select('id, image_url, set_id')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(12);
+        if (data) {
+          for (const row of data) {
+            if (items.some((x) => x.imageUrl === row.image_url)) continue;
+            const matched = row.set_id ? exploreDesigns.find((d) => d.id === row.set_id) : undefined;
+            items.push({
+              id: row.id,
+              imageUrl: row.image_url,
+              title: matched?.title || 'Custom Look',
+            });
+          }
+        }
+      }
+    } catch {
+      // Fallback gracefully to local/curated looks
+    }
+
+    // Ensure at least 2 looks are always available for comparison
+    const fallbacks: CompareLookItem[] = [
+      { id: 'sample-glazed', imageUrl: '/assets/tryon_glazed_pearl.jpg', title: 'Glazed Pearl' },
+      { id: 'sample-velvet', imageUrl: '/assets/tryon_rose_velvet.jpg', title: 'Rose Velvet' },
+      { id: 'sample-french', imageUrl: '/assets/tryon_french_micro.jpg', title: 'Micro French' },
+    ];
+    for (const fb of fallbacks) {
+      if (items.length >= 2) break;
+      if (!items.some((x) => x.imageUrl === fb.imageUrl)) {
+        items.push(fb);
+      }
+    }
+
+    setAskFriendsItems(items);
+    setAskFriendsOpen(true);
+  };
 
   const favoritesCount = exploreDesigns.filter((d) => d.isSaved).length;
 
@@ -210,6 +275,7 @@ export function CustomerApp({
 
   // Unified route navigation that resets inspo when entering tryon without explicit card selection
   const handleNavToRoute = (route: CustomerRoute) => {
+    setMobileMenuOpen(false);
     if (route === 'tryon') {
       setActivePhotoUrl?.('');
       setSynthesizedHandUrl?.(null);
@@ -248,6 +314,7 @@ export function CustomerApp({
           avatarUrl={userAvatarUrl}
           preferredShape={preferredShape}
           onExpandedChange={setIsSidebarExpanded}
+          onOpenAskFriends={() => openAskFriends()}
         />
       )}
 
@@ -263,6 +330,7 @@ export function CustomerApp({
           preferredShape={preferredShape}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
+          onOpenAskFriends={() => void openAskFriends()}
           onLogout={onLogout || onBrandClick}
         />
       </div>
@@ -318,7 +386,10 @@ export function CustomerApp({
               setAiStudioPrompt={setAiStudioPrompt}
               mobilePreview={mobilePreview}
               exploreDesigns={exploreDesigns}
-              onSelectExploreDesign={handlePickExploreDesign}
+              onSelectExploreDesign={(id) => {
+                setAutoApplyNonce(0);
+                onSelectExploreDesign(id);
+              }}
               onTuneVibeClick={onTuneVibeClick}
               onSelectFinger={() => {
                 setCustomerRoute('tryon');
@@ -333,6 +404,7 @@ export function CustomerApp({
                 setCustomerRoute('explore');
               }}
               onFavoritesClick={() => setCustomerRoute('favorites')}
+              onOpenAskFriends={() => openAskFriends()}
               onCreatePromptClick={(prompt) => {
                 setAiStudioPrompt(prompt);
                 setActiveSetName(prompt.slice(0, 32) || 'Custom AI Set');
@@ -493,6 +565,9 @@ export function CustomerApp({
                 setPaywallOpen(true);
               }}
               onSignUpClick={() => setCustomerRoute('signup')}
+              onOpenAskFriends={(img: string, title: string) =>
+                openAskFriends({ imageUrl: img, title })
+              }
               autoApplyNonce={autoApplyNonce}
             />
           )}
@@ -556,82 +631,101 @@ export function CustomerApp({
       </main>
       </div>
 
-      {/* Mobile Bottom Navigation - Modern Floating Capsule with Fluid Sliding Active Shape */}
+      {/* Mobile bottom navigation */}
       {(() => {
-        const activeNavTab: 'home' | 'tryon' | 'explore' | 'studio' | 'history' =
-          customerRoute === 'tryon' || customerRoute === 'upload'
-            ? 'tryon'
-            : customerRoute === 'explore'
-            ? 'explore'
-            : customerRoute === 'ai-create'
-            ? 'studio'
-            : customerRoute === 'history'
-            ? 'history'
-            : 'home';
+        const activeNavRoute = customerRoute === 'upload' ? 'tryon' : customerRoute;
 
         const mobileNavTabs: {
-          id: 'home' | 'tryon' | 'explore' | 'studio' | 'history';
           label: string;
           Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
           route: CustomerRoute;
         }[] = [
-          { id: 'home', label: 'Home', Icon: Home, route: 'home' },
-          { id: 'tryon', label: 'Try On', Icon: Hand, route: 'tryon' },
-          { id: 'explore', label: 'Explore', Icon: Compass, route: 'explore' },
-          { id: 'studio', label: 'Studio', Icon: Paintbrush, route: 'ai-create' },
-          { id: 'history', label: 'History', Icon: GalleryHorizontalEnd, route: 'history' },
+          { label: 'Try On', Icon: Hand, route: 'tryon' },
+          { label: 'Explore', Icon: Compass, route: 'explore' },
+          { label: 'Home', Icon: Home, route: 'home' },
+          { label: 'Studio', Icon: Paintbrush, route: 'ai-create' },
+          { label: 'History', Icon: GalleryHorizontalEnd, route: 'history' },
         ];
+        const activeIndex = mobileNavTabs.findIndex(({ route }) => route === activeNavRoute);
+        const ActiveIcon = mobileNavTabs[activeIndex]?.Icon;
+        const activePosition = (Math.max(0, activeIndex) + 0.5) / mobileNavTabs.length;
 
         return (
           <nav
-            className={`${
-              mobilePreview ? 'flex' : 'flex md:hidden'
-            } fixed bottom-3 sm:bottom-4 inset-x-2 sm:inset-x-4 max-w-[440px] mx-auto z-40 h-[60px] items-center justify-between p-1.5 rounded-full bg-white/90 backdrop-blur-2xl border border-stone-200/90 shadow-[0_12px_36px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.04)] select-none`}
+            className={`${mobilePreview ? 'block' : 'block md:hidden'} fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] px-3 py-1.5`}
             aria-label="Mobile Navigation"
           >
-            <div className="relative w-full h-full flex items-center justify-between gap-1">
-              {mobileNavTabs.map((tab) => {
-                const isActive = activeNavTab === tab.id;
+            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full drop-shadow-[0_4px_10px_rgba(28,21,25,0.15)]">
+              <defs>
+                <clipPath id={`${mobileNavMaskId}-bounds`}>
+                  <rect width="100%" height="100%" rx="22" />
+                </clipPath>
+                <filter id={`${mobileNavMaskId}-outline`}>
+                  <feMorphology in="SourceAlpha" operator="erode" radius="1" result="inset" />
+                  <feComposite in="SourceGraphic" in2="inset" operator="out" />
+                </filter>
+                <mask id={mobileNavMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+                  <rect width="100%" height="100%" fill="white" />
+                  <path
+                    d="M-39-4H39V0C29 0 28 10 22 18C17 25 9 29 0 29C-9 29-17 25-22 18C-28 10-29 0-39 0Z"
+                    fill="black"
+                    className="motion-safe:transition-[transform,opacity] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{
+                      transformBox: 'view-box',
+                      transform: `translateX(calc(${activePosition * 100}% + ${12 - activePosition * 24}px))`,
+                      opacity: ActiveIcon ? 1 : 0,
+                    }}
+                  />
+                </mask>
+                <mask id={`${mobileNavMaskId}-edge`} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+                  <g filter={`url(#${mobileNavMaskId}-outline)`}>
+                    <rect width="100%" height="100%" rx="22" fill="white" mask={`url(#${mobileNavMaskId})`} />
+                  </g>
+                </mask>
+              </defs>
+              <rect width="100%" height="100%" rx="22" fill="white" mask={`url(#${mobileNavMaskId})`} />
+              <g mask={`url(#${mobileNavMaskId}-edge)`} clipPath={`url(#${mobileNavMaskId}-bounds)`}>
+                <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <foreignObject width="100" height="100">
+                    <div className="relative size-full overflow-hidden">
+                      <div className="mobile-nav-border-sweep" />
+                    </div>
+                  </foreignObject>
+                </svg>
+              </g>
+            </svg>
+            <div className="relative grid grid-cols-5">
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute left-0 top-0 z-10 flex w-1/5 justify-center motion-safe:transition-[transform,opacity] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  ActiveIcon ? 'opacity-100' : 'opacity-0'
+                }`}
+                style={{ transform: `translateX(${Math.max(0, activeIndex) * 100}%)` }}
+              >
+                <span className="grid size-11 -translate-y-[59%] place-items-center rounded-full bg-berry text-white shadow-sm">
+                  {ActiveIcon && <ActiveIcon className="size-5" strokeWidth={2.25} />}
+                </span>
+              </div>
+
+              {mobileNavTabs.map((tab, index) => {
+                const isActive = index === activeIndex;
 
                 return (
                   <button
-                    key={tab.id}
+                    key={tab.route}
                     type="button"
                     onClick={() => handleNavToRoute(tab.route)}
-                    className="relative flex-1 h-full flex flex-col items-center justify-center cursor-pointer select-none rounded-full py-1 group active:scale-95 transition-transform"
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`relative flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-pink-300 ${
+                      isActive ? 'font-semibold text-berry-dark' : 'text-stone-600 hover:text-stone-950'
+                    }`}
                   >
-                    {/* Modern Active Shape that Smoothly Glides with Spring Physics */}
-                    {isActive && (
-                      <motion.div
-                        layoutId="activeMobileBottomTabPill"
-                        className="absolute inset-0 bg-[#E0246A] rounded-full shadow-[0_4px_18px_rgba(224,36,106,0.38)] z-0"
-                        transition={{
-                          type: 'spring',
-                          stiffness: 440,
-                          damping: 32,
-                          mass: 0.7,
-                        }}
-                      />
-                    )}
-
-                    {/* Tab Icon & Label */}
-                    <div className="relative z-10 flex flex-col items-center justify-center gap-0.5 pointer-events-none">
-                      <tab.Icon
-                        className={`w-5 h-5 transition-colors duration-200 ${
-                          isActive ? 'text-white' : 'text-stone-400 group-hover:text-stone-700'
-                        }`}
-                        strokeWidth={isActive ? 2.25 : 1.75}
-                      />
-                      <span
-                        className={`text-[10px] tracking-tight leading-none transition-colors duration-200 ${
-                          isActive
-                            ? 'text-white font-semibold'
-                            : 'text-stone-500 font-medium group-hover:text-stone-800'
-                        }`}
-                      >
-                        {tab.label}
-                      </span>
-                    </div>
+                    <tab.Icon
+                      aria-hidden="true"
+                      className={`size-[18px] motion-safe:transition-opacity motion-safe:duration-150 ${isActive ? 'opacity-0' : 'opacity-100'}`}
+                      strokeWidth={1.75}
+                    />
+                    <span className="leading-tight">{tab.label}</span>
                   </button>
                 );
               })}
@@ -647,6 +741,13 @@ export function CustomerApp({
         onSuccess={() => setPaywallOpen(false)}
         isGuestFirstTry={isGuestFirstTry}
         onSignUpClick={() => setCustomerRoute('signup')}
+      />
+
+      {/* Global Ask Friends Compare Modal */}
+      <ComparePollModal
+        isOpen={askFriendsOpen}
+        onClose={() => setAskFriendsOpen(false)}
+        items={askFriendsItems}
       />
     </div>
   );

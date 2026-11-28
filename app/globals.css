@@ -1076,6 +1076,31 @@ button {
   }
 }
 
+.mobile-nav-border-sweep {
+  position: absolute;
+  inset: -25%;
+  background: conic-gradient(
+    from -70deg,
+    transparent 0deg,
+    #f9a8d4 12deg,
+    #e0246a 27deg,
+    #be185d 37deg,
+    transparent 51deg
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-nav-border-sweep {
+    animation: mobile-nav-border-sweep 5.5s linear infinite;
+  }
+}
+
+@keyframes mobile-nav-border-sweep {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /* Modern Periodic AR Laser Scan Animation (1 sweep down & up every 10 seconds) */
 @keyframes modernLaserScan {
   0% {

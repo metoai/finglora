@@ -495,7 +495,7 @@ export function AiCreationView({
                 setZoomImageUrl(currentTryOnImage);
                 setIsZoomOpen(true);
               }}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102 cursor-pointer"
+              className={`w-full h-full cursor-pointer ${currentTryOnImage === originalBareHandPhoto ? 'object-cover' : 'object-contain'}`}
               title="Click to zoom in"
             />
 
@@ -615,7 +615,7 @@ export function AiCreationView({
                                   setZoomImageUrl(msg.imageUrl || null);
                                   setIsZoomOpen(true);
                                 }}
-                                className="w-full h-full object-cover cursor-pointer group-hover:scale-102 transition duration-300"
+                                className="w-full h-full object-contain cursor-pointer"
                               />
 
                               <div className="absolute top-2.5 left-2.5">

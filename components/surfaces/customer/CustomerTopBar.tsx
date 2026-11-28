@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Home,
   Compass,
@@ -16,6 +16,7 @@ import {
   Check,
   LogOut,
   GalleryHorizontalEnd,
+  Columns2,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { signOutUser } from '@/lib/services/auth';
@@ -26,6 +27,7 @@ export interface CustomerTopBarProps {
   currentRoute: CustomerRoute;
   onNavigate: (route: CustomerRoute) => void;
   onBrandClick: () => void;
+  onOpenAskFriends: () => void;
   onLogout?: () => void;
   favoritesCount?: number;
   userName?: string;
@@ -39,6 +41,7 @@ export function CustomerTopBar({
   currentRoute,
   onNavigate,
   onBrandClick,
+  onOpenAskFriends,
   favoritesCount = 0,
   userName = 'Flora',
   avatarUrl = null,
@@ -85,11 +88,6 @@ export function CustomerTopBar({
     Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
     badge?: number;
   }[] = [
-    { id: 'home', label: 'Home', Icon: Home },
-    { id: 'tryon', label: 'Try On', Icon: Hand },
-    { id: 'history', label: 'Try-On History', Icon: GalleryHorizontalEnd },
-    { id: 'explore', label: 'Explore', Icon: Compass },
-    { id: 'ai-create', label: 'AI Studio', Icon: Paintbrush },
     {
       id: 'favorites',
       label: 'Saved',
@@ -109,6 +107,30 @@ export function CustomerTopBar({
 
   const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuPanelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const dismissOutside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (mobileMenuButtonRef.current?.contains(target) || mobileMenuPanelRef.current?.contains(target)) return;
+      setMobileMenuOpen(false);
+    };
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMobileMenuOpen(false);
+      mobileMenuButtonRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', dismissOnEscape);
+    };
+  }, [mobileMenuOpen, setMobileMenuOpen]);
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false);
 
   interface TopBarNotification {
@@ -372,82 +394,97 @@ export function CustomerTopBar({
 
             {/* Mobile Menu Toggle Button */}
             <button
+              ref={mobileMenuButtonRef}
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="w-9 h-9 rounded-full bg-white border border-[#F0DFE4] text-[#18181B] hover:text-[#E0246A] hover:border-[#E0246A] flex items-center justify-center transition shadow-2xs cursor-pointer active:scale-95"
+              className={`grid size-10 cursor-pointer place-items-center rounded-[14px] border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry motion-safe:transition-transform motion-safe:active:scale-95 ${
+                mobileMenuOpen ? 'border-berry bg-berry text-white' : 'border-stone-200 bg-white text-stone-800 hover:bg-pink-50 hover:text-berry-dark'
+              }`}
               aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls={mobileMenuOpen ? 'mobile-navigation-dropdown' : undefined}
             >
               {mobileMenuOpen ? (
-                <X className="w-4 h-4 text-[#18181B]" />
+                <X aria-hidden="true" className="size-4" />
               ) : (
-                <Menu className="w-4 h-4 text-[#18181B]" />
+                <Menu aria-hidden="true" className="size-4" />
               )}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Mobile Dropdown Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-[#F0DFE4] px-4 py-3 space-y-1 shadow-lg animate-in fade-in slide-in-from-top-1 duration-150">
+        <nav
+          id="mobile-navigation-dropdown"
+          ref={mobileMenuPanelRef}
+          aria-label="More navigation"
+          className="absolute right-3 top-full mt-2 w-72 max-w-[calc(100%-1.5rem)] max-h-[calc(100dvh-9rem)] space-y-1 overflow-y-auto rounded-[24px] border border-stone-200 bg-white p-2 shadow-[0_12px_36px_rgba(28,21,25,0.14)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150 md:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenAskFriends();
+            }}
+            className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[17px] bg-berry-soft px-2.5 text-left text-sm font-semibold text-berry-dark hover:bg-pink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-[11px_11px_7px_7px] bg-berry text-white">
+              <Columns2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            </span>
+            <span className="flex-1">Ask Friends</span>
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </button>
+
           {allDrawerItems.map(({ id, label, Icon, badge }) => {
-            const active =
-              currentRoute === id ||
-              (id === 'tryon' && (currentRoute === 'tryon' || currentRoute === 'upload')) ||
-              (id === 'ai-create' && currentRoute === 'ai-create');
+            const active = currentRoute === id;
 
             return (
               <button
                 key={id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   onNavigate(id);
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full h-10 px-3 rounded-xl text-xs font-medium transition flex items-center justify-between cursor-pointer ${
-                  active
-                    ? 'bg-[#FDE8EF] text-[#E0246A] font-semibold'
-                    : 'text-stone-800 hover:text-[#E0246A] hover:bg-stone-50'
+                className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 text-left text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry ${
+                  active ? 'bg-pink-50 text-berry-dark' : 'text-stone-800 hover:bg-stone-50'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4" strokeWidth={active ? 2 : 1.75} />
-                  <span>{label}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {badge !== undefined && (
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-[#FDE8EF] text-[#E0246A] font-semibold">
-                      {badge}
-                    </span>
-                  )}
-                  <ChevronRight
-                    className={`w-3.5 h-3.5 ${
-                      active ? 'text-[#E0246A]' : 'text-stone-400'
-                    }`}
-                  />
-                </div>
+                <span className={`grid size-8 shrink-0 place-items-center rounded-[11px_11px_7px_7px] ${
+                  active ? 'bg-pink-100' : 'bg-stone-100 text-stone-600'
+                }`}>
+                  <Icon aria-hidden="true" className="size-4" strokeWidth={active ? 2 : 1.75} />
+                </span>
+                <span className="flex-1">{label}</span>
+                {badge !== undefined && (
+                  <span className="rounded-full bg-berry-soft px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-berry-dark">
+                    {badge}
+                  </span>
+                )}
+                <ChevronRight aria-hidden="true" className="size-4 text-stone-400" />
               </button>
             );
           })}
 
-          {/* Sign Out Button in Mobile Menu */}
-          <div className="pt-1.5 mt-1 border-t border-stone-100">
+          <div className="border-t border-stone-100 pt-1">
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 setIsSignOutModalOpen(true);
               }}
-              className="w-full h-10 px-3 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50/70 transition flex items-center justify-between cursor-pointer active:scale-95"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 text-left text-sm font-medium text-rose-700 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
             >
-              <div className="flex items-center gap-2.5">
-                <LogOut className="w-4 h-4 text-rose-600" />
-                <span>Sign Out</span>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-rose-400" />
+              <span className="grid size-8 shrink-0 place-items-center">
+                <LogOut aria-hidden="true" className="size-4" />
+              </span>
+              <span className="flex-1">Sign Out</span>
+              <ChevronRight aria-hidden="true" className="size-4 text-rose-400" />
             </button>
           </div>
-        </div>
+        </nav>
       )}
 
     </header>

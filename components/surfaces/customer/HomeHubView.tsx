@@ -206,6 +206,7 @@ export function HomeHubView({
   onUploadClick,
   onExploreClick,
   onFavoritesClick,
+  onOpenAskFriends,
   onCreatePromptClick,
   customTryOnHandUrl,
   setCustomTryOnHandUrl,
@@ -221,7 +222,7 @@ export function HomeHubView({
   setAiStudioPrompt?: (prompt: string) => void;
   mobilePreview?: boolean;
   exploreDesigns?: ExploreDesignSet[];
-  onSelectExploreDesign?: (id: string) => void;
+  onSelectExploreDesign: (id: string) => void;
   onTuneVibeClick: () => void;
   onSelectFinger: (fk: Finger) => void;
   onTryOnClick: () => void;
@@ -229,6 +230,7 @@ export function HomeHubView({
   onUploadClick: () => void;
   onExploreClick?: (query?: string) => void;
   onFavoritesClick?: () => void;
+  onOpenAskFriends?: () => void;
   onCreatePromptClick?: (prompt: string) => void;
   customTryOnHandUrl?: string | null;
   setCustomTryOnHandUrl?: (url: string | null) => void;
@@ -300,7 +302,7 @@ export function HomeHubView({
   };
 
   const handleGenerate = (suggestion?: string) => {
-    const text = (suggestion || promptText || typingText || 'Glazed Pearl Chrome Almond').trim();
+    const text = (suggestion ?? promptText).trim() || 'Glazed Pearl Chrome Almond';
     setAiStudioPrompt?.(text);
     if (onCreatePromptClick) {
       onCreatePromptClick(text);
@@ -624,87 +626,89 @@ export function HomeHubView({
         </div>
       </div>
 
-      {/* 4. Curated Inspiration - Minimal Header */}
-      <div className="space-y-3">
+      <section aria-labelledby="home-inspiration-heading" className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <div>
-            <h2 className="text-sm sm:text-base font-semibold text-stone-900 tracking-tight">
-              Inspiration
-            </h2>
-          </div>
-
+          <h2 id="home-inspiration-heading" className="text-sm font-semibold tracking-tight text-stone-900 sm:text-base">
+            Inspiration
+          </h2>
           {onExploreClick && (
             <button
               type="button"
               onClick={() => onExploreClick()}
-              className="text-xs font-semibold text-[#E0246A] hover:text-[#BE185D] inline-flex items-center gap-0.5 cursor-pointer transition active:scale-95 py-1 px-2 rounded-lg hover:bg-pink-50"
+              className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-berry-dark hover:bg-berry-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
             >
-              <span>See All</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              See All
+              <ChevronRight aria-hidden="true" className="size-3.5" />
             </button>
           )}
         </div>
 
-        {/* Featured Editorial Manicure Cards - Generous Large Cards */}
         <div
           ref={carouselRef}
-          className="flex gap-3.5 sm:gap-5 overflow-x-auto scrollbar-none py-2 px-1 snap-x snap-mandatory scroll-smooth"
+          className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 scrollbar-none sm:gap-4"
         >
           {displayedLooks.map((look, idx) => (
-            <div
+            <button
               key={look.id}
-              onClick={() => {
-                onSelectExploreDesign?.(look.id);
-                onTryOnClick();
-              }}
-              className="group relative rounded-2xl sm:rounded-3xl overflow-hidden bg-stone-100 shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-end aspect-[3/4.2] w-[230px] xs:w-[250px] sm:w-[280px] lg:w-[320px] shrink-0 snap-start"
+              type="button"
+              aria-label={`Try on ${look.title}`}
+              onClick={() => onSelectExploreDesign(exploreDesigns?.length ? look.id : look.photoUrl)}
+              className="group relative h-60 w-[68%] shrink-0 snap-start overflow-hidden rounded-2xl bg-stone-100 text-left shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry sm:h-72 sm:w-56"
             >
               <img
                 src={look.photoUrl}
-                alt={look.title}
-                loading={idx < 4 ? 'eager' : 'lazy'}
+                alt=""
+                loading={idx < 2 ? 'eager' : 'lazy'}
                 decoding="async"
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                className="absolute inset-0 h-full w-full object-cover"
               />
-
-              {/* Gradient Scrim */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-
-              {/* Top Category Badge */}
-              <div className="absolute top-3 left-3 sm:top-3.5 sm:left-3.5 z-10">
-                <span className="px-2.5 sm:px-3 py-1 rounded-full bg-black/55 backdrop-blur-md text-white text-[10px] sm:text-[11px] font-semibold capitalize border border-white/15 shadow-2xs">
-                  {look.displayCategory}
+              <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
+              <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2 py-1 text-[10px] font-semibold capitalize text-stone-800">
+                {look.displayCategory}
+              </span>
+              <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 text-white">
+                <span className="min-w-0">
+                  <span className="block line-clamp-2 text-sm font-semibold leading-tight">{look.title}</span>
+                  <span className="mt-1 block text-[11px] capitalize text-white/80">{look.shape} · {look.finish}</span>
                 </span>
-              </div>
-
-              {/* Bottom Details & 1-Tap Try On */}
-              <div className="relative z-10 p-3 sm:p-4 space-y-2 sm:space-y-2.5">
-                <div>
-                  <h4 className="text-white text-sm sm:text-base font-semibold leading-tight drop-shadow-md line-clamp-1 group-hover:text-pink-100 transition-colors">
-                    {look.title}
-                  </h4>
-                  <p className="text-[11px] sm:text-xs text-stone-200 mt-0.5 capitalize">
-                    {look.shape} · {look.finish}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectExploreDesign?.(look.id);
-                    onTryOnClick();
-                  }}
-                  className="w-full h-9 sm:h-10 rounded-xl sm:rounded-2xl bg-white hover:bg-stone-50 text-stone-900 text-xs sm:text-[13px] font-bold shadow-md hover:shadow-lg flex items-center justify-center gap-1.5 sm:gap-2 transition active:scale-95 cursor-pointer"
-                >
-                  <Hand className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#E0246A]" strokeWidth={2} />
-                  <span>{customTryOnHandUrl ? 'Try on Hand' : 'Try On'}</span>
-                </button>
-              </div>
-            </div>
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-berry-dark">
+                  <ArrowRight className="size-4" />
+                </span>
+              </span>
+            </button>
           ))}
         </div>
-      </div>
+      </section>
+
+      {onOpenAskFriends && (
+        <button
+          type="button"
+          onClick={onOpenAskFriends}
+          className="group flex w-full min-h-20 items-center gap-3 rounded-2xl border border-stone-200 bg-white px-3 py-2 text-left hover:border-pink-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+        >
+          <span aria-hidden="true" className="flex shrink-0 gap-1 rounded-xl bg-berry-soft p-1">
+            {[
+              { label: 'A', image: '/assets/tryon_glazed_pearl.webp' },
+              { label: 'B', image: '/assets/tryon_rose_velvet.webp' },
+            ].map(({ label, image }) => (
+              <span key={label} className="relative block h-12 w-8 overflow-hidden rounded-lg bg-pink-100">
+                <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" />
+                <span className="absolute bottom-0.5 left-0.5 grid size-3.5 place-items-center rounded-full bg-white text-[8px] font-bold text-berry-dark">
+                  {label}
+                </span>
+              </span>
+            ))}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold leading-tight text-stone-900">Ask Friends</span>
+            <span className="mt-0.5 block text-xs leading-snug text-stone-600">Share two looks and let friends vote.</span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-berry-soft px-2.5 py-2 text-xs font-semibold text-berry-dark group-hover:bg-pink-100">
+            Compare
+            <ArrowRight aria-hidden="true" className="size-3.5" />
+          </span>
+        </button>
+      )}
 
       {/* 5. MODAL: SAVE HAND PHOTO (STRICT: 1ST = UPLOAD, 2ND = CAMERA) */}
       {isHandModalOpen && (

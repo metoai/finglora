@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ImagePlus,
-  RotateCcw,
   ArrowLeft,
   Share2,
   Heart,
@@ -18,6 +17,7 @@ import {
   Compass,
   Shuffle,
   ArrowRight,
+  Columns2,
 } from 'lucide-react';
 import { ExploreDesignSet, Finger, NailDesign, SkinTonePreset } from '@/types/nail';
 import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
@@ -113,6 +113,7 @@ export function TryOnView({
   onExploreClick,
   onCreditPaywall,
   onSignUpClick,
+  onOpenAskFriends,
   autoApplyNonce = 0,
 }: {
   tryOnMode?: 'camera' | 'upload' | 'sample';
@@ -157,6 +158,7 @@ export function TryOnView({
   onExploreClick?: () => void;
   onCreditPaywall?: (isGuestFirstTry: boolean) => void;
   onSignUpClick?: () => void;
+  onOpenAskFriends?: (imageUrl: string, title: string) => void;
   autoApplyNonce?: number;
 }) {
   const [savedToast, setSavedToast] = useState(false);
@@ -178,8 +180,10 @@ export function TryOnView({
 
   const [internalSynthesizedHandUrl, setInternalSynthesizedHandUrl] = useState<string | null>(null);
   const [uploadedCaptureUrl, setUploadedCaptureUrl] = useState<string | null>(null);
+  const activeResultRef = useRef<string | null>(null);
   const synthesizedHandUrl = propSynthesizedHandUrl !== undefined ? propSynthesizedHandUrl : internalSynthesizedHandUrl;
   const setSynthesizedHandUrl = (url: string | null) => {
+    activeResultRef.current = url;
     setInternalSynthesizedHandUrl(url);
     if (!url) setUploadedCaptureUrl(null);
     propSetSynthesizedHandUrl?.(url);
@@ -245,8 +249,7 @@ export function TryOnView({
 
   const handleResetInspoClick = () => {
     setIsLocallyCleared(true);
-    setInternalSynthesizedHandUrl(null);
-    propSetSynthesizedHandUrl?.(null);
+    setSynthesizedHandUrl(null);
     setTryOnView('before');
     if (typeof window !== 'undefined') {
       try {
@@ -265,8 +268,7 @@ export function TryOnView({
 
     if (chosen) {
       setIsLocallyCleared(false);
-      setInternalSynthesizedHandUrl(null);
-      propSetSynthesizedHandUrl?.(null);
+      setSynthesizedHandUrl(null);
       setTryOnView('before');
       if (typeof window !== 'undefined') {
         try {
@@ -370,8 +372,7 @@ export function TryOnView({
     synthInFlightRef.current = true;
     setIsSynthesizingHand(true);
     setSynthesisError(null);
-    setInternalSynthesizedHandUrl(null);
-    propSetSynthesizedHandUrl?.(null);
+    setSynthesizedHandUrl(null);
 
     try {
       const [handPayload, refPayload] = await Promise.all([
@@ -434,7 +435,7 @@ export function TryOnView({
           })
             .then((publicUrl) => {
               if (publicUrl && publicUrl.startsWith('https://')) {
-                setUploadedCaptureUrl(publicUrl);
+                if (activeResultRef.current === data.imageUrl) setUploadedCaptureUrl(publicUrl);
                 updateCachedTryOnPublicUrl(cacheKey, publicUrl);
               }
             })
@@ -496,8 +497,7 @@ export function TryOnView({
   // Whenever exiting Try-On, reset all generated state so user always starts fresh next time
   useEffect(() => {
     return () => {
-      setInternalSynthesizedHandUrl(null);
-      propSetSynthesizedHandUrl?.(null);
+      setSynthesizedHandUrl(null);
       setIsSynthesizingHand(false);
       setSynthesisError(null);
       setIsZoomOpen(false);
@@ -523,8 +523,7 @@ export function TryOnView({
 
   const handleRetake = () => {
     setCustomTryOnHandUrl(null);
-    setInternalSynthesizedHandUrl(null);
-    propSetSynthesizedHandUrl?.(null);
+    setSynthesizedHandUrl(null);
     try {
       localStorage.removeItem('finglora_custom_hand_photo');
       localStorage.removeItem('finglora_user_hand_photo');
@@ -637,7 +636,7 @@ export function TryOnView({
                     1 Free Guest Try-On
                   </span>
                 ) : (
-                  <div />
+                  <h2 className="text-sm font-semibold text-stone-900">Preview Your Look</h2>
                 )
               ) : (
                 /* Natural vs Manicure Pill Toggle */
@@ -703,7 +702,8 @@ export function TryOnView({
                 <button
                   type="button"
                   onClick={() => setIsZoomOpen(true)}
-                  className="w-8 h-8 rounded-full bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 shadow-2xs flex items-center justify-center cursor-pointer transition active:scale-95"
+                  className="size-11 rounded-full bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                  aria-label="Inspect fullscreen"
                   title="Inspect Fullscreen"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
@@ -724,15 +724,15 @@ export function TryOnView({
                   <div className="relative h-full rounded-xl sm:rounded-2xl overflow-hidden bg-white border border-stone-200/80 shadow-2xs flex items-center justify-center group/hand">
                     <img
                       src={handSourceImageUrl}
-                      alt="Your Hand"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover/hand:scale-102"
+                      alt={customTryOnHandUrl || capturedFrameUrl ? 'Your hand photo' : 'Studio sample hand'}
+                      className="w-full h-full object-cover"
                     />
 
                     {/* Top Badge: Your Hand */}
                     <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10">
                       <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/95 backdrop-blur-md text-stone-800 text-[9px] sm:text-[11px] font-semibold tracking-wide flex items-center gap-1 sm:gap-1.5 border border-stone-200/90 shadow-xs">
                         <Hand className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#E0246A]" />
-                        <span>{customTryOnHandUrl ? 'Your Hand' : 'Studio Hand'}</span>
+                        <span>{customTryOnHandUrl || capturedFrameUrl ? 'Your Hand' : 'Studio Hand'}</span>
                       </span>
                     </div>
                   </div>
@@ -742,11 +742,11 @@ export function TryOnView({
                     <img
                       src={effectiveInspoUrl}
                       alt={effectiveInspoTitle || 'Selected Inspo'}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover/inspo:scale-103"
+                      className="w-full h-full object-cover"
                     />
                     <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10">
                       <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[#E0246A] text-white text-[9px] sm:text-[11px] font-semibold tracking-wide flex items-center shadow-xs">
-                        <span>Picked Inspo</span>
+                        <span>Inspiration</span>
                       </span>
                     </div>
 
@@ -761,27 +761,15 @@ export function TryOnView({
                       <button
                         type="button"
                         onClick={handleAutoPickNextInspo}
-                        className="px-2.5 sm:px-3 py-1 sm:py-1 rounded-full bg-white/95 hover:bg-white text-stone-700 hover:text-stone-900 backdrop-blur-md text-[9px] sm:text-[10px] font-medium border border-stone-200/90 transition cursor-pointer active:scale-95 flex items-center gap-1 shadow-xs"
+                        className="min-h-11 px-3 rounded-xl bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium border border-stone-200 cursor-pointer flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                         title="Shuffle next inspiration"
                       >
                         <Shuffle className="w-2.5 h-2.5 text-[#E0246A]" />
-                        <span>Change Inspo</span>
+                        <span>Shuffle</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Center Floating "Apply" Badge / Action Button */}
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
-                    <button
-                      type="button"
-                      onClick={() => void handleSynthesizeHand(false)}
-                      className="group pointer-events-auto px-4 sm:px-6 py-2 sm:py-2.5 rounded-full bg-[#E0246A] hover:bg-[#CE1B5D] text-white ring-4 ring-white shadow-[0_4px_20px_rgba(224,36,106,0.4)] text-xs sm:text-sm font-semibold tracking-wide transition-all duration-200 active:scale-95 cursor-pointer flex items-center gap-1.5 hover:scale-105"
-                      title="Apply manicure inspiration to your hand"
-                    >
-                      <span>Apply</span>
-                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2.5} />
-                    </button>
-                  </div>
                 </div>
               ) : (
                 <>
@@ -791,13 +779,13 @@ export function TryOnView({
                       <img
                         src={handSourceImageUrl}
                         alt="Bare hand"
-                        className="absolute inset-0 w-full h-full object-cover"
+                        className="absolute inset-0 w-full h-full object-contain"
                       />
                       <img
                         src={synthesizedHandUrl}
                         alt="Virtual Try-On Viewport"
                         onClick={() => setIsZoomOpen(true)}
-                        className="tryon-wipe absolute inset-0 w-full h-full object-cover cursor-pointer"
+                        className="tryon-wipe absolute inset-0 w-full h-full object-contain cursor-pointer"
                       />
                       <div className="tryon-line absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_12px_rgba(255,255,255,0.8)] pointer-events-none">
                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white shadow-lg flex items-center justify-center">
@@ -818,7 +806,7 @@ export function TryOnView({
                       src={isSynthesizingHand ? handSourceImageUrl : displayedHandImage}
                       alt="Virtual Try-On Viewport"
                       onClick={() => setIsZoomOpen(true)}
-                      className="w-full h-full object-cover transition-transform duration-500 cursor-pointer"
+                      className={`w-full h-full cursor-pointer ${synthesizedHandUrl && !isSynthesizingHand ? 'object-contain' : 'object-cover'}`}
                       title="Click to zoom in"
                     />
                   )}
@@ -898,16 +886,21 @@ export function TryOnView({
                     </div>
                   )}
 
-                  {/* Floating Compare Button on bottom - only when a manicure is synthesized */}
+                  {/* Return to the hand and inspiration setup from the result. */}
                   {synthesizedHandUrl && !isSynthesizingHand && (
                     <div className="absolute bottom-3.5 inset-x-0 flex justify-center z-20 pointer-events-none">
                       <button
                         type="button"
-                        onClick={() => setTryOnView(tryOnView === 'after' ? 'before' : 'after')}
-                        className="pointer-events-auto px-4 py-1.5 rounded-full bg-white/95 hover:bg-white text-stone-900 text-xs font-semibold shadow-md flex items-center gap-1.5 cursor-pointer transition active:scale-95 border border-stone-200/60"
+                        onClick={() => {
+                          setSynthesizedHandUrl(null);
+                          setTryOnView('before');
+                          setSynthesisError(null);
+                          setIsRevealing(false);
+                        }}
+                        className="pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 shadow-sm hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                       >
-                        <RotateCcw className="w-3.5 h-3.5 text-[#E0246A]" />
-                        <span>{tryOnView === 'after' ? 'See Bare Hand' : 'View Manicure'}</span>
+                        <ArrowLeft aria-hidden="true" className="size-3.5" />
+                        Back to Try-On
                       </button>
                     </div>
                   )}
@@ -932,47 +925,34 @@ export function TryOnView({
             {/* Primary Action Dock */}
             {synthesizedHandUrl ? (
               <div className="space-y-2.5 pt-1">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onCustomizeWithAi) onCustomizeWithAi(displayedHandImage);
+                  }}
+                  className="h-12 w-full rounded-xl bg-[#E0246A] text-sm font-semibold text-white hover:bg-[#BE185D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                >
+                  Customize This Look
+                </button>
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setIsTechCardOpen(true)}
-                    className="h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition active:scale-95 cursor-pointer"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
                   >
-                    <Hand className="w-4 h-4 text-[#E0246A]" />
+                    <Hand aria-hidden="true" className="size-4 text-stone-500" />
                     <span>Show to Tech</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onCustomizeWithAi) {
-                        onCustomizeWithAi(displayedHandImage);
-                      }
-                    }}
-                    className="h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition active:scale-95 cursor-pointer"
-                  >
-                    <span>Customize in AI Studio →</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => changeRefInspoInputRef.current?.click()}
-                    className="h-10 px-3 rounded-xl bg-white hover:bg-stone-50 text-stone-800 border border-stone-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer hover:border-[#E0246A]/40"
-                  >
-                    <ImagePlus className="w-3.5 h-3.5 text-[#E0246A]" />
-                    <span>Upload Inspo</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleAutoPickNextInspo}
-                    className="h-10 px-3 rounded-xl bg-white hover:bg-stone-50 text-stone-800 border border-stone-200 text-xs font-medium inline-flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer"
-                  >
-                    <Shuffle className="w-3.5 h-3.5 text-[#E0246A]" />
-                    <span>Change Inspo</span>
-                  </button>
+                  {onOpenAskFriends && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAskFriends(displayedHandImage, effectiveInspoTitle || 'Custom Look')}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+                    >
+                      <Columns2 aria-hidden="true" className="size-4" />
+                      Ask Friends
+                    </button>
+                  )}
                 </div>
 
                 {creditSnapshot.isGuest && creditSnapshot.credits <= 0 && (
@@ -1000,31 +980,39 @@ export function TryOnView({
               </div>
             ) : (
               <div className="space-y-2.5 pt-1">
+                {hasActiveInspo && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSynthesizeHand(false)}
+                    disabled={isSynthesizingHand}
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-berry px-4 text-sm font-semibold text-white hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 lg:hidden"
+                  >
+                    {isSynthesizingHand ? 'Applying…' : 'Apply Manicure'}
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </button>
+                )}
                 <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                   <button
                     type="button"
                     onClick={() => setIsHandSourceModalOpen(true)}
-                    className="h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition active:scale-95 cursor-pointer"
+                    className="h-11 px-2 sm:px-4 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition active:scale-95 cursor-pointer"
                     title="Change Hand Photo"
                   >
-                    <UploadCloud className="w-4 h-4 shrink-0" />
+                    <UploadCloud aria-hidden="true" className="size-4 shrink-0 text-berry" />
                     <span className="truncate">{customTryOnHandUrl || capturedFrameUrl ? 'Change Hand' : 'Upload My Hand'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => changeRefInspoInputRef.current?.click()}
-                    className="h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-white hover:bg-stone-50 text-stone-800 border border-stone-200 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-2xs transition active:scale-95 cursor-pointer hover:border-[#E0246A]/40"
+                    className="h-11 px-2 sm:px-4 rounded-xl bg-white hover:bg-stone-50 text-stone-800 border border-stone-200 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                     title="Upload Inspiration Photo"
                   >
                     <ImagePlus className="w-4 h-4 text-[#E0246A] shrink-0" />
-                    <span className="truncate text-[#E0246A]">Upload Inspo</span>
+                    <span className="truncate">Upload Inspo</span>
                   </button>
                 </div>
 
-                {!customTryOnHandUrl && !capturedFrameUrl && (
-                  <HandPhotoGuidance variant="compact" />
-                )}
               </div>
             )}
           </div>
@@ -1236,6 +1224,17 @@ export function TryOnView({
                   </button>
                 </div>
 
+                {onOpenAskFriends && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenAskFriends(displayedHandImage, effectiveInspoTitle || 'Custom Look')}
+                    className="w-full h-10 rounded-xl bg-[#FFF5F8] hover:bg-[#FDE8EF] border border-[#E0246A]/30 text-[#E0246A] text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
+                  >
+                    <Columns2 className="w-4 h-4" strokeWidth={2.25} />
+                    <span>Ask Friends: A vs B</span>
+                  </button>
+                )}
+
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -1313,8 +1312,7 @@ export function TryOnView({
                           nails: design.nails,
                         });
                       } else {
-                        setInternalSynthesizedHandUrl(null);
-                        propSetSynthesizedHandUrl?.(null);
+                        setSynthesizedHandUrl(null);
                         setTryOnView('before');
                       }
                     }}
@@ -1374,8 +1372,7 @@ export function TryOnView({
             const dataUrl = await downscaleImageForVision(f, 1000, 0.85);
             const finalUrl = dataUrl || URL.createObjectURL(f);
             setCustomTryOnHandUrl(finalUrl);
-            setInternalSynthesizedHandUrl(null);
-            propSetSynthesizedHandUrl?.(null);
+            setSynthesizedHandUrl(null);
           }
         }}
       />
@@ -1391,8 +1388,7 @@ export function TryOnView({
             const dataUrl = await downscaleImageForVision(f, 1000, 0.85);
             const finalUrl = dataUrl || URL.createObjectURL(f);
             setIsLocallyCleared(false);
-            setInternalSynthesizedHandUrl(null);
-            propSetSynthesizedHandUrl?.(null);
+            setSynthesizedHandUrl(null);
             onSelectExploreDesign?.(finalUrl);
           }
         }}
@@ -1487,8 +1483,7 @@ export function TryOnView({
         onClose={() => setIsCameraModalOpen(false)}
         onCaptureHand={(dataUrl: string) => {
           setCustomTryOnHandUrl(dataUrl);
-          setInternalSynthesizedHandUrl(null);
-          propSetSynthesizedHandUrl?.(null);
+          setSynthesizedHandUrl(null);
           setIsCameraModalOpen(false);
         }}
       />

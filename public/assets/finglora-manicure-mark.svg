@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">Finglora manicure mark</title>
+  <g fill="#E50065">
+    <path fill-rule="evenodd" d="M48 3a45 45 0 1 0 0 90 45 45 0 0 0 0-90Zm0 6a39 39 0 1 1 0 78 39 39 0 0 1 0-78Z"/>
+    <path transform="translate(27 38) rotate(30)" d="M-8-7c0-6 3-10 8-10s8 4 8 10v1C3-9-3-9-8-6Zm0 7C-3-3 3-3 8 0v8c0 6-3 9-8 9s-8-3-8-9Z"/>
+    <path transform="translate(50 45) rotate(30)" d="M-10-9c0-7 4-11 10-11s10 4 10 11v2C4-11-4-11-10-7Zm0 8C-4-5 4-5 10-1v11c0 7-4 10-10 10s-10-3-10-10Z"/>
+    <path transform="translate(68 61) rotate(30)" d="M-8-6c0-6 3-9 8-9s8 3 8 9v1C3-8-3-8-8-5Zm0 7C-3-2 3-2 8 1v6c0 6-3 8-8 8s-8-2-8-8Z"/>
+  </g>
+</svg>

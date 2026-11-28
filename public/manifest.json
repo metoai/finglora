@@ -9,16 +9,22 @@
   "background_color": "#FCFAF8",
   "icons": [
     {
-      "src": "/assets/finglora_logo.png",
+      "src": "/assets/finglora-o-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/assets/finglora_logo.png",
+      "src": "/assets/finglora-o-icon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/finglora-o-icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "categories": ["lifestyle", "beauty"],

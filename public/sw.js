@@ -1,6 +1,6 @@
 // Finglora Service Worker — minimal offline shell
-const CACHE_NAME = 'finglora-v1';
-const PRECACHE = ['/', '/manifest.json', '/assets/finglora_logo.png'];
+const CACHE_NAME = 'finglora-v3';
+const PRECACHE = ['/', '/manifest.json', '/assets/finglora-o-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -19,11 +19,13 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Network-first for API routes, cache-first for assets
-  if (event.request.url.includes('/api/')) return;
-  event.respondWith(
-    caches.match(event.request).then((cached) =>
-      cached || fetch(event.request).catch(() => caches.match('/'))
-    )
-  );
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  if (event.request.mode === 'navigate') {
+    event.respondWith(fetch(event.request).catch(() => caches.match('/')));
+    return;
+  }
+
+  if (PRECACHE.includes(new URL(event.request.url).pathname)) {
+    event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request)));
+  }
 });

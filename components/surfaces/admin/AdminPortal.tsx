@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLogo } from '@/components/common/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import {
   Users,
@@ -555,9 +556,7 @@ export default function AdminPortal() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200/80 px-4 sm:px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link href="/" className="flex items-center gap-2">
-            <span className="font-serif font-bold text-lg tracking-wider text-[#E0246A]">
-              FINGLORA
-            </span>
+            <BrandLogo size="sm" />
             <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-semibold border border-stone-200">
               Admin
             </span>

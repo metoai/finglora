@@ -10,8 +10,7 @@ import {
   User,
   Settings,
   GalleryHorizontalEnd,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Columns2,
 } from 'lucide-react';
 import { Finger, NailDesign, NailShape } from '@/types/nail';
 import { BrandLogoIcon } from '@/components/common/BrandLogo';
@@ -40,6 +39,7 @@ export interface CustomerSidebarProps {
   activePhotoUrl?: string;
   nails?: Record<Finger, NailDesign>;
   onExpandedChange?: (expanded: boolean) => void;
+  onOpenAskFriends?: () => void;
 }
 
 export function CustomerSidebar({
@@ -50,6 +50,7 @@ export function CustomerSidebar({
   userName = 'Flora',
   avatarUrl = null,
   onExpandedChange,
+  onOpenAskFriends,
 }: CustomerSidebarProps) {
   const isHomeActive = currentRoute === 'home';
   const isExploreActive = currentRoute === 'explore';
@@ -261,6 +262,24 @@ export function CustomerSidebar({
             }`}
           >
             History
+          </span>
+        </button>
+
+        {/* Ask Friends */}
+        <button
+          type="button"
+          onClick={() => (onOpenAskFriends ? onOpenAskFriends() : onNavigate('history'))}
+          className="w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer text-stone-600 hover:text-stone-950 hover:bg-stone-100"
+          title="Ask Friends"
+          aria-label="Ask Friends"
+        >
+          <Columns2 className="w-5.5 h-5.5 shrink-0" strokeWidth={1.75} />
+          <span
+            className={`text-sm font-semibold whitespace-nowrap transition-opacity duration-150 ${
+              isHovered ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            Ask Friends
           </span>
         </button>
       </nav>

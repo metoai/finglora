@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   description: 'From inspiration on hands to your hands. Customize each nail, try it on, and share your Design Passport.',
   manifest: '/manifest.json',
   icons: {
-    icon: '/assets/finglora_logo.png',
-    apple: '/assets/finglora_logo.png',
+    icon: '/assets/finglora-o-icon.png',
+    apple: '/assets/finglora-o-icon-192.png',
   },
 };
 

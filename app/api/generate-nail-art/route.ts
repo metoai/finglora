@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getVerifiedRequestUser } from '@/lib/server/admin-auth';
+import { brandTryOnImage } from '@/lib/server/brand-tryon-image';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import {
   checkRateLimit,
@@ -273,6 +274,10 @@ STRICT PRESERVATION RULES:
         modelParts.push({ text: promptText });
       }
 
+      if (finalHandBase64) {
+        modelParts.push({ text: 'If the target photo already shows the small Finglora app wordmark on a white badge at bottom-left, omit that badge from the result. Finglora adds it after editing.' });
+      }
+
       return {
         contents: [{ role: 'user', parts: modelParts }],
         generationConfig: {
@@ -287,8 +292,8 @@ STRICT PRESERVATION RULES:
       mode,
       nailShape,
       prompt,
-      finalHandBase64 ? finalHandBase64.slice(0, 256) : handImageUrl || '',
-      finalReferenceBase64 ? finalReferenceBase64.slice(0, 256) : referenceImageUrl || '',
+      finalHandBase64 || handImageUrl || '',
+      finalReferenceBase64 || referenceImageUrl || '',
     ]);
 
     const vertexResult = await coalesceInFlight(dedupKey, () =>
@@ -324,7 +329,11 @@ STRICT PRESERVATION RULES:
       );
     }
 
-    // Atomically deduct authenticated credit ONLY after generation actually succeeded
+    const optimizedImageUrl = mode === 'hand-tryon'
+      ? await brandTryOnImage(imgPart.inlineData.data)
+      : await optimizeGeneratedImageOutput(imgPart.inlineData.data, imgPart.inlineData.mimeType || 'image/png');
+
+    // Deduct credit after the image is ready to return.
     let serverCreditStatus: { credits: number; isPro: boolean } | null = null;
     if (user && supabase && mode === 'hand-tryon') {
       try {
@@ -353,12 +362,6 @@ STRICT PRESERVATION RULES:
         // Proceed if RPC unavailable
       }
     }
-
-    // Compress bulky PNG -> crisp ~120KB mozjpeg (~10x faster download on mobile)
-    const optimizedImageUrl = await optimizeGeneratedImageOutput(
-      imgPart.inlineData.data,
-      imgPart.inlineData.mimeType || 'image/png'
-    );
 
     const response = NextResponse.json({
       success: true,

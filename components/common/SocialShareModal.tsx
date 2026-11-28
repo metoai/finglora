@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Check, Copy, Share2 } from 'lucide-react';
 import { SimpleTechSummary } from '@/lib/services/share-look';
+import { SocialBrandIcon } from './SocialBrandIcon';
 import { generateBrandedEditorialImage } from '@/lib/services/editorial-export';
 
 export interface SocialShareModalProps {
@@ -211,9 +212,7 @@ export function SocialShareModal({
             title="Share to Instagram"
           >
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z" />
-              </svg>
+              <SocialBrandIcon brand="Instagram" className="w-5 h-5 fill-current" />
             </div>
             <span className="text-[10px] font-medium text-stone-600">Instagram</span>
           </button>
@@ -225,9 +224,7 @@ export function SocialShareModal({
             title="Share to Telegram"
           >
             <div className="w-9 h-9 rounded-xl bg-[#229ED9] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-              <svg className="w-5 h-5 fill-current -translate-x-[1px]" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20.665 3.717l-17.73 6.837c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l.002.001-.314 4.692c.46 0 .663-.211.921-.46l2.211-2.15 4.599 3.397c.848.467 1.457.227 1.668-.785l3.019-14.228c.309-1.239-.473-1.8-1.282-1.434z" />
-              </svg>
+              <SocialBrandIcon brand="Telegram" className="w-5 h-5 fill-current -translate-x-[1px]" />
             </div>
             <span className="text-[10px] font-medium text-stone-600">Telegram</span>
           </button>
@@ -239,9 +236,7 @@ export function SocialShareModal({
             title="Share to WhatsApp"
           >
             <div className="w-9 h-9 rounded-xl bg-[#25D366] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m5.81 13.99c-.25.7-1.44 1.34-2.01 1.42-.52.08-1.18.11-1.91-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5.01-4.37-5.16-4.57-.15-.2-1.23-1.64-1.23-3.13 0-1.49.78-2.22 1.06-2.52.28-.3.61-.38.81-.38h.58c.19 0 .44-.07.68.52.25.6.86 2.09.93 2.24.08.15.13.33.03.53-.1.2-.15.33-.3.51-.15.17-.32.39-.45.52-.15.15-.31.31-.13.62.18.3.78 1.29 1.68 2.09 1.15 1.03 2.13 1.35 2.43 1.5.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.68-.15.28.1 1.76.83 2.06.98.3.15.5.23.58.35.08.13.08.73-.17 1.43z" />
-              </svg>
+              <SocialBrandIcon brand="WhatsApp" className="w-5 h-5 fill-current" />
             </div>
             <span className="text-[10px] font-medium text-stone-600">WhatsApp</span>
           </button>
@@ -253,9 +248,7 @@ export function SocialShareModal({
             title="Share to X"
           >
             <div className="w-9 h-9 rounded-xl bg-black flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-              </svg>
+              <SocialBrandIcon brand="X" className="w-4 h-4 fill-current" />
             </div>
             <span className="text-[10px] font-medium text-stone-600">X</span>
           </button>

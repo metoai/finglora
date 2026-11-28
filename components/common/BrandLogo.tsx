@@ -29,7 +29,7 @@ export function BrandLogoIcon({
 
   return (
     <img
-      src="/assets/finglora_logo.png"
+      src="/assets/finglora-o-icon.png"
       alt="Finglora emblem"
       className={`object-contain select-none shrink-0 transition-transform duration-200 group-hover:scale-105 ${dimMap} ${className}`}
       loading="eager"
@@ -54,10 +54,10 @@ export function BrandLogo({
 
   const isLight = variant === 'light';
 
-  const textSizes = {
-    sm: 'text-lg sm:text-xl',
-    md: 'text-xl sm:text-2xl',
-    lg: 'text-2xl sm:text-3xl',
+  const wordmarkSizes = {
+    sm: 'w-24 sm:w-28',
+    md: 'w-28 sm:w-32',
+    lg: 'w-36 sm:w-40',
   }[size];
 
   const displayedSubtitle = subtitle || (showWebsite ? websiteName : undefined);
@@ -68,17 +68,18 @@ export function BrandLogo({
       className={`inline-flex items-center gap-2.5 sm:gap-3 select-none group cursor-pointer transition-transform duration-200 hover:scale-[1.02] active:scale-98 ${className}`}
       aria-label="Finglora"
     >
-      {showIcon && <BrandLogoIcon size={size} variant={variant} />}
+      {!showText && showIcon && <BrandLogoIcon size={size} variant={variant} />}
       {showText && (
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5 leading-none">
-            <span
-              className={`font-serif font-medium tracking-tight transition-colors ${
-                isLight ? 'text-white' : 'text-[#18181B] group-hover:text-[#E0246A]'
-              } ${textSizes}`}
-            >
-              Finglora
-            </span>
+            <img
+              src="/assets/finglora-calligraphic-wordmark.png"
+              alt="Finglora"
+              width={2172}
+              height={724}
+              className={`h-auto shrink-0 object-contain ${wordmarkSizes} ${isLight ? 'rounded bg-white' : ''}`}
+              decoding="async"
+            />
             {badgeText && (
               <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-[#E0246A]/15 text-[#E0246A]">
                 {badgeText}
