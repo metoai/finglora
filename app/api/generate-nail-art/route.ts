@@ -180,6 +180,11 @@ export async function POST(request: Request) {
       const isV25 = model.includes('2.5');
       const modelParts: any[] = [];
 
+      const shapePhrase =
+        nailShape === 'match-reference' ? 'nail shape from IMAGE 1' : `${nailShape} look`;
+      const v25ShapePhrase =
+        nailShape === 'match-reference' ? 'matching IMAGE 1\'s' : `rounded ${nailShape}`;
+
       if (finalReferenceBase64 && finalHandBase64) {
         const detailNote =
           prompt && prompt !== 'Apply reference manicure to user hand'
@@ -202,7 +207,7 @@ Locate EVERY SINGLE ONE of the 5 fingernails visible in IMAGE 2 and paint ALL FI
 3. Middle fingernail
 4. Ring fingernail
 5. Pinky fingernail
-Even when index, middle, or ring fingers are curled inward or seen at a steep foreshortened angle, find each nail bed carefully and coat ALL 5 cleanly! Keep natural-to-neat rounded ${nailShape} salon gel overlays aligned strictly along each finger axis — NEVER attach oversized sideways triangular tips onto only outer nails.`,
+Even when index, middle, or ring fingers are curled inward or seen at a steep foreshortened angle, find each nail bed carefully and coat ALL 5 cleanly! Keep natural-to-neat ${v25ShapePhrase} salon gel overlays aligned strictly along each finger axis — NEVER attach oversized sideways triangular tips onto only outer nails.`,
           });
         } else {
           // Precision prompt for gemini-3.1-flash-image / gemini-3-pro-image (reference first, target hand last for aspect-ratio lock)
@@ -213,7 +218,7 @@ IMAGE 1 is ONLY the manicure design reference swatch.
 IMAGE 2 is the EXACT target photograph of the user's hand. Treat IMAGE 2 as an immutable base layer where ONLY the 5 fingernail plates are editable.
 
 TASK:
-Apply ONLY the nail polish colors, nail art patterns, finish, and ${nailShape} look from IMAGE 1 onto ALL FIVE fingernails of IMAGE 2, scaled strictly to fit IMAGE 2's natural slim nail bed width.${detailNote}
+Apply ONLY the nail polish colors, nail art patterns, finish, and ${shapePhrase} from IMAGE 1 onto ALL FIVE fingernails of IMAGE 2, scaled strictly to fit IMAGE 2's natural slim nail bed width.${detailNote}
 
 MANDATORY 5-FINGER COVERAGE & ALIGNMENT (CRITICAL):
 - Paint ALL 5 visible fingernails in IMAGE 2 individually from cuticle to tip: (1) Thumb, (2) Index, (3) Middle, (4) Ring, (5) Pinky — NEVER skip curled or foreshortened middle, index, or ring fingernails.

@@ -332,9 +332,14 @@ export function TryOnView({
     if (!sourceHand) return;
 
     const refSource = inspoOverride?.url || effectiveInspoUrl;
+    const isCustomInspo = !inspoOverride && !activeSample && Boolean(activePhotoUrl);
     const targetNails = inspoOverride?.nails || nails;
-    const targetShape = inspoOverride?.shape || targetNails.middle.shape;
-    const prompt = `Complete manicure with ${targetShape} shape: Thumb has ${targetNails.thumb.title}, Index has ${targetNails.index.title}, Middle has ${targetNails.middle.title}, Ring has ${targetNails.ring.title}, Pinky has ${targetNails.pinky.title}.`;
+    const targetShape = isCustomInspo
+      ? 'match-reference'
+      : inspoOverride?.shape || targetNails.middle.shape;
+    const prompt = isCustomInspo
+      ? 'Apply the exact manicure design, colors, per-finger pattern placement (including any accent nails), finish, and nail shape from IMAGE 1 onto IMAGE 2.'
+      : `Complete manicure with ${targetShape} shape: Thumb has ${targetNails.thumb.title}, Index has ${targetNails.index.title}, Middle has ${targetNails.middle.title}, Ring has ${targetNails.ring.title}, Pinky has ${targetNails.pinky.title}.`;
 
     const cacheKey = buildTryOnCacheKey({
       handSource: sourceHand,
