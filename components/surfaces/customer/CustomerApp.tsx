@@ -184,6 +184,7 @@ export function CustomerApp({
   onCustomerSignUpSubmit: () => void;
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [isGuestFirstTry, setIsGuestFirstTry] = useState(false);
   const [aiCreationBaseImage, setAiCreationBaseImage] = useState<string | null>(null);
@@ -246,6 +247,7 @@ export function CustomerApp({
           userName={userName}
           avatarUrl={userAvatarUrl}
           preferredShape={preferredShape}
+          onExpandedChange={setIsSidebarExpanded}
         />
       )}
 
@@ -267,8 +269,8 @@ export function CustomerApp({
 
       {/* Main Content Area */}
       <div
-        className={`flex-1 flex flex-col min-w-0 w-full ${
-          mobilePreview ? '' : 'md:pl-16'
+        className={`flex-1 flex flex-col min-w-0 w-full transition-all duration-200 ease-out ${
+          mobilePreview ? '' : isSidebarExpanded ? 'md:pl-52' : 'md:pl-16'
         } ${
           customerRoute === 'ai-create' ? 'h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] overflow-hidden' : ''
         }`}

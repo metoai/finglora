@@ -10,6 +10,8 @@ import {
   User,
   Settings,
   GalleryHorizontalEnd,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { Finger, NailDesign, NailShape } from '@/types/nail';
 import { BrandLogoIcon } from '@/components/common/BrandLogo';
@@ -37,6 +39,7 @@ export interface CustomerSidebarProps {
   activeSetName?: string;
   activePhotoUrl?: string;
   nails?: Record<Finger, NailDesign>;
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 export function CustomerSidebar({
@@ -46,6 +49,7 @@ export function CustomerSidebar({
   favoritesCount = 0,
   userName = 'Flora',
   avatarUrl = null,
+  onExpandedChange,
 }: CustomerSidebarProps) {
   const isHomeActive = currentRoute === 'home';
   const isExploreActive = currentRoute === 'explore';
@@ -64,44 +68,61 @@ export function CustomerSidebar({
       : 'FL';
 
   const [avatarLoadError, setAvatarLoadError] = React.useState(false);
+  const [isHovered, setIsHovered] = React.useState(false);
 
   React.useEffect(() => {
     setAvatarLoadError(false);
   }, [avatarUrl]);
 
+  React.useEffect(() => {
+    onExpandedChange?.(isHovered);
+  }, [isHovered, onExpandedChange]);
+
   return (
     <aside
-      className="hidden md:flex w-14 sm:w-16 flex-col fixed inset-y-0 left-0 bg-white border-r border-stone-200/60 py-3.5 justify-between items-center z-40 select-none"
+      className="hidden md:flex w-16 flex-col fixed inset-y-0 left-0 bg-white border-r border-stone-200/60 py-3.5 px-2.5 justify-between items-start z-40 select-none"
       aria-label="Studio Navigation"
     >
-      {/* Top: Brand Logo */}
-      <div className="flex flex-col items-center">
+      {/* Top: Brand Logo (fixed icon) */}
+      <div className="w-11 flex items-center justify-center">
         <button
           type="button"
           onClick={onBrandClick}
-          className="w-10 h-10 rounded-2xl bg-white hover:bg-stone-50 border border-stone-200/80 flex items-center justify-center transition-all cursor-pointer group active:scale-95 shadow-2xs p-1"
+          className="w-10 h-10 rounded-2xl bg-white hover:bg-stone-50 border border-stone-200/80 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs p-1"
           title="Finglora Home"
         >
           <BrandLogoIcon size="md" className="w-7 h-7" />
         </button>
       </div>
 
-      {/* Center: Reverted Finglora Studio Icons (Home, Explore, Try On, AI Studio, Saved) */}
-      <nav className="flex flex-col items-center gap-2">
+      {/* Center: Menu Bar (only this container expands on hover) */}
+      <nav
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        className={`flex flex-col gap-1.5 transition-all duration-200 ease-out overflow-hidden ${
+          isHovered
+            ? 'w-44 bg-white border border-stone-200/80 rounded-2xl shadow-xl p-1.5 -ml-1.5'
+            : 'w-11'
+        }`}
+      >
         {/* Home */}
         <button
           type="button"
           onClick={() => onNavigate('home')}
-          className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer relative group ${
+          className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isHomeActive
-              ? 'text-stone-950 font-bold bg-stone-100'
+              ? 'text-stone-950 font-semibold bg-stone-100'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Home"
           aria-label="Home"
         >
-          <Home className="w-5.5 h-5.5" strokeWidth={isHomeActive ? 2.25 : 1.75} />
-          <span className="absolute left-14 px-2.5 py-1 bg-stone-900 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150 shadow-md z-50">
+          <Home className="w-5.5 h-5.5 shrink-0" strokeWidth={isHomeActive ? 2.25 : 1.75} />
+          <span
+            className={`text-sm whitespace-nowrap transition-opacity duration-150 ${
+              isHovered ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
             Home
           </span>
         </button>
@@ -110,112 +131,147 @@ export function CustomerSidebar({
         <button
           type="button"
           onClick={() => onNavigate('explore')}
-          className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer relative group ${
+          className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isExploreActive
-              ? 'text-stone-950 font-bold bg-stone-100'
+              ? 'text-stone-950 font-semibold bg-stone-100'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Explore Manicures"
           aria-label="Explore Manicures"
         >
-          <Compass className="w-5.5 h-5.5" strokeWidth={isExploreActive ? 2.25 : 1.75} />
-          <span className="absolute left-14 px-2.5 py-1 bg-stone-900 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150 shadow-md z-50">
+          <Compass className="w-5.5 h-5.5 shrink-0" strokeWidth={isExploreActive ? 2.25 : 1.75} />
+          <span
+            className={`text-sm whitespace-nowrap transition-opacity duration-150 ${
+              isHovered ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
             Explore
           </span>
         </button>
 
-        {/* Try On (Reverted Hand Icon) */}
+        {/* Try On */}
         <button
           type="button"
           onClick={() => onNavigate('tryon')}
-          className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer relative group ${
+          className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isTryOnActive
-              ? 'text-[#E0246A] font-bold bg-[#FDE8EF]'
+              ? 'text-[#E0246A] font-semibold bg-[#FDE8EF]'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Virtual Try-On"
           aria-label="Virtual Try-On"
         >
-          <Hand className="w-5.5 h-5.5" strokeWidth={isTryOnActive ? 2.25 : 1.75} />
-          <span className="absolute left-14 px-2.5 py-1 bg-stone-900 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150 shadow-md z-50">
+          <Hand className="w-5.5 h-5.5 shrink-0" strokeWidth={isTryOnActive ? 2.25 : 1.75} />
+          <span
+            className={`text-sm whitespace-nowrap transition-opacity duration-150 ${
+              isHovered ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
             Try On
           </span>
         </button>
 
-        {/* AI Studio (Reverted Paintbrush Icon) */}
+        {/* AI Studio */}
         <button
           type="button"
           onClick={() => onNavigate('ai-create')}
-          className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer relative group ${
+          className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isStudioActive
-              ? 'text-stone-950 font-bold bg-stone-100'
+              ? 'text-stone-950 font-semibold bg-stone-100'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="AI Studio"
           aria-label="AI Studio"
         >
-          <Paintbrush className="w-5.5 h-5.5" strokeWidth={isStudioActive ? 2.25 : 1.75} />
-          <span className="absolute left-14 px-2.5 py-1 bg-stone-900 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150 shadow-md z-50">
+          <Paintbrush className="w-5.5 h-5.5 shrink-0" strokeWidth={isStudioActive ? 2.25 : 1.75} />
+          <span
+            className={`text-sm whitespace-nowrap transition-opacity duration-150 ${
+              isHovered ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
             AI Studio
           </span>
         </button>
 
-        {/* Saved (Reverted Heart Icon) */}
+        {/* Saved */}
         <button
           type="button"
           onClick={() => onNavigate('favorites')}
-          className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer relative group ${
+          className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer relative ${
             isFavoritesActive
-              ? 'text-stone-950 font-bold bg-stone-100'
+              ? 'text-stone-950 font-semibold bg-stone-100'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Saved Looks"
           aria-label="Saved Looks"
         >
-          <Heart
-            className="w-5.5 h-5.5"
-            strokeWidth={isFavoritesActive ? 2.25 : 1.75}
-            fill={isFavoritesActive ? 'currentColor' : 'none'}
-          />
+          <div className="relative shrink-0">
+            <Heart
+              className="w-5.5 h-5.5"
+              strokeWidth={isFavoritesActive ? 2.25 : 1.75}
+              fill={isFavoritesActive ? 'currentColor' : 'none'}
+            />
+            {favoritesCount > 0 && (
+              <span
+                className={`absolute -top-1.5 -right-1.5 px-1 min-w-3.5 h-3.5 rounded-full bg-[#E0246A] text-white text-[9px] font-bold flex items-center justify-center transition-opacity ${
+                  isHovered ? 'opacity-0' : 'opacity-100'
+                }`}
+              >
+                {favoritesCount}
+              </span>
+            )}
+          </div>
+          <span
+            className={`text-sm whitespace-nowrap transition-opacity duration-150 flex-1 text-left ${
+              isHovered ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            Saved
+          </span>
           {favoritesCount > 0 && (
-            <span className="absolute top-1 right-1 px-1 min-w-3.5 h-3.5 rounded-full bg-[#E0246A] text-white text-[9px] font-bold flex items-center justify-center">
+            <span
+              className={`px-1.5 py-0.5 rounded-full bg-[#E0246A] text-white text-[10px] font-bold transition-opacity duration-150 ${
+                isHovered ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
               {favoritesCount}
             </span>
           )}
-          <span className="absolute left-14 px-2.5 py-1 bg-stone-900 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150 shadow-md z-50">
-            Saved ({favoritesCount})
-          </span>
         </button>
 
-        {/* Try-On History (Camera Icon) */}
+        {/* Try-On History */}
         <button
           type="button"
           onClick={() => onNavigate('history')}
-          className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer relative group ${
+          className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isHistoryActive
-              ? 'text-stone-950 font-bold bg-stone-100'
+              ? 'text-stone-950 font-semibold bg-stone-100'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Try-On History"
           aria-label="Try-On History"
         >
           <GalleryHorizontalEnd
-            className="w-5.5 h-5.5"
+            className="w-5.5 h-5.5 shrink-0"
             strokeWidth={isHistoryActive ? 2.25 : 1.75}
           />
-          <span className="absolute left-14 px-2.5 py-1 bg-stone-900 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150 shadow-md z-50">
-            Try-On History
+          <span
+            className={`text-sm whitespace-nowrap transition-opacity duration-150 ${
+              isHovered ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            History
           </span>
         </button>
       </nav>
 
-      {/* Bottom: Profile & Settings */}
-      <div className="flex flex-col items-center gap-2">
+      {/* Bottom: Profile & Settings (fixed icons) */}
+      <div className="w-11 flex flex-col items-center gap-2">
         {/* User Profile */}
         <button
           type="button"
           onClick={() => onNavigate('profile')}
-          className={`w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-xs font-semibold transition cursor-pointer relative group border ${
+          className={`w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-xs font-semibold transition cursor-pointer border ${
             isProfileActive
               ? 'border-[#E0246A] ring-2 ring-[#E0246A]/20 bg-[#FDE8EF]'
               : 'border-stone-200 bg-stone-100 hover:border-stone-300'
@@ -234,23 +290,17 @@ export function CustomerSidebar({
           ) : (
             <span className="text-stone-700">{userInitials}</span>
           )}
-          <span className="absolute left-14 px-2.5 py-1 bg-stone-900 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150 shadow-md z-50">
-            Profile
-          </span>
         </button>
 
         {/* Settings */}
         <button
           type="button"
           onClick={() => onNavigate('profile')}
-          className="w-9 h-9 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-950 hover:bg-stone-100 transition cursor-pointer relative group"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-950 hover:bg-stone-100 transition cursor-pointer"
           title="Settings"
           aria-label="Settings"
         >
           <Settings className="w-5 h-5" strokeWidth={1.75} />
-          <span className="absolute left-14 px-2.5 py-1 bg-stone-900 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150 shadow-md z-50">
-            Settings
-          </span>
         </button>
       </div>
     </aside>
