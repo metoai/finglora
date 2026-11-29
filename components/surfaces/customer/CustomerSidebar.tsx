@@ -102,7 +102,7 @@ export function CustomerSidebar({
         onMouseLeave={() => setIsHovered(false)}
         className={`flex flex-col gap-1.5 transition-all duration-200 ease-out overflow-hidden ${
           isHovered
-            ? 'w-44 bg-white border border-stone-200/80 rounded-2xl shadow-xl p-1.5 -ml-1.5'
+            ? 'w-44 bg-[#E0246A] border border-[#BE185D]/30 rounded-2xl shadow-xl p-1.5 -ml-1.5'
             : 'w-11'
         }`}
       >
@@ -112,7 +112,11 @@ export function CustomerSidebar({
           onClick={() => onNavigate('home')}
           className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isHomeActive
-              ? 'text-stone-950 font-semibold bg-stone-100'
+              ? isHovered
+                ? 'text-[#E0246A] font-semibold bg-white shadow-2xs'
+                : 'text-stone-950 font-semibold bg-stone-100'
+              : isHovered
+              ? 'text-white/90 hover:text-white hover:bg-white/15'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Home"
@@ -134,7 +138,11 @@ export function CustomerSidebar({
           onClick={() => onNavigate('explore')}
           className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isExploreActive
-              ? 'text-stone-950 font-semibold bg-stone-100'
+              ? isHovered
+                ? 'text-[#E0246A] font-semibold bg-white shadow-2xs'
+                : 'text-stone-950 font-semibold bg-stone-100'
+              : isHovered
+              ? 'text-white/90 hover:text-white hover:bg-white/15'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Explore Manicures"
@@ -156,7 +164,11 @@ export function CustomerSidebar({
           onClick={() => onNavigate('tryon')}
           className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isTryOnActive
-              ? 'text-[#E0246A] font-semibold bg-[#FDE8EF]'
+              ? isHovered
+                ? 'text-[#E0246A] font-semibold bg-white shadow-2xs'
+                : 'text-[#E0246A] font-semibold bg-[#FDE8EF]'
+              : isHovered
+              ? 'text-white/90 hover:text-white hover:bg-white/15'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Virtual Try-On"
@@ -178,7 +190,11 @@ export function CustomerSidebar({
           onClick={() => onNavigate('ai-create')}
           className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isStudioActive
-              ? 'text-stone-950 font-semibold bg-stone-100'
+              ? isHovered
+                ? 'text-[#E0246A] font-semibold bg-white shadow-2xs'
+                : 'text-stone-950 font-semibold bg-stone-100'
+              : isHovered
+              ? 'text-white/90 hover:text-white hover:bg-white/15'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="AI Studio"
@@ -200,7 +216,11 @@ export function CustomerSidebar({
           onClick={() => onNavigate('favorites')}
           className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer relative ${
             isFavoritesActive
-              ? 'text-stone-950 font-semibold bg-stone-100'
+              ? isHovered
+                ? 'text-[#E0246A] font-semibold bg-white shadow-2xs'
+                : 'text-stone-950 font-semibold bg-stone-100'
+              : isHovered
+              ? 'text-white/90 hover:text-white hover:bg-white/15'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Saved Looks"
@@ -231,9 +251,9 @@ export function CustomerSidebar({
           </span>
           {favoritesCount > 0 && (
             <span
-              className={`px-1.5 py-0.5 rounded-full bg-[#E0246A] text-white text-[10px] font-bold transition-opacity duration-150 ${
-                isHovered ? 'opacity-100' : 'opacity-0'
-              }`}
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold transition-opacity duration-150 ${
+                isFavoritesActive ? 'bg-[#E0246A] text-white' : 'bg-white text-[#E0246A]'
+              } ${isHovered ? 'opacity-100' : 'opacity-0'}`}
             >
               {favoritesCount}
             </span>
@@ -246,7 +266,11 @@ export function CustomerSidebar({
           onClick={() => onNavigate('history')}
           className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
             isHistoryActive
-              ? 'text-stone-950 font-semibold bg-stone-100'
+              ? isHovered
+                ? 'text-[#E0246A] font-semibold bg-white shadow-2xs'
+                : 'text-stone-950 font-semibold bg-stone-100'
+              : isHovered
+              ? 'text-white/90 hover:text-white hover:bg-white/15'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Try-On History"
@@ -269,7 +293,11 @@ export function CustomerSidebar({
         <button
           type="button"
           onClick={() => (onOpenAskFriends ? onOpenAskFriends() : onNavigate('history'))}
-          className="w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer text-stone-600 hover:text-stone-950 hover:bg-stone-100"
+          className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
+            isHovered
+              ? 'text-white/90 hover:text-white hover:bg-white/15'
+              : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
+          }`}
           title="Ask Friends"
           aria-label="Ask Friends"
         >

@@ -234,7 +234,11 @@ export default function ComparePollModal({
       try {
         const isStory = format === 'story';
         const activeTheme = CARD_THEMES.find((t) => t.id === themeId) || CARD_THEMES[0];
-        const wordmark = loadImage('/assets/finglora-calligraphic-wordmark.png').catch(() => null);
+        const wordmarkSrc =
+          themeId === 'studio_noir'
+            ? '/assets/finglora-calligraphic-wordmark-light.png'
+            : '/assets/finglora-calligraphic-wordmark.png';
+        const wordmark = loadImage(wordmarkSrc).catch(() => null);
 
         if (themeId === 'studio' || themeId === 'studio_noir' || themeId === 'studio_pearl') {
           const tpl = STUDIO_TEMPLATES[themeId];
@@ -285,18 +289,10 @@ export default function ComparePollModal({
           );
           ctx.drawImage(templateImg, 0, 0, width, height);
           if (logoImg) {
-            // The original templates print their logo into the image.
-            const brandWidth = width * 0.52;
-            const brandHeight = width * 0.195;
-            const brandX = (width - brandWidth) / 2;
-            const brandY = width * 0.04;
-            const logoHeight = brandHeight * 0.7;
-            const logoWidth = logoHeight * logoImg.naturalWidth / logoImg.naturalHeight;
-            ctx.fillStyle = '#fff';
-            ctx.beginPath();
-            ctx.roundRect(brandX, brandY, brandWidth, brandHeight, brandHeight / 4);
-            ctx.fill();
-            ctx.drawImage(logoImg, (width - logoWidth) / 2, brandY + (brandHeight - logoHeight) / 2, logoWidth, logoHeight);
+            const logoHeight = width * (isStory ? 0.135 : 0.125);
+            const logoWidth = (logoHeight * logoImg.naturalWidth) / logoImg.naturalHeight;
+            const logoY = isStory ? height * 0.055 : height * 0.048;
+            ctx.drawImage(logoImg, (width - logoWidth) / 2, logoY, logoWidth, logoHeight);
           }
         } else {
           const [imgA, imgB, logoImg] = await Promise.all([
