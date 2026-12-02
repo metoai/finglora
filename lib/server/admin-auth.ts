@@ -22,6 +22,47 @@ export function getAdminRpcSecret(): string {
   return process.env.ADMIN_RPC_SECRET || '';
 }
 
+export function getSupabaseRpcCredentials(): { url: string; key: string } | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  )?.trim();
+  if (!url || !key) return null;
+  return { url, key };
+}
+
+/**
+ * Calls a Supabase PostgREST RPC from server code, preferring SUPABASE_SERVICE_ROLE_KEY
+ * when configured (both legacy JWT and modern `sb_secret_*` formats).
+ */
+export function callSupabaseServerRpc(
+  fnName: string,
+  body: Record<string, unknown>,
+  timeoutMs = 8000
+): Promise<Response> {
+  const creds = getSupabaseRpcCredentials();
+  if (!creds) {
+    return Promise.reject(new Error('Supabase RPC credentials are not configured'));
+  }
+
+  const headers: Record<string, string> = {
+    apikey: creds.key,
+    'Content-Type': 'application/json',
+  };
+  if (creds.key.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${creds.key}`;
+  }
+
+  return fetch(`${creds.url}/rest/v1/rpc/${fnName}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
 function timingSafeEqualsText(a: string, b: string): boolean {
   const hashA = crypto.createHash('sha256').update(a).digest();
   const hashB = crypto.createHash('sha256').update(b).digest();

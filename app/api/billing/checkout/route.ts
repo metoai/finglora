@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getVerifiedRequestUser } from '@/lib/server/admin-auth';
-import { checkRateLimit, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
+import { checkDistributedRateLimit, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { readBoundedJson } from '@/lib/server/read-json';
 import { dodoTestApi, getDodoTestConfig, getDodoOffer, signPurchase } from '@/lib/server/dodo-test-billing';
 
@@ -10,13 +10,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!isAllowedBrowserOrigin(request)) return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
+  if (!isAllowedBrowserOrigin(request, true)) return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
   const config = getDodoTestConfig();
   if (!config) return NextResponse.json({ error: 'Test checkout is unavailable.' }, { status: 503 });
 
   const user = await getVerifiedRequestUser();
   if (!user?.email) return NextResponse.json({ error: 'Sign in to open a test checkout.' }, { status: 401 });
-  if (!checkRateLimit(`dodo-test-checkout:${user.id}`, 10, 60_000).allowed) {
+  if (!(await checkDistributedRateLimit(`dodo-test-checkout:${user.id}`, 10, 60_000)).allowed) {
     return NextResponse.json({ error: 'Please wait before opening another checkout.' }, { status: 429 });
   }
 

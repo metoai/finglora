@@ -145,13 +145,14 @@ export async function uploadInspoPhoto(file: File, userId?: string): Promise<str
   const optimizedBlob = await optimizeImage(file);
 
   const cleanName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-  const path = `${userId || 'guest'}/${Date.now()}_${cleanName}`;
+  const uniqueSuffix = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  const path = `${userId || 'guest'}/${Date.now()}_${uniqueSuffix}_${cleanName}`;
 
   const { data, error } = await supabase.storage
     .from('hand-inspo-photos')
     .upload(path, optimizedBlob, {
       contentType: 'image/jpeg',
-      upsert: true,
+      upsert: false,
     });
 
   if (error) {
@@ -167,6 +168,36 @@ export async function uploadInspoPhoto(file: File, userId?: string): Promise<str
 }
 
 /**
+ * Uploads a dataUrl or Blob set cover photo to 'hand-inspo-photos' under the authenticated user's folder.
+ */
+export async function uploadSetPhoto(dataUrl: string, userId: string): Promise<string | null> {
+  if (!userId || !dataUrl.startsWith('data:image/')) return null;
+  try {
+    const supabase = getSupabaseBrowserClient();
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+    const uniqueSuffix = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+    const path = `${userId}/${Date.now()}_${uniqueSuffix}_set.${ext}`;
+
+    const { data, error } = await supabase.storage
+      .from('hand-inspo-photos')
+      .upload(path, blob, {
+        contentType: blob.type || 'image/jpeg',
+        upsert: false,
+      });
+
+    if (error || !data?.path) return null;
+    const { data: publicUrlData } = supabase.storage
+      .from('hand-inspo-photos')
+      .getPublicUrl(data.path);
+    return publicUrlData.publicUrl;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Uploads a webcam capture frame dataUrl to Supabase Storage bucket 'try-on-captures'
  */
 export async function uploadTryOnCapture(dataUrl: string, userId?: string): Promise<string> {
@@ -176,13 +207,14 @@ export async function uploadTryOnCapture(dataUrl: string, userId?: string): Prom
   const res = await fetch(dataUrl);
   const blob = await res.blob();
 
-  const path = `${userId || 'guest'}/${Date.now()}_frame.jpg`;
+  const uniqueSuffix = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  const path = `${userId || 'guest'}/${Date.now()}_${uniqueSuffix}_frame.jpg`;
 
   const { data, error } = await supabase.storage
     .from('try-on-captures')
     .upload(path, blob, {
       contentType: 'image/jpeg',
-      upsert: true,
+      upsert: false,
     });
 
   if (error) {
@@ -242,13 +274,14 @@ export async function uploadUserHandPhoto(
       }
     }
 
-    const path = `${effectiveUserId || 'guest'}/${Date.now()}_hand.jpg`;
+    const uniqueSuffix = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+    const path = `${effectiveUserId || 'guest'}/${Date.now()}_${uniqueSuffix}_hand.jpg`;
 
     const { data, error } = await supabase.storage
       .from('user-hands')
       .upload(path, blob, {
         contentType: 'image/jpeg',
-        upsert: true,
+        upsert: false,
       });
 
     if (error) {
@@ -273,13 +306,14 @@ export async function uploadUserHandPhoto(
 export async function uploadUserAvatar(file: File, userId: string): Promise<string> {
   const supabase = getSupabaseBrowserClient();
   const optimizedBlob = await optimizeImage(file, 512, 0.85);
-  const path = `${userId}/${Date.now()}_avatar.jpg`;
+  const uniqueSuffix = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  const path = `${userId}/${Date.now()}_${uniqueSuffix}_avatar.jpg`;
 
   const { data, error } = await supabase.storage
     .from('avatars')
     .upload(path, optimizedBlob, {
       contentType: 'image/jpeg',
-      upsert: true,
+      upsert: false,
     });
 
   if (error) {

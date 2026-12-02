@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getResendClient, DEFAULT_FROM_EMAIL, getLowCreditsEmailHtml } from '@/lib/services/email';
 import { getVerifiedRequestUser, verifyAdminRequest } from '@/lib/server/admin-auth';
+import { checkDistributedRateLimit, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
+import { readBoundedJson } from '@/lib/server/read-json';
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedBrowserOrigin(req, true)) {
+    return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
+  }
+
   try {
     const resend = getResendClient();
     if (!resend) {
@@ -12,24 +18,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const { email, name, remainingCredits } = body;
+    const body = await readBoundedJson(req, 4096).catch(() => null) as {
+      email?: unknown;
+      name?: unknown;
+      remainingCredits?: unknown;
+    } | null;
 
-    if (!email || typeof email !== 'string') {
+    const email = typeof body?.email === 'string' ? body.email : '';
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || cleanEmail.length > 254 || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(cleanEmail)) {
       return NextResponse.json(
-        { error: 'Email is required' },
+        { error: 'Valid email is required' },
         { status: 400 }
       );
     }
 
-    const credits = typeof remainingCredits === 'number' ? remainingCredits : 1;
-    const cleanEmail = email.trim().toLowerCase();
+    const rawCredits = body?.remainingCredits;
+    const credits =
+      typeof rawCredits === 'number' && Number.isInteger(rawCredits) && rawCredits >= 0 && rawCredits <= 10000
+        ? rawCredits
+        : 1;
+    const cleanName = typeof body?.name === 'string'
+      ? body.name.replace(/[\r\n]/g, ' ').trim().slice(0, 120)
+      : undefined;
 
     const adminAuth = await verifyAdminRequest(req);
     if (!adminAuth.authorized) {
       const user = await getVerifiedRequestUser();
       if (!user || user.email?.trim().toLowerCase() !== cleanEmail) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      const limit = await checkDistributedRateLimit(`low-credits-email:${user.id}`, 3, 60 * 60 * 1000);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many reminder emails. Please try again later.' },
+          { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+        );
       }
     }
 
@@ -38,14 +62,14 @@ export async function POST(req: NextRequest) {
       to: cleanEmail,
       subject: `Finglora — You have ${credits} try-on credit${credits === 1 ? '' : 's'} remaining`,
       html: getLowCreditsEmailHtml({
-        name,
+        name: cleanName,
         remainingCredits: credits,
       }),
     });
 
     if (error) {
       return NextResponse.json(
-        { error: error.message || 'Failed to send low credits email' },
+        { error: 'Failed to send low credits email' },
         { status: 500 }
       );
     }
@@ -55,9 +79,9 @@ export async function POST(req: NextRequest) {
       id: data?.id,
       message: 'Low credits email sent successfully',
     });
-  } catch (err: any) {
+  } catch {
     return NextResponse.json(
-      { error: err.message || 'Internal server error' },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

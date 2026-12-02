@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
-import { getVerifiedRequestUser } from '@/lib/server/admin-auth';
+import {
+  callSupabaseServerRpc,
+  getAdminRpcSecret,
+  getVerifiedRequestUser,
+} from '@/lib/server/admin-auth';
 import { readAiRequest, resolveAiImage } from '@/lib/server/ai-image-input';
 import { brandTryOnImage } from '@/lib/server/brand-tryon-image';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { MAX_MANICURE_PROMPT_LENGTH } from '@/lib/manicure-prompt';
 import {
-  checkRateLimit,
+  checkDistributedRateLimit,
   getClientIp,
   isAllowedBrowserOrigin,
 } from '@/lib/server/api-guard';
@@ -43,6 +47,21 @@ const noCredits = {
 };
 const creditUnavailable = { error: 'We couldn’t check your credits right now. Please try again.' };
 const generationUnavailable = { error: 'We couldn’t finish this manicure. Please try again.' };
+
+async function refundReservedTryOnCredit(userId: string) {
+  const adminSecret = getAdminRpcSecret();
+  if (!adminSecret) return;
+
+  try {
+    await callSupabaseServerRpc(
+      'admin_refund_tryon_credit',
+      { p_user_id: userId, p_admin_secret: adminSecret },
+      5000
+    );
+  } catch (err) {
+    console.error('[Finglora generate-nail-art] Credit refund failed:', err);
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -94,7 +113,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const guestIpRate = checkRateLimit(
+      const guestIpRate = await checkDistributedRateLimit(
         `gen:guest:ip:${clientIp}`,
         2,
         24 * 60 * 60 * 1000
@@ -113,7 +132,7 @@ export async function POST(request: Request) {
         );
       }
     } else {
-      const rate = checkRateLimit(`gen:user:${user.id}`, 25, 10 * 60 * 1000);
+      const rate = await checkDistributedRateLimit(`gen:user:${user.id}`, 25, 10 * 60 * 1000);
       if (!rate.allowed) {
         return NextResponse.json(
           {
@@ -203,72 +222,91 @@ Apply the manicure to every fingernail actually visible in the target, including
     ]);
 
     const result = await coalesceInFlight(dedupKey, async () => {
-      const supabase = user && mode === 'hand-tryon' ? await getSupabaseServerClient() : null;
-      let testCreditStatus: { credits: number; isPro: boolean } | null = null;
-      if (supabase) {
-        const { data: access, error } = await supabase.rpc('get_tryon_credit_access');
-        if (error || !access) return { status: 503, body: creditUnavailable };
+      const supabase = user ? await getSupabaseServerClient() : null;
+      let serverCreditStatus: { credits: number; isPro: boolean } | null = null;
+      let creditReserved = false;
+
+      if (supabase && user) {
+        const { data: access, error: accessError } = await supabase.rpc('get_tryon_credit_access');
+        if (accessError || !access) return { status: 503, body: creditUnavailable };
+
         if (access.unlimited_test) {
-          testCreditStatus = { credits: access.credits, isPro: access.is_pro };
-        } else if (access.credits <= 0) {
-          return { status: 402, body: noCredits };
+          serverCreditStatus = { credits: access.credits, isPro: access.is_pro };
+        } else {
+          // Atomically reserve 1 credit BEFORE calling Vertex AI so concurrent requests cannot race.
+          const { data: creditData, error } = await supabase.rpc('consume_tryon_credit');
+          if (error || typeof creditData?.allowed !== 'boolean' || typeof creditData.credits !== 'number') {
+            console.error('[Finglora generate-nail-art] Credit reservation failed:', error?.code || 'invalid response');
+            return { status: 503, body: creditUnavailable };
+          }
+          if (!creditData.allowed) return { status: 402, body: noCredits };
+          creditReserved = true;
+          serverCreditStatus = { credits: creditData.credits, isPro: Boolean(creditData.is_pro) };
         }
       }
 
-      const startedAt = Date.now();
-      const vertexResult = await executeVertexWithFailover({
-        candidateKeys,
-        candidateModels: ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-2.5-flash-image'],
-        timeoutMs: 26000,
-        totalTimeoutMs: 49000,
-        fallbackReserveMs: 18000,
-        body: buildGenerationBody(),
-        acceptResult: (json) => Boolean(getVertexImage(json)),
-      });
-      if (!vertexResult.ok) {
-        console.warn('[Finglora generate-nail-art] Provider did not finish:', {
-          status: vertexResult.status,
-          model: vertexResult.model,
-          durationMs: Date.now() - startedAt,
-          reason: vertexResult.error,
-          attempts: vertexResult.attempts,
+      try {
+        const startedAt = Date.now();
+        const vertexResult = await executeVertexWithFailover({
+          candidateKeys,
+          candidateModels: ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-2.5-flash-image'],
+          timeoutMs: 26000,
+          totalTimeoutMs: 49000,
+          fallbackReserveMs: 18000,
+          body: buildGenerationBody(),
+          acceptResult: (json) => Boolean(getVertexImage(json)),
         });
-        const status = vertexResult.status === 422 || vertexResult.status === 429 ? vertexResult.status : 502;
-        return {
-          status,
-          retryAfterSec: vertexResult.retryAfterSec,
-          body: { error: vertexResult.publicError, isRateLimit: vertexResult.isRateLimited },
-        };
-      }
-
-      const image = getVertexImage(vertexResult.json);
-      if (!image?.data) return { status: 502, body: generationUnavailable };
-      const optimizedImageUrl = mode === 'hand-tryon'
-        ? await brandTryOnImage(image.data)
-        : await optimizeGeneratedImageOutput(image.data, image.mimeType || 'image/png');
-
-      let serverCreditStatus = testCreditStatus;
-      if (supabase && !testCreditStatus) {
-        const { data: creditData, error } = await supabase.rpc('consume_tryon_credit');
-        if (error || typeof creditData?.allowed !== 'boolean' || typeof creditData.credits !== 'number') {
-          console.error('[Finglora generate-nail-art] Credit settlement failed:', error?.code || 'invalid response');
-          return { status: 503, body: creditUnavailable };
+        if (!vertexResult.ok) {
+          if (creditReserved && user) {
+            creditReserved = false;
+            await refundReservedTryOnCredit(user.id);
+          }
+          console.warn('[Finglora generate-nail-art] Provider did not finish:', {
+            status: vertexResult.status,
+            model: vertexResult.model,
+            durationMs: Date.now() - startedAt,
+            reason: vertexResult.error,
+            attempts: vertexResult.attempts,
+          });
+          const status = vertexResult.status === 422 || vertexResult.status === 429 ? vertexResult.status : 502;
+          return {
+            status,
+            retryAfterSec: vertexResult.retryAfterSec,
+            body: { error: vertexResult.publicError, isRateLimit: vertexResult.isRateLimited },
+          };
         }
-        if (!creditData.allowed) return { status: 402, body: noCredits };
-        serverCreditStatus = { credits: creditData.credits, isPro: Boolean(creditData.is_pro) };
-      }
 
-      return {
-        status: 200,
-        body: {
-          success: true,
-          imageUrl: optimizedImageUrl,
-          modelUsed: vertexResult.model,
-          creditStatus: user
-            ? serverCreditStatus
-            : { credits: Math.max(0, MAX_GUEST_FREE_TRYONS - (guestUsed + 1)), isPro: false, isGuest: true },
-        },
-      };
+        const image = getVertexImage(vertexResult.json);
+        if (!image?.data) {
+          if (creditReserved && user) {
+            creditReserved = false;
+            await refundReservedTryOnCredit(user.id);
+          }
+          return { status: 502, body: generationUnavailable };
+        }
+
+        const optimizedImageUrl = mode === 'hand-tryon'
+          ? await brandTryOnImage(image.data)
+          : await optimizeGeneratedImageOutput(image.data, image.mimeType || 'image/png');
+
+        return {
+          status: 200,
+          body: {
+            success: true,
+            imageUrl: optimizedImageUrl,
+            modelUsed: vertexResult.model,
+            creditStatus: user
+              ? serverCreditStatus
+              : { credits: Math.max(0, MAX_GUEST_FREE_TRYONS - (guestUsed + 1)), isPro: false, isGuest: true },
+          },
+        };
+      } catch (innerError) {
+        if (creditReserved && user) {
+          creditReserved = false;
+          await refundReservedTryOnCredit(user.id);
+        }
+        throw innerError;
+      }
     });
 
     const response = NextResponse.json(result.body, {

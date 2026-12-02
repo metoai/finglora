@@ -258,9 +258,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_refund_tryon_credit: {
+        Args: { p_user_id: string; p_admin_secret: string }
+        Returns: { refunded: boolean; credits: number; is_pro: boolean }
+      }
+      check_server_rate_limit: {
+        Args: { p_admin_secret: string; p_key: string; p_max: number; p_window_ms: number }
+        Returns: { allowed: boolean; retry_after_sec: number }
+      }
       consume_tryon_credit: {
         Args: Record<PropertyKey, never>
         Returns: { allowed: boolean; credits: number; is_pro: boolean }
+      }
+      create_nail_poll: {
+        Args: {
+          p_admin_secret: string
+          p_id: string
+          p_user_id: string | null
+          p_image_a_url: string
+          p_image_b_url: string
+          p_title_a: string
+          p_title_b: string
+        }
+        Returns: undefined
       }
       get_tryon_credit_access: {
         Args: Record<PropertyKey, never>
@@ -277,6 +297,10 @@ export type Database = {
           votes_a: number
           votes_b: number
         }[]
+      }
+      server_vote_nail_poll: {
+        Args: { p_poll_id: string; p_choice: string; p_admin_secret: string }
+        Returns: { votes_a: number; votes_b: number }[]
       }
       vote_nail_poll: {
         Args: { p_poll_id: string; p_choice: string }

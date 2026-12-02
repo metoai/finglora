@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminRpcSecret, verifyAdminRequest } from '@/lib/server/admin-auth';
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+import { callSupabaseServerRpc, getAdminRpcSecret, verifyAdminRequest } from '@/lib/server/admin-auth';
 
 export async function GET(req: NextRequest) {
   try {
@@ -11,77 +8,47 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    let totalUsers = 0;
-    let totalSets = 0;
-    let curatedSets = 0;
-    let customSets = 0;
-    let totalTryOns = 0;
-    let categoryCounts: Record<string, number> = {};
-    let recentUsers: any[] = [];
-
-    const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_get_stats`, {
-      method: 'POST',
-      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_admin_secret: getAdminRpcSecret() }),
-    });
-
-    if (rpcRes.ok) {
-      const s = await rpcRes.json();
-      totalUsers = s.totalUsers || 0;
-      totalSets = s.totalSets || 0;
-      curatedSets = s.curatedSets || 0;
-      customSets = s.customSets || 0;
-      totalTryOns = s.totalTryOns || 0;
-      categoryCounts = s.categoryCounts || {};
-      recentUsers = s.recentUsers || [];
-    } else {
-      const [profilesRes, setsRes, tryOnRes] = await Promise.all([
-        fetch(`${SUPABASE_URL}/rest/v1/profiles?select=id,display_name,email,created_at`, {
-          headers: { apikey: SUPABASE_KEY },
-        }),
-        fetch(`${SUPABASE_URL}/rest/v1/nail_sets?select=id,title,category,is_curated,likes_count,created_at`, {
-          headers: { apikey: SUPABASE_KEY },
-        }),
-        fetch(`${SUPABASE_URL}/rest/v1/try_on_history?select=id,created_at`, {
-          headers: { apikey: SUPABASE_KEY },
-        }),
-      ]);
-
-      const [profiles, sets, tryOns] = await Promise.all([
-        profilesRes.ok ? profilesRes.json() : [],
-        setsRes.ok ? setsRes.json() : [],
-        tryOnRes.ok ? tryOnRes.json() : [],
-      ]);
-
-      totalUsers = profiles.length;
-      totalSets = sets.length;
-      curatedSets = sets.filter((s: any) => s.is_curated).length;
-      customSets = totalSets - curatedSets;
-      totalTryOns = tryOns.length;
-      recentUsers = profiles.slice(-5).reverse();
-
-      sets.forEach((s: any) => {
-        const cat = s.category || 'other';
-        categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
-      });
+    const adminSecret = getAdminRpcSecret();
+    if (!adminSecret) {
+      return NextResponse.json({ error: 'Admin database is not configured' }, { status: 503 });
     }
 
+    const rpcRes = await callSupabaseServerRpc('admin_get_stats', {
+      p_admin_secret: adminSecret,
+    });
+
+    if (!rpcRes.ok) {
+      return NextResponse.json({ error: 'Failed to load admin stats' }, { status: 503 });
+    }
+
+    const s = await rpcRes.json();
+    const totalUsers = s.totalUsers || 0;
+    const totalSets = s.totalSets || 0;
+    const curatedSets = s.curatedSets || 0;
+    const customSets = s.customSets || 0;
+    const totalTryOns = s.totalTryOns || 0;
+    const categoryCounts: Record<string, number> = s.categoryCounts || {};
+    const recentUsers: unknown[] = s.recentUsers || [];
+
     // Resend API domain stats
-    let resendStatus = 'operational';
+    let resendStatus = process.env.RESEND_API_KEY ? 'operational' : 'unconfigured';
     let resendDomain = 'mail.metoai.site';
-    try {
-      const resendRes = await fetch('https://api.resend.com/domains', {
-        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
-      });
-      if (resendRes.ok) {
-        const d = await resendRes.json();
-        if (d?.data?.[0]) {
-          resendDomain = d.data[0].name;
-          resendStatus = d.data[0].status;
+    if (process.env.RESEND_API_KEY) {
+      try {
+        const resendRes = await fetch('https://api.resend.com/domains', {
+          headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (resendRes.ok) {
+          const d = await resendRes.json();
+          if (d?.data?.[0]) {
+            resendDomain = d.data[0].name;
+            resendStatus = d.data[0].status;
+          }
         }
+      } catch {
+        resendStatus = 'active';
       }
-    } catch {
-      resendStatus = 'active';
     }
 
     return NextResponse.json({
@@ -100,10 +67,10 @@ export async function GET(req: NextRequest) {
         categoryCounts,
         recentUsers,
       },
-    });
-  } catch (err: any) {
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
     return NextResponse.json(
-      { error: err.message || 'Failed to fetch admin stats' },
+      { error: 'Failed to fetch admin stats' },
       { status: 500 }
     );
   }

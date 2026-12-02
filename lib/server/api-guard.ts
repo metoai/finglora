@@ -3,6 +3,11 @@ import type { IncomingMessage } from 'node:http';
 import { get } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { NextRequest } from 'next/server';
+import {
+  callSupabaseServerRpc,
+  getAdminRpcSecret,
+  getSupabaseRpcCredentials,
+} from '@/lib/server/admin-auth';
 
 interface RateLimitBucket {
   count: number;
@@ -15,8 +20,8 @@ const RATE_LIMIT_SWEEP_INTERVAL_MS = 10_000;
 let nextRateLimitSweepAt = 0;
 
 /**
- * Fixed-window rate limiter per server instance.
- * Note: For multi-region/serverless scale, pair with Upstash Redis or edge WAF.
+ * Fixed-window LRU rate limiter per server instance (used directly or as fallback
+ * when distributed rate limiting is unavailable).
  */
 export function checkRateLimit(
   key: string,
@@ -25,7 +30,6 @@ export function checkRateLimit(
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
 
-  // Periodic cleanup to keep memory bounded
   if (rateLimitStore.size >= MAX_RATE_LIMIT_KEYS && now >= nextRateLimitSweepAt) {
     nextRateLimitSweepAt = now + RATE_LIMIT_SWEEP_INTERVAL_MS;
     for (const [k, v] of rateLimitStore.entries()) {
@@ -35,12 +39,25 @@ export function checkRateLimit(
 
   const existing = rateLimitStore.get(key);
   if (!existing || existing.resetAt <= now) {
-    if (!existing && rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
-      return { allowed: false, retryAfterSec: Math.ceil(RATE_LIMIT_SWEEP_INTERVAL_MS / 1000) };
+    if (existing) {
+      rateLimitStore.delete(key);
+    } else if (rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
+      // Sweep expired entries immediately before evicting the oldest entry so new users are never globally locked out.
+      for (const [k, v] of rateLimitStore.entries()) {
+        if (v.resetAt <= now) rateLimitStore.delete(k);
+      }
+      if (rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
+        const oldestKey = rateLimitStore.keys().next().value;
+        if (oldestKey !== undefined) rateLimitStore.delete(oldestKey);
+      }
     }
     rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
     return { allowed: true, retryAfterSec: Math.ceil(windowMs / 1000) };
   }
+
+  // Refresh LRU recency
+  rateLimitStore.delete(key);
+  rateLimitStore.set(key, existing);
 
   if (existing.count >= maxRequests) {
     return {
@@ -56,35 +73,107 @@ export function checkRateLimit(
   };
 }
 
+/**
+ * Distributed fixed-window rate limiter backed by Supabase Postgres (`check_server_rate_limit`),
+ * falling back cleanly to the bounded per-instance LRU store if RPC is unconfigured or transient.
+ */
+export async function checkDistributedRateLimit(
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const adminSecret = getAdminRpcSecret();
+
+  if (getSupabaseRpcCredentials() && adminSecret) {
+    try {
+      const response = await callSupabaseServerRpc(
+        'check_server_rate_limit',
+        {
+          p_admin_secret: adminSecret,
+          p_key: key.slice(0, 256),
+          p_max: Math.max(1, Math.floor(maxRequests)),
+          p_window_ms: Math.max(1000, Math.floor(windowMs)),
+        },
+        1800
+      );
+
+      if (response.ok) {
+        const data = await response.json() as { allowed?: unknown; retry_after_sec?: unknown } | null;
+        if (typeof data?.allowed === 'boolean') {
+          return {
+            allowed: data.allowed,
+            retryAfterSec: typeof data.retry_after_sec === 'number' && data.retry_after_sec > 0
+              ? data.retry_after_sec
+              : Math.ceil(windowMs / 1000),
+          };
+        }
+      }
+    } catch {
+      // Fall back to in-memory LRU limiter if DB is momentarily slow or unreachable
+    }
+  }
+
+  return checkRateLimit(key, maxRequests, windowMs);
+}
+
 export function getClientIp(req: NextRequest | Request): string {
+  const vercelIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+  if (vercelIp && isIP(vercelIp)) return vercelIp;
+
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp && isIP(cfIp)) return cfIp;
+
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp && isIP(realIp)) return realIp;
+
   const fwd = req.headers.get('x-forwarded-for');
   if (fwd) {
-    const first = fwd.split(',')[0]?.trim();
-    if (first) return first;
+    const parts = fwd.split(',').map((part) => part.trim()).filter(Boolean);
+    const trustedHop = parts[parts.length - 1];
+    if (trustedHop && isIP(trustedHop)) return trustedHop;
   }
-  return req.headers.get('x-real-ip')?.trim() || 'unknown';
+
+  return 'unknown';
 }
 
 /**
  * Checks that browser requests originate from our own site (blocks cross-origin API leeching).
+ * When `requireBrowserHeaders` is true, non-browser callers omitting both Origin and Sec-Fetch-Site are rejected.
  */
-export function isAllowedBrowserOrigin(req: NextRequest | Request): boolean {
+export function isAllowedBrowserOrigin(
+  req: NextRequest | Request,
+  requireBrowserHeaders = false
+): boolean {
   const secFetchSite = req.headers.get('sec-fetch-site');
-  if (secFetchSite && secFetchSite === 'cross-site') {
+  if (secFetchSite === 'cross-site') {
     return false;
   }
 
   const origin = req.headers.get('origin');
-  const host = req.headers.get('host');
-  if (origin && host) {
+  const referer = req.headers.get('referer');
+  const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host');
+
+  if (requireBrowserHeaders && !origin && secFetchSite !== 'same-origin') {
+    if (!referer) return false;
+  }
+
+  const checkSourceHost = (rawUrl: string): boolean => {
     try {
-      const originUrl = new URL(origin);
-      if (originUrl.host !== host) {
-        return false;
-      }
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+      if (host && parsed.host !== host) return false;
+      return true;
     } catch {
       return false;
     }
+  };
+
+  if (origin && !checkSourceHost(origin)) {
+    return false;
+  }
+
+  if (!origin && referer && !checkSourceHost(referer)) {
+    return false;
   }
 
   return true;

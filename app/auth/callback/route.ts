@@ -35,7 +35,12 @@ export async function GET(request: Request) {
     const supabase = await getSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return NextResponse.redirect(new URL(nextPath, baseUrl));
+      const originBase = new URL(baseUrl);
+      const target = new URL(nextPath, originBase);
+      if (target.origin !== originBase.origin) {
+        return NextResponse.redirect(new URL('/home', originBase));
+      }
+      return NextResponse.redirect(target);
     }
     console.error('[OAuth Callback Error]:', error);
   }

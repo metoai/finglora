@@ -12,31 +12,20 @@ export async function GET(req: NextRequest) {
     const currentFromEmail = process.env.RESEND_FROM_EMAIL || 'Finglora <onboarding@resend.dev>';
 
     // Fetch verified domains from Resend
-    let domains = [];
-    try {
-      const res = await fetch('https://api.resend.com/domains', {
-        headers: { Authorization: `Bearer ${resendKey}` },
-      });
-      if (res.ok) {
-        const d = await res.json();
-        domains = d.data || [];
+    let domains: unknown[] = [];
+    if (resendKey) {
+      try {
+        const res = await fetch('https://api.resend.com/domains', {
+          headers: { Authorization: `Bearer ${resendKey}` },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          domains = d.data || [];
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
-
-    // Fetch API keys info from Resend
-    let apiKeys = [];
-    try {
-      const res = await fetch('https://api.resend.com/api-keys', {
-        headers: { Authorization: `Bearer ${resendKey}` },
-      });
-      if (res.ok) {
-        const k = await res.json();
-        apiKeys = k.data || [];
-      }
-    } catch {
-      // ignore
     }
 
     return NextResponse.json({
@@ -45,12 +34,12 @@ export async function GET(req: NextRequest) {
         currentFromEmail,
         isConfigured: !!resendKey,
         domains,
-        apiKeys,
+        apiKeys: [],
       },
-    });
-  } catch (err: any) {
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
     return NextResponse.json(
-      { error: err.message || 'Server error' },
+      { error: 'Failed to inspect email configuration' },
       { status: 500 }
     );
   }

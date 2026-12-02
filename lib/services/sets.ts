@@ -1,7 +1,8 @@
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { ExploreDesignSet, Finger, NailDesign, SkinTonePreset } from '@/types/nail';
+import { ExploreDesignSet, Finger, NailDesign } from '@/types/nail';
 import { HAND_SKIN_TONES } from '@/constants/nail-data';
 import { createPassportCode } from '@/utils/passport-code';
+import { uploadSetPhoto } from '@/lib/services/storage';
 
 function mapRowToExploreSet(row: any, isSaved = false): ExploreDesignSet {
   const skinTone =
@@ -76,7 +77,8 @@ async function loadExploreSets(currentUserId?: string): Promise<ExploreDesignSet
     .from('nail_sets')
     .select('id,passport_code,title,category,subtitle,photo_url,likes_count,skin_tone_id,backdrop,chair_minutes,nails,is_curated')
     .or(filterClause)
-    .order('likes_count', { ascending: false });
+    .order('likes_count', { ascending: false })
+    .limit(200);
 
   const favsPromise = currentUserId
     ? supabase.from('user_favorites').select('set_id').eq('user_id', currentUserId)
@@ -157,6 +159,16 @@ export async function saveUserManicureSet({
 }) {
   const supabase = getSupabaseBrowserClient();
 
+  const defaultSetPhotoUrl = '/assets/designs/glazed_pearl_almond_01.webp';
+  let safePhotoUrl = photoUrl || defaultSetPhotoUrl;
+  if (safePhotoUrl.startsWith('data:image/')) {
+    const uploadedUrl = await uploadSetPhoto(safePhotoUrl, userId);
+    safePhotoUrl = uploadedUrl || defaultSetPhotoUrl;
+  }
+  if (safePhotoUrl.length > 4096) {
+    safePhotoUrl = defaultSetPhotoUrl;
+  }
+
   let targetCode = passportCode;
 
   if (targetCode) {
@@ -183,7 +195,7 @@ export async function saveUserManicureSet({
     title,
     category,
     subtitle,
-    photo_url: photoUrl,
+    photo_url: safePhotoUrl,
     nails,
     skin_tone_id: skinToneId,
     backdrop: backdrop || 'linear-gradient(135deg, #FAF7F2 0%, #F4EFEB 100%)',
@@ -191,12 +203,23 @@ export async function saveUserManicureSet({
     is_public: isPublic,
   };
 
-  const { data, error } = await supabase
+  let result = await supabase
     .from('nail_sets')
     .upsert(record, { onConflict: 'passport_code' })
     .select()
     .single();
 
-  if (error) throw error;
-  return mapRowToExploreSet(data);
+  if (result.error && (result.error.code === '42501' || result.error.code === '23505')) {
+    result = await supabase
+      .from('nail_sets')
+      .insert({
+        ...record,
+        passport_code: createPassportCode(),
+      })
+      .select()
+      .single();
+  }
+
+  if (result.error) throw result.error;
+  return mapRowToExploreSet(result.data);
 }

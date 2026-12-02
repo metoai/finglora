@@ -17,32 +17,42 @@ export async function GET(req: NextRequest) {
     const resendFromEmail = process.env.RESEND_FROM_EMAIL || 'Finglora <onboarding@resend.dev>';
 
     // Test Gemini / Vertex connectivity without exposing keys
-    let geminiStatus = 'unknown';
-    try {
-      const gRes = await fetch(
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.1-flash-lite:countTokens?key=${process.env.GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }] }),
-          signal: AbortSignal.timeout(4000),
-        }
-      );
-      geminiStatus = gRes.ok ? 'connected' : 'error';
-    } catch {
-      geminiStatus = 'unreachable';
+    let geminiStatus = hasGeminiKey ? 'unknown' : 'unconfigured';
+    if (hasGeminiKey) {
+      try {
+        const gRes = await fetch(
+          `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.1-flash-lite:countTokens`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': process.env.GEMINI_API_KEY!,
+            },
+            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }] }),
+            signal: AbortSignal.timeout(4000),
+          }
+        );
+        geminiStatus = gRes.ok ? 'connected' : 'error';
+      } catch {
+        geminiStatus = 'unreachable';
+      }
     }
 
     // Test Supabase connectivity
-    let supabaseStatus = 'unknown';
-    try {
-      const sRes = await fetch(
-        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/nail_sets?select=id&limit=1`,
-        { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! } }
-      );
-      supabaseStatus = sRes.ok ? 'connected' : 'error';
-    } catch {
-      supabaseStatus = 'unreachable';
+    let supabaseStatus = hasSupabaseUrl && hasSupabaseAnon ? 'unknown' : 'unconfigured';
+    if (hasSupabaseUrl && hasSupabaseAnon) {
+      try {
+        const sRes = await fetch(
+          `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/nail_sets?select=id&limit=1`,
+          {
+            headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! },
+            signal: AbortSignal.timeout(4000),
+          }
+        );
+        supabaseStatus = sRes.ok ? 'connected' : 'error';
+      } catch {
+        supabaseStatus = 'unreachable';
+      }
     }
 
     return NextResponse.json({
@@ -77,10 +87,10 @@ export async function GET(req: NextRequest) {
           },
         },
       },
-    });
-  } catch (err: any) {
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
     return NextResponse.json(
-      { error: err.message || 'Server error' },
+      { error: 'Failed to inspect system health' },
       { status: 500 }
     );
   }

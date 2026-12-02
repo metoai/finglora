@@ -1,7 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  callSupabaseServerRpc,
+  getAdminRpcSecret,
+  getSupabaseRpcCredentials,
+} from '@/lib/server/admin-auth';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
-import { checkRateLimit, getClientIp, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
+import { checkDistributedRateLimit, getClientIp, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { readBoundedJson } from '@/lib/server/read-json';
 
 const ID_CHARACTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -31,11 +36,11 @@ function pollTitle(value: unknown, fallback: string) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAllowedBrowserOrigin(req)) {
+  if (!isAllowedBrowserOrigin(req, true)) {
     return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
   }
 
-  const limit = checkRateLimit(`poll-create:${getClientIp(req)}`, 20, 15 * 60 * 1000);
+  const limit = await checkDistributedRateLimit(`poll-create:${getClientIp(req)}`, 20, 15 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: 'Too many polls. Please try again later.' },
@@ -58,23 +63,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Choose two shareable images to create a poll.' }, { status: 400 });
   }
 
+  const adminSecret = getAdminRpcSecret();
+  if (!getSupabaseRpcCredentials() || !adminSecret) {
+    return NextResponse.json({ error: 'Could not create the poll. Please try again.' }, { status: 503 });
+  }
+
   try {
     const supabase = await getSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     for (let attempt = 0; attempt < 2; attempt++) {
       const id = generateShortId();
-      const { error } = await supabase.from('nail_polls').insert({
-        id,
-        user_id: user?.id ?? null,
-        image_a_url: imageAUrl,
-        image_b_url: imageBUrl,
-        title_a: pollTitle(titleA, 'Option A'),
-        title_b: pollTitle(titleB, 'Option B'),
+      const response = await callSupabaseServerRpc('create_nail_poll', {
+        p_admin_secret: adminSecret,
+        p_id: id,
+        p_user_id: user?.id ?? null,
+        p_image_a_url: imageAUrl,
+        p_image_b_url: imageBUrl,
+        p_title_a: pollTitle(titleA, 'Option A'),
+        p_title_b: pollTitle(titleB, 'Option B'),
       });
 
-      if (!error) return NextResponse.json({ id, path: `/poll/${id}` });
-      if (error.code !== '23505') break;
+      if (response.ok) return NextResponse.json({ id, path: `/poll/${id}` });
+      const errText = await response.text().catch(() => '');
+      if (!errText.includes('23505')) break;
     }
   } catch {
     // Keep infrastructure details out of a public response.

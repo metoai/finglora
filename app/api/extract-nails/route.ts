@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { Finger, NailDesign } from '@/types/nail';
 import { getVerifiedRequestUser } from '@/lib/server/admin-auth';
 import { readAiRequest, resolveAiImage } from '@/lib/server/ai-image-input';
-import { checkRateLimit, getClientIp, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
+import { checkDistributedRateLimit, getClientIp, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import {
   coalesceInFlight,
   executeVertexWithFailover,
@@ -126,8 +126,8 @@ export async function POST(request: Request) {
     const user = await getVerifiedRequestUser();
     const clientIp = getClientIp(request);
     const rate = user
-      ? checkRateLimit(`extract:user:${user.id}`, 30, 10 * 60 * 1000)
-      : checkRateLimit(`extract:ip:${clientIp}`, 6, 30 * 60 * 1000);
+      ? await checkDistributedRateLimit(`extract:user:${user.id}`, 30, 10 * 60 * 1000)
+      : await checkDistributedRateLimit(`extract:ip:${clientIp}`, 6, 30 * 60 * 1000);
 
     if (!rate.allowed) {
       return NextResponse.json(
@@ -144,7 +144,8 @@ export async function POST(request: Request) {
     const image = await resolveAiImage(imageBase64, imageUrl);
     if (!image) return NextResponse.json({ error: photoError }, { status: 422 });
 
-    const dedupKey = hashRequestSignature(['extract', user?.id || clientIp, image.base64, String(body.generateImages !== false)]);
+    const shouldGenerateImages = Boolean(user && body.generateImages === true);
+    const dedupKey = hashRequestSignature(['extract', user?.id || clientIp, image.base64, String(shouldGenerateImages)]);
     const result = await coalesceInFlight(dedupKey, async () => {
       const analysis = await executeVertexWithFailover({
         candidateKeys,
@@ -177,7 +178,7 @@ export async function POST(request: Request) {
       if (extracted?.status !== 'readable') return { status: 422, body: { error: photoError } };
 
       let master5NailImageUrl: string | null = null;
-      if (body.generateImages !== false) {
+      if (shouldGenerateImages) {
         const references = fingers.map((finger) => {
           const nail = extracted.nails[finger];
           return `${finger}: ${nail.shape}, ${nail.length}, ${nail.baseColor}, ${nail.accentColor}, ${nail.finish}, ${nail.clientNote}`;

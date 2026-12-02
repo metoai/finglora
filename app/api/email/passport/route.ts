@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getResendClient, DEFAULT_FROM_EMAIL, getPassportEmailHtml } from '@/lib/services/email';
 import { getVerifiedRequestUser, verifyAdminRequest } from '@/lib/server/admin-auth';
-import { checkRateLimit, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
+import { checkDistributedRateLimit, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { readBoundedJson } from '@/lib/server/read-json';
 
 export async function POST(req: NextRequest) {
-  if (!isAllowedBrowserOrigin(req)) {
+  if (!isAllowedBrowserOrigin(req, true)) {
     return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
   }
 
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Please sign in to email design recipes' }, { status: 401 });
       }
 
-      const limit = checkRateLimit(`passport-email:${user.id}`, 5, 15 * 60 * 1000);
+      const limit = await checkDistributedRateLimit(`passport-email:${user.id}`, 5, 15 * 60 * 1000);
       if (!limit.allowed) {
         return NextResponse.json(
           { error: 'Too many recipe emails. Please try again later.' },

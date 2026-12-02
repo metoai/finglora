@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { checkRateLimit, getClientIp, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
+import { checkDistributedRateLimit, getClientIp, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { callSupportRpc } from '@/lib/server/support';
 import { readBoundedJson } from '@/lib/server/read-json';
 
 export async function POST(request: Request) {
-  if (!isAllowedBrowserOrigin(request)) {
+  if (!isAllowedBrowserOrigin(request, true)) {
     return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
   }
 
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Write a message up to 2,000 characters.' }, { status: 400 });
   }
 
-  const rateLimit = checkRateLimit(`support:${getClientIp(request)}`, 5, 15 * 60 * 1000);
+  const rateLimit = await checkDistributedRateLimit(`support:${getClientIp(request)}`, 5, 15 * 60 * 1000);
   if (!rateLimit.allowed) {
     return NextResponse.json(
       { error: 'Too many messages. Please try again later.' },

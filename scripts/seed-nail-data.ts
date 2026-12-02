@@ -1,8 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { INITIAL_EXPLORE_DESIGNS } from '../constants/nail-data';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://xwfazcaxniogiyyaovau.supabase.co';
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh3ZmF6Y2F4bmlvZ2l5eWFvdmF1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzMDAzMDksImV4cCI6MjEwOTg3NjMwOX0.NPa1etJZpxNqMorUrlgRRcDi_PFjQkEk2rMXnJZPYsk';
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY/NEXT_PUBLIC_SUPABASE_ANON_KEY');
+}
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 

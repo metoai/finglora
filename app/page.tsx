@@ -661,6 +661,10 @@ export default function FingloraApp() {
   // Persist Design Session to localStorage and debounced Supabase sync (only after real custom edits)
   useEffect(() => {
     try {
+      const safeLocalPhotoUrl =
+        activePhotoUrl && activePhotoUrl.startsWith('data:') && activePhotoUrl.length > 8192
+          ? ''
+          : activePhotoUrl;
       window.localStorage.setItem(
         'finglora_session_v1',
         JSON.stringify({
@@ -668,7 +672,7 @@ export default function FingloraApp() {
           activeSetName,
           activeSetId,
           activePassportCode,
-          activePhotoUrl,
+          activePhotoUrl: safeLocalPhotoUrl,
           preferredShape,
           userName,
           hasCustomEdits: hasCustomSetEditsRef.current,

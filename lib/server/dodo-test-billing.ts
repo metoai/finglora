@@ -19,7 +19,7 @@ export function getDodoTestConfig() {
   try {
     const database = new URL(supabaseUrl);
     const site = new URL(siteUrl);
-    if (database.hostname === liveSupabaseHost || ['finglora.com', 'www.finglora.com', 'finglora.vercel.app'].includes(site.hostname)) {
+    if (database.hostname === liveSupabaseHost || ['finglora.com', 'www.finglora.com', 'finglora.app', 'www.finglora.app', 'finglora.vercel.app'].includes(site.hostname)) {
       return null;
     }
     if (!['https:', 'http:'].includes(database.protocol) || !['https:', 'http:'].includes(site.protocol)) return null;

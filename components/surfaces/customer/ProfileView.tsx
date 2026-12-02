@@ -383,6 +383,7 @@ export function ProfileView({
             .select('id,image_url,mode,set_id,skin_tone_id,created_at')
             .eq('user_id', user.id)
             .order('created_at', { ascending: false })
+            .limit(100)
             .abortSignal(controller.signal);
 
           if (error) throw error;

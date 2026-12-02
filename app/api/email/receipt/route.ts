@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getResendClient, DEFAULT_FROM_EMAIL, getSubscriptionReceiptEmailHtml } from '@/lib/services/email';
 import { verifyAdminRequest } from '@/lib/server/admin-auth';
 import { isAllowedBrowserOrigin } from '@/lib/server/api-guard';
+import { readBoundedJson } from '@/lib/server/read-json';
 
 export async function POST(req: NextRequest) {
-  if (!isAllowedBrowserOrigin(req)) {
+  if (!isAllowedBrowserOrigin(req, true)) {
     return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
   }
 
@@ -22,32 +23,46 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const { email, name, planName, amountPaid, period } = body;
+    const body = await readBoundedJson(req, 4096).catch(() => null) as {
+      email?: unknown;
+      name?: unknown;
+      planName?: unknown;
+      amountPaid?: unknown;
+      period?: unknown;
+    } | null;
 
-    if (!email || typeof email !== 'string' || !planName || !amountPaid) {
+    const cleanEmail = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const cleanPlanName = typeof body?.planName === 'string'
+      ? body.planName.replace(/[\r\n]/g, ' ').trim().slice(0, 80)
+      : '';
+    const cleanAmount = typeof body?.amountPaid === 'string' ? body.amountPaid.trim().slice(0, 40) : '';
+    const cleanName = typeof body?.name === 'string' ? body.name.trim().slice(0, 120) : undefined;
+    const cleanPeriod = typeof body?.period === 'string' && body.period.trim()
+      ? body.period.trim().slice(0, 80)
+      : 'Billed monthly';
+
+    if (!cleanEmail || cleanEmail.length > 254 || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(cleanEmail) || !cleanPlanName || !cleanAmount) {
       return NextResponse.json(
-        { error: 'Email, planName, and amountPaid are required' },
+        { error: 'Valid email, planName, and amountPaid are required' },
         { status: 400 }
       );
     }
 
-    const cleanEmail = email.trim().toLowerCase();
     const { data, error } = await resend.emails.send({
       from: DEFAULT_FROM_EMAIL,
       to: cleanEmail,
-      subject: `Finglora Subscription Receipt — ${planName}`,
+      subject: `Finglora Subscription Receipt — ${cleanPlanName}`,
       html: getSubscriptionReceiptEmailHtml({
-        name,
-        planName,
-        amountPaid,
-        period: period || 'Billed every 6 months',
+        name: cleanName,
+        planName: cleanPlanName,
+        amountPaid: cleanAmount,
+        period: cleanPeriod,
       }),
     });
 
     if (error) {
       return NextResponse.json(
-        { error: error.message || 'Failed to send receipt email' },
+        { error: 'Failed to send receipt email' },
         { status: 500 }
       );
     }
@@ -57,9 +72,9 @@ export async function POST(req: NextRequest) {
       id: data?.id,
       message: 'Pro receipt email sent successfully',
     });
-  } catch (err: any) {
+  } catch {
     return NextResponse.json(
-      { error: err.message || 'Internal server error' },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

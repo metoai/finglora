@@ -138,7 +138,7 @@ export async function optimizeGeneratedImageOutput(
       return fallback;
     }
 
-    const compressed = await sharp(inputBuf, { failOn: 'none' })
+    const compressed = await sharp(inputBuf, { failOn: 'none', limitInputPixels: 36_000_000 })
       .rotate()
       .resize({
         width: 1280,

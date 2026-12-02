@@ -7,7 +7,7 @@ const wordmarkPath = path.join(process.cwd(), 'public', 'assets', 'finglora-call
 let wordmarkSource: Promise<Buffer> | undefined;
 
 export async function brandTryOnImage(base64: string): Promise<string> {
-  const { data, info } = await sharp(Buffer.from(base64, 'base64'))
+  const { data, info } = await sharp(Buffer.from(base64, 'base64'), { limitInputPixels: 36_000_000 })
     .rotate()
     .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
     .flatten({ background: '#ffffff' })
