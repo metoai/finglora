@@ -29,6 +29,8 @@ import {
 import { ExploreDesignSet, Finger, NailDesign, NailShape } from '@/types/nail';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
 import { HandPhotoGuidance, validateHandImageFile } from '@/components/common/HandPhotoGuidance';
+import { MAX_MANICURE_PROMPT_LENGTH } from '@/lib/manicure-prompt';
+import { AskFriendsCard } from '@/components/common/AskFriendsCard';
 
 interface FeaturedLook {
   id: string;
@@ -476,11 +478,13 @@ export function HomeHubView({
           <input
             type="text"
             value={promptText}
+            aria-label="Describe your manicure"
+            maxLength={MAX_MANICURE_PROMPT_LENGTH}
             onChange={(e) => setPromptText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                handleGenerate(promptText || typingText);
+                handleGenerate();
               }
             }}
             placeholder={typingText || 'Describe any manicure look or aesthetic...'}
@@ -490,7 +494,7 @@ export function HomeHubView({
           {/* Fixed Generate Button */}
           <button
             type="button"
-            onClick={() => handleGenerate(promptText || typingText)}
+            onClick={() => handleGenerate()}
             className="h-9 sm:h-10 px-4 sm:px-5 rounded-xl sm:rounded-full bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 shadow-xs shrink-0 cursor-pointer transition"
           >
             <span>Generate</span>
@@ -680,35 +684,7 @@ export function HomeHubView({
         </div>
       </section>
 
-      {onOpenAskFriends && (
-        <button
-          type="button"
-          onClick={onOpenAskFriends}
-          className="group flex w-full min-h-20 items-center gap-3 rounded-2xl border border-stone-200 bg-white px-3 py-2 text-left hover:border-pink-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-        >
-          <span aria-hidden="true" className="flex shrink-0 gap-1 rounded-xl bg-berry-soft p-1">
-            {[
-              { label: 'A', image: '/assets/tryon_glazed_pearl.webp' },
-              { label: 'B', image: '/assets/tryon_rose_velvet.webp' },
-            ].map(({ label, image }) => (
-              <span key={label} className="relative block h-12 w-8 overflow-hidden rounded-lg bg-pink-100">
-                <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" />
-                <span className="absolute bottom-0.5 left-0.5 grid size-3.5 place-items-center rounded-full bg-white text-[8px] font-bold text-berry-dark">
-                  {label}
-                </span>
-              </span>
-            ))}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold leading-tight text-stone-900">Ask Friends</span>
-            <span className="mt-0.5 block text-xs leading-snug text-stone-600">Share two looks and let friends vote.</span>
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-berry-soft px-2.5 py-2 text-xs font-semibold text-berry-dark group-hover:bg-pink-100">
-            Compare
-            <ArrowRight aria-hidden="true" className="size-3.5" />
-          </span>
-        </button>
-      )}
+      {onOpenAskFriends && <AskFriendsCard onCompare={onOpenAskFriends} />}
 
       {/* 5. MODAL: SAVE HAND PHOTO (STRICT: 1ST = UPLOAD, 2ND = CAMERA) */}
       {isHandModalOpen && (

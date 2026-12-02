@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getResendClient, DEFAULT_FROM_EMAIL, getProReceiptEmailHtml } from '@/lib/services/email';
-import { getVerifiedRequestUser, verifyAdminRequest } from '@/lib/server/admin-auth';
+import { getResendClient, DEFAULT_FROM_EMAIL, getSubscriptionReceiptEmailHtml } from '@/lib/services/email';
+import { verifyAdminRequest } from '@/lib/server/admin-auth';
+import { isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedBrowserOrigin(req)) {
+    return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
+  }
+
   try {
     const adminAuth = await verifyAdminRequest(req);
-    const verifiedUser = adminAuth.authorized ? null : await getVerifiedRequestUser();
-    if (!adminAuth.authorized && !verifiedUser) {
+    if (!adminAuth.authorized) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -29,15 +33,11 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    if (!adminAuth.authorized && verifiedUser?.email?.trim().toLowerCase() !== cleanEmail) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const { data, error } = await resend.emails.send({
       from: DEFAULT_FROM_EMAIL,
       to: cleanEmail,
-      subject: `Finglora Pro Subscription Receipt — ${planName}`,
-      html: getProReceiptEmailHtml({
+      subject: `Finglora Subscription Receipt — ${planName}`,
+      html: getSubscriptionReceiptEmailHtml({
         name,
         planName,
         amountPaid,

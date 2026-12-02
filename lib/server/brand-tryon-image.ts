@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { TRYON_BRAND_JPEG_HEADER } from '@/lib/tryon-image-brand';
 
 const wordmarkPath = path.join(process.cwd(), 'public', 'assets', 'finglora-calligraphic-wordmark.png');
+let wordmarkSource: Promise<Buffer> | undefined;
 
 export async function brandTryOnImage(base64: string): Promise<string> {
   const { data, info } = await sharp(Buffer.from(base64, 'base64'))
@@ -17,7 +18,11 @@ export async function brandTryOnImage(base64: string): Promise<string> {
   const logoHeight = Math.max(1, Math.round(badgeWidth / 3));
   const height = Math.max(logoHeight, Math.round(badgeWidth * 0.46));
   const margin = Math.round(shortSide * 0.035);
-  const wordmark = await sharp(await readFile(wordmarkPath))
+  wordmarkSource ??= readFile(wordmarkPath).catch((error) => {
+    wordmarkSource = undefined;
+    throw error;
+  });
+  const wordmark = await sharp(await wordmarkSource)
     .resize(badgeWidth, logoHeight, { fit: 'contain', background: '#ffffff' })
     .png()
     .toBuffer();

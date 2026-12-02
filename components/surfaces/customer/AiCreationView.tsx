@@ -13,28 +13,24 @@ import {
   Hand,
   Check,
   Copy,
+  Pencil,
+  FolderOpen,
   Sliders,
   Eye,
   MessageSquare,
 } from 'lucide-react';
 import { Finger, NailDesign } from '@/types/nail';
 import { useTryOnCredit, getUserCreditStatus, syncCreditsFromProfile } from '@/lib/services/credits';
-import { ProPaywallModal } from '@/components/common/ProPaywallModal';
+import { CreditPricingModal } from '@/components/common/CreditPricingModal';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
 import { SocialShareModal } from '@/components/common/SocialShareModal';
 import { ShowToTechModal } from '@/components/common/ShowToTechModal';
 import { buildSharedLookUrl, buildSimpleTechSummary } from '@/lib/services/share-look';
 import { downloadEditorialImage, shareToStoryOrSocial } from '@/lib/services/editorial-export';
 import { BrandLogoIcon } from '@/components/common/BrandLogo';
-
-interface ChatMessage {
-  id: string;
-  sender: 'user' | 'gemini';
-  text: string;
-  timestamp: string;
-  appliedDesignTitle?: string;
-  imageUrl?: string;
-}
+import { MAX_MANICURE_PROMPT_LENGTH } from '@/lib/manicure-prompt';
+import { listStudioProjects, loadStudioProject, saveStudioProject } from '@/lib/services/studio-projects';
+import type { StudioMessage, StudioProject, StudioProjectSummary } from '@/lib/services/studio-projects';
 
 const CHATGPT_SUGGESTION_PROMPTS = [
   {
@@ -60,19 +56,29 @@ const CHATGPT_SUGGESTION_PROMPTS = [
 ];
 
 const QUICK_CHIPS = [
-  'Glazed Chrome',
-  'French Tips',
-  'Cherry Mocha',
-  'Almond Shape',
-  'Velvet Aura',
-  'Micro Glitter',
-  'Square Tips',
+  { label: 'Pink French', prompt: 'soft pink French tips' },
+  { label: 'Glazed Chrome', prompt: 'glazed pearl chrome' },
+  { label: 'One Daisy', prompt: 'one small hand-painted daisy on the middle fingernail only' },
+  { label: 'Cherry Mocha', prompt: 'cherry mocha' },
+  { label: 'Almond Shape', prompt: 'almond shape' },
+  { label: 'Velvet Aura', prompt: 'velvet aura' },
+  { label: 'Micro Glitter', prompt: 'micro glitter' },
+  { label: 'Square Tips', prompt: 'square tips' },
+];
+
+const STUDIO_PROGRESS_MESSAGES = [
+  'Getting your look ready…',
+  'A little polish in progress…',
+  'Working on the details…',
+  'Your preview is still in the works…',
 ];
 
 export function AiCreationView({
   customTryOnHandUrl,
   initialHandDesignUrl,
   initialPrompt,
+  projectOwner,
+  hasMobileMenu,
   onClearInitialPrompt,
   nails,
   setNails,
@@ -82,6 +88,8 @@ export function AiCreationView({
   customTryOnHandUrl?: string | null;
   initialHandDesignUrl?: string | null;
   initialPrompt?: string;
+  projectOwner: string;
+  hasMobileMenu: boolean;
   onClearInitialPrompt?: () => void;
   nails: Record<Finger, NailDesign>;
   setNails?: React.Dispatch<React.SetStateAction<Record<Finger, NailDesign>>>;
@@ -92,8 +100,9 @@ export function AiCreationView({
   const [isIterating, setIsIterating] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [isGuestFirstTry, setIsGuestFirstTry] = useState(false);
-  const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null);
+  const [showBareInInspector, setShowBareInInspector] = useState(false);
+  const [progressMessageIndex, setProgressMessageIndex] = useState(0);
   const [exportToast, setExportToast] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -101,6 +110,14 @@ export function AiCreationView({
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isTechCardOpen, setIsTechCardOpen] = useState(false);
   const [shareModalImg, setShareModalImg] = useState<string | null>(null);
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [projectSummaries, setProjectSummaries] = useState<StudioProjectSummary[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [openingProject, setOpeningProject] = useState(false);
+  const [projectError, setProjectError] = useState('');
+  const [saveError, setSaveError] = useState(false);
+  const [savedBareHand, setSavedBareHand] = useState<string | null>(null);
+  const projectRef = useRef<StudioProject | null>(null);
 
   // Persistent Bare Hand Photo: strictly use active user's customTryOnHandUrl when signed in
   const isSignedInSession =
@@ -108,110 +125,142 @@ export function AiCreationView({
     Boolean(localStorage.getItem('finglora_session_owner_id')) &&
     localStorage.getItem('finglora_session_owner_id') !== 'guest';
 
-  const originalBareHandPhoto =
+  const currentBareHandPhoto =
     customTryOnHandUrl ||
     (!isSignedInSession && typeof window !== 'undefined'
       ? localStorage.getItem('finglora_custom_hand_photo') ||
         localStorage.getItem('finglora_user_hand_photo')
       : null) ||
     '/assets/bare_hand.webp';
-
-  // Active Displayed AI-Generated Try-On Hand Image
-  const [currentTryOnImage, setCurrentTryOnImage] = useState<string>(() => {
-    if (initialPrompt && initialPrompt.trim()) {
-      return originalBareHandPhoto;
-    }
-    return (
-      initialHandDesignUrl ||
-      (!isSignedInSession && typeof window !== 'undefined'
-        ? localStorage.getItem('finglora_ai_base_hand_image')
-        : null) ||
-      originalBareHandPhoto
-    );
-  });
-
-  useEffect(() => {
-    if (initialHandDesignUrl && (!initialPrompt || !initialPrompt.trim())) {
-      setCurrentTryOnImage(initialHandDesignUrl);
-      setCompareMode('after');
-    } else if (!initialHandDesignUrl && (!initialPrompt || !initialPrompt.trim())) {
-      setCurrentTryOnImage(originalBareHandPhoto);
-    }
-  }, [initialHandDesignUrl, initialPrompt, originalBareHandPhoto]);
-
+  const originalBareHandPhoto = savedBareHand ?? currentBareHandPhoto;
+  const [selectedImage, setCurrentTryOnImage] = useState<string | null>(initialHandDesignUrl ?? null);
+  const currentTryOnImage = selectedImage ?? originalBareHandPhoto;
   const [compareMode, setCompareMode] = useState<'after' | 'before'>('after');
-
-  // Conversational History
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    if (initialPrompt && initialPrompt.trim()) {
-      return [
-        {
-          id: 'initial-user',
-          sender: 'user',
-          text: initialPrompt.trim(),
-          timestamp: 'Just now',
-        },
-      ];
-    }
-    return [];
-  });
+  const [messages, setMessages] = useState<StudioMessage[]>([]);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const copyFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inspectorCloseRef = useRef<HTMLButtonElement>(null);
+  const projectsTriggerRef = useRef<HTMLButtonElement>(null);
+  const projectsCloseRef = useRef<HTMLButtonElement>(null);
   const executedInitialPromptRef = useRef<string | null>(null);
+  const generationRequest = useRef<AbortController | null>(null);
+  const projectLoadRequest = useRef(0);
+
+  const appendMessage = (message: StudioMessage) => {
+    const active = projectRef.current;
+    const project: StudioProject = {
+      owner: projectOwner,
+      id: active?.id ?? crypto.randomUUID(),
+      title: active?.title ?? message.text.slice(0, 100),
+      updatedAt: Date.now(),
+      bareHand: active?.bareHand ?? originalBareHandPhoto,
+      startingLook: active ? active.startingLook : selectedImage,
+      messages: [...(active?.messages ?? []), message],
+    };
+    projectRef.current = project;
+    setMessages(project.messages);
+    void saveStudioProject(project).then(
+      () => { if (projectRef.current === project) setSaveError(false); },
+      () => { if (projectRef.current === project) setSaveError(true); }
+    );
+  };
+
+  useEffect(() => {
+    if (!projectsOpen) return;
+
+    const trigger = projectsTriggerRef.current;
+    projectsCloseRef.current?.focus();
+    let current = true;
+    void listStudioProjects(projectOwner).then(
+      (projects) => { if (current) setProjectSummaries(projects); },
+      () => { if (current) setProjectError('Couldn’t load your projects. Close this list and try again.'); }
+    ).finally(() => { if (current) setProjectsLoading(false); });
+    return () => {
+      current = false;
+      if (document.activeElement === document.body) trigger?.focus();
+    };
+  }, [projectsOpen, projectOwner]);
+
+  useEffect(() => () => {
+    generationRequest.current?.abort();
+    generationRequest.current = null;
+    projectLoadRequest.current++;
+    if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!zoomImageUrl) return;
+    const trigger = document.activeElement;
+    inspectorCloseRef.current?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && document.activeElement === document.body) trigger.focus();
+    };
+  }, [zoomImageUrl]);
+
+  useEffect(() => {
+    if (!isIterating) return;
+    const timer = window.setInterval(() => {
+      setProgressMessageIndex((index) => 1 + index % (STUDIO_PROGRESS_MESSAGES.length - 1));
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [isIterating]);
 
   // Auto-scroll chat
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    chatEndRef.current?.scrollIntoView({ block: 'nearest' });
   }, [messages, isIterating]);
 
-  // Adjust textarea height like ChatGPT
-  const handleTextareaInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setPromptText(e.target.value);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`;
-    }
-  };
+  useEffect(() => {
+    const field = textareaRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    if (promptText) field.style.height = `${Math.min(field.scrollHeight, 120)}px`;
+  }, [promptText, mobileActiveTab]);
 
   // Main Prompt Execution Function
   const executePrompt = async (text: string, isInitialCreation = false) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || trimmed.length > MAX_MANICURE_PROMPT_LENGTH || generationRequest.current) return;
 
-    // Check credits
     const creditStatus = getUserCreditStatus();
-    if (creditStatus.credits <= 0 && !creditStatus.isPro) {
-      setIsGuestFirstTry(creditStatus.isGuest || (creditStatus.hasUsedGuestCredit && !creditStatus.hasReceivedSignupBonus));
+    if (creditStatus.isGuest && creditStatus.credits <= 0) {
+      setIsGuestFirstTry(true);
       setPaywallOpen(true);
       return;
     }
 
+    const controller = new AbortController();
+    generationRequest.current = controller;
+    setProgressMessageIndex(0);
     setIsIterating(true);
 
     try {
       // 1. Prepare hand image payload (passes public/remote URLs directly or memoizes crisp 1024px JPEG)
       const baseSource = isInitialCreation ? originalBareHandPhoto : (currentTryOnImage || originalBareHandPhoto);
-      const handPayload = await prepareVisionImagePayload(baseSource, 1024, 0.88);
+      const handPayload = await prepareVisionImagePayload(baseSource, 1280, 0.90);
 
-      // 2. Call /api/generate-nail-art in hand-tryon mode
-      const promptInstruction = isInitialCreation
-        ? trimmed
-        : `Update ONLY the existing manicure on the fingernails to: "${trimmed}"`;
-
+      if (controller.signal.aborted) return;
+      if (!handPayload.imageUrl && !handPayload.imageBase64) throw new Error('Hand photo could not be read');
       const res = await fetch('/api/generate-nail-art', {
+        signal: controller.signal,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'hand-tryon',
           handImageBase64: handPayload.imageBase64,
           handImageUrl: handPayload.imageUrl,
-          prompt: promptInstruction,
+          prompt: trimmed,
+          studioEdit: !isInitialCreation && baseSource !== originalBareHandPhoto ? 'refine' : 'create',
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
+      if (controller.signal.aborted) return;
+
       if (res.status === 402) {
-        const errData = await res.json().catch(() => ({}));
+        const errData = data;
         const isGuestBlocked = Boolean(errData.isGuestFirstTry || creditStatus.isGuest);
         if (typeof errData.credits === 'number') {
           syncCreditsFromProfile(Boolean(errData.isPro), errData.credits, isGuestBlocked);
@@ -221,8 +270,7 @@ export function AiCreationView({
         return;
       }
 
-      if (res.ok) {
-        const data = await res.json();
+      if (res.ok && typeof data.imageUrl === 'string' && data.imageUrl) {
         if (data?.creditStatus) {
           syncCreditsFromProfile(
             Boolean(data.creditStatus.isPro),
@@ -232,94 +280,154 @@ export function AiCreationView({
         } else {
           useTryOnCredit();
         }
-        if (data?.imageUrl) {
-          setCurrentTryOnImage(data.imageUrl);
-          setCompareMode('after');
-          try {
-            localStorage.setItem('finglora_ai_base_hand_image', data.imageUrl);
-          } catch {}
+        setCurrentTryOnImage(data.imageUrl);
+        setCompareMode('after');
 
-          const geminiMsg: ChatMessage = {
-            id: (Date.now() + 1).toString(),
-            sender: 'gemini',
-            text: isInitialCreation
-              ? `Created "${trimmed}" directly on your hand in high-definition salon gel realism. What adjustments would you like to refine?`
-              : `Applied "${trimmed}" directly onto your hand. All fingernails have been updated with seamless edge blending.`,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            appliedDesignTitle: trimmed,
-            imageUrl: data.imageUrl,
-          };
-          setMessages((prev) => [...prev, geminiMsg]);
-          setIsIterating(false);
-          return;
-        }
+        appendMessage({
+          id: (Date.now() + 1).toString(),
+          sender: 'gemini',
+          text: 'Your preview is ready.',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          appliedDesignTitle: trimmed,
+          imageUrl: data.imageUrl,
+        });
+        return;
       }
 
-      const errJson = await res.json().catch(() => ({}));
+      const errJson = data;
       const is429 = res.status === 429 || errJson?.isRateLimit;
       const errorMsg = is429
-        ? 'Service is experiencing high demand. Please wait a moment and try again.'
-        : `Could not apply "${trimmed}". Please try describing the change with different details.`;
+        ? 'The studio is busy. Wait a moment and try again.'
+        : typeof errJson?.error === 'string'
+          ? errJson.error
+          : 'Couldn’t create your preview. Try again.';
 
-      const geminiErr: ChatMessage = {
+      appendMessage({
         id: (Date.now() + 1).toString(),
         sender: 'gemini',
         text: errorMsg,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, geminiErr]);
-    } catch (err: unknown) {
-      const geminiErr: ChatMessage = {
+      });
+    } catch {
+      if (controller.signal.aborted) return;
+      appendMessage({
         id: (Date.now() + 1).toString(),
         sender: 'gemini',
-        text: 'Connection error while contacting AI studio. Please try again.',
+        text: 'Could not create the preview. Check your photo or connection and try again.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, geminiErr]);
+      });
     } finally {
-      setIsIterating(false);
+      if (generationRequest.current === controller) {
+        generationRequest.current = null;
+        setIsIterating(false);
+      }
     }
   };
 
-  // Automatically trigger creation when arriving from homepage with initialPrompt
+  // The homepage's Generate button starts an initial Studio request after mount.
   useEffect(() => {
-    if (initialPrompt && initialPrompt.trim() && executedInitialPromptRef.current !== initialPrompt.trim()) {
-      executedInitialPromptRef.current = initialPrompt.trim();
-      executePrompt(initialPrompt.trim(), true);
+    const text = initialPrompt?.trim();
+    if (!text || executedInitialPromptRef.current === text) return;
+
+    const start = window.setTimeout(() => {
+      executedInitialPromptRef.current = text;
+      appendMessage({ id: 'initial-user', sender: 'user', text, timestamp: 'Just now' });
+      void executePrompt(text, true);
       onClearInitialPrompt?.();
-    }
+    }, 0);
+    return () => window.clearTimeout(start);
   }, [initialPrompt]);
 
   const handleSendPrompt = async () => {
     const text = promptText.trim();
-    if (!text || isIterating) return;
+    if (!text || text.length > MAX_MANICURE_PROMPT_LENGTH || generationRequest.current) return;
 
-    const userMsg: ChatMessage = {
-      id: Date.now().toString(),
+    appendMessage({
+      id: crypto.randomUUID(),
       sender: 'user',
       text,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
+    });
     setPromptText('');
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
     executePrompt(text, false);
   };
 
-  const handleStartNewLook = () => {
-    setMessages([]);
-    setPromptText('');
-    setCurrentTryOnImage(originalBareHandPhoto);
-    setCompareMode('after');
+  const stopGeneration = () => {
+    generationRequest.current?.abort();
+    generationRequest.current = null;
+    setIsIterating(false);
   };
 
-  const handleCopyText = (id: string, text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const closeProjects = () => {
+    projectLoadRequest.current++;
+    setOpeningProject(false);
+    setProjectsOpen(false);
+  };
+
+  const showProjectList = () => {
+    setProjectsLoading(true);
+    setProjectError('');
+    setProjectsOpen(true);
+  };
+
+  const showProject = (project: StudioProject | null) => {
+    stopGeneration();
+    closeProjects();
+    projectRef.current = project;
+    setMessages(project?.messages ?? []);
+    setSavedBareHand(project?.bareHand ?? null);
+    const latestPreview = project?.messages.findLast((message) => message.imageUrl)?.imageUrl;
+    setCurrentTryOnImage(latestPreview ?? project?.startingLook ?? null);
+    setPromptText('');
+    setSaveError(false);
+    setCompareMode('after');
+    setMobileActiveTab('chat');
+  };
+
+  const handleStartNewLook = () => {
+    if (promptText.trim() && !window.confirm('Start a new project and discard this unsent draft?')) return;
+    showProject(null);
+  };
+
+  const handleOpenProject = async (id: string) => {
+    if (promptText.trim() && !window.confirm('Open this project and discard your unsent draft?')) return;
+    const request = ++projectLoadRequest.current;
+    setOpeningProject(true);
+    setProjectError('');
+    try {
+      const project = await loadStudioProject(projectOwner, id);
+      if (request !== projectLoadRequest.current) return;
+      if (!project) throw new Error('Project missing');
+      showProject(project);
+    } catch {
+      if (request !== projectLoadRequest.current) return;
+      setOpeningProject(false);
+      setProjectError('Couldn’t open this project. Try again.');
+    }
+  };
+
+  const openInspector = (imageUrl: string, showBare = false) => {
+    setZoomImageUrl(imageUrl);
+    setShowBareInInspector(showBare);
+  };
+
+  const handleCopyText = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
+      setCopiedId(id);
+      copyFeedbackTimer.current = setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      setExportToast('Couldn’t copy. Select the text to copy it manually.');
+      setTimeout(() => setExportToast(null), 3000);
+    }
+  };
+
+  const handleReusePrompt = (text: string) => {
+    const draft = promptText.trim();
+    if (draft && draft !== text && !window.confirm('Replace your current draft with this prompt?')) return;
+    setPromptText(text);
+    textareaRef.current?.focus();
   };
 
   const handleDownloadBrandedLook = async (targetImg?: string | null, title?: string) => {
@@ -378,9 +486,17 @@ export function AiCreationView({
         </div>
       )}
 
-      {/* Mobile-Only Compact View Switcher [Chat | Hand] */}
-      <div className="flex lg:hidden items-center justify-center px-3 py-1.5 border-b border-stone-200/60 bg-white shrink-0 z-20">
-        <div className="flex items-center bg-stone-100 rounded-full p-0.5 border border-stone-200/60">
+      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-stone-200/60 bg-white px-3 py-1">
+        <button
+          type="button"
+          ref={projectsTriggerRef}
+          onClick={showProjectList}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+        >
+          <FolderOpen aria-hidden="true" className="size-4 text-berry" />
+          Projects
+        </button>
+        <div className="flex items-center rounded-full border border-stone-200/60 bg-stone-100 p-0.5 lg:hidden">
           <button
             type="button"
             onClick={() => setMobileActiveTab('chat')}
@@ -404,7 +520,21 @@ export function AiCreationView({
             Hand
           </button>
         </div>
+        <button
+          type="button"
+          aria-label="New project"
+          onClick={handleStartNewLook}
+          className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-berry hover:bg-pink-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          New <span className="hidden sm:inline">Project</span>
+        </button>
       </div>
+      {saveError && (
+        <p role="status" className="shrink-0 bg-rose-50 px-4 py-2 text-xs text-rose-800">
+          This project couldn’t be saved on this device.
+        </p>
+      )}
 
       {/* 2. Full-Space Workspace: Desktop Split Screen / Mobile View Switcher */}
       <div className="flex-1 min-h-0 w-full flex overflow-hidden">
@@ -418,40 +548,40 @@ export function AiCreationView({
           } w-full lg:w-[46%] xl:w-[44%] h-full flex-col bg-[#F9F9F9] border-r border-stone-200/80 p-3 sm:p-5 lg:p-6 pb-20 sm:pb-5 lg:pb-6 justify-between items-center relative overflow-hidden`}
         >
           {/* Top Canvas Bar */}
-          <div className="w-full flex items-center justify-between z-10">
+          <div className="z-10 flex w-full flex-wrap items-center justify-between gap-2">
             {/* Pill Toggle: [Natural Hand] [Manicure] */}
             <div className="inline-flex rounded-full bg-white p-0.5 border border-stone-200 shadow-2xs">
               <button
                 type="button"
                 onClick={() => setCompareMode('before')}
-                className={`px-3 py-1 rounded-full text-xs transition cursor-pointer ${
+                className={`min-h-10 whitespace-nowrap rounded-full px-2.5 text-xs transition-colors cursor-pointer ${
                   compareMode === 'before'
                     ? 'bg-stone-900 text-white font-semibold shadow-2xs'
                     : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                Natural Hand
+                Bare Hand
               </button>
               <button
                 type="button"
                 onClick={() => setCompareMode('after')}
-                className={`px-3 py-1 rounded-full text-xs transition cursor-pointer ${
+                className={`min-h-10 whitespace-nowrap rounded-full px-2.5 text-xs transition-colors cursor-pointer ${
                   compareMode === 'after'
                     ? 'bg-[#E0246A] text-white font-semibold shadow-2xs'
                     : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                Manicure Look
+                Manicure
               </button>
             </div>
 
             {/* Quick Actions: Show to Tech + Fullscreen */}
-            <div className="flex items-center gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
               {currentTryOnImage !== originalBareHandPhoto && (
                 <button
                   type="button"
                   onClick={() => setIsTechCardOpen(true)}
-                  className="h-8 px-2.5 rounded-full bg-white hover:bg-stone-100 border border-stone-200 text-stone-900 shadow-2xs flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer transition active:scale-95"
+                  className="min-h-11 whitespace-nowrap px-2.5 rounded-full bg-white hover:bg-stone-100 border border-stone-200 text-stone-900 shadow-2xs flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer transition active:scale-95"
                   title="Show to Nail Technician"
                 >
                   <Hand className="w-3.5 h-3.5 text-[#E0246A]" />
@@ -460,11 +590,8 @@ export function AiCreationView({
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setZoomImageUrl(currentTryOnImage);
-                  setIsZoomOpen(true);
-                }}
-                className="w-8 h-8 rounded-full bg-white border border-stone-200 text-stone-700 hover:text-stone-900 shadow-2xs flex items-center justify-center cursor-pointer transition active:scale-95"
+                onClick={() => openInspector(currentTryOnImage, compareMode === 'before')}
+                className="size-11 shrink-0 rounded-full bg-white border border-stone-200 text-stone-700 hover:text-stone-900 shadow-2xs flex items-center justify-center cursor-pointer transition active:scale-95"
                 title="Inspect Fullscreen"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
@@ -476,14 +603,9 @@ export function AiCreationView({
           <div className="relative w-full max-w-[440px] aspect-[3/4] my-auto rounded-3xl overflow-hidden bg-stone-200/70 border border-stone-300/80 shadow-md flex items-center justify-center group">
             {isIterating && (
               <div className="absolute inset-0 z-30 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center gap-3 text-white text-center p-6 animate-in fade-in duration-200">
-                <Loader2 className="w-9 h-9 animate-spin text-[#E0246A]" />
+                <Loader2 className="w-9 h-9 motion-safe:animate-spin text-[#E0246A]" />
                 <div className="space-y-1">
-                  <span className="text-sm font-semibold tracking-wide block">
-                    Generating Bespoke Manicure...
-                  </span>
-                  <span className="text-xs text-stone-300 block max-w-xs leading-relaxed">
-                    Preserving hand anatomy, finger pose, and lighting with high-gloss salon gel clearcoat
-                  </span>
+                  <span className="block text-sm font-semibold">{STUDIO_PROGRESS_MESSAGES[progressMessageIndex]}</span>
                 </div>
               </div>
             )}
@@ -491,10 +613,7 @@ export function AiCreationView({
             <img
               src={compareMode === 'before' ? originalBareHandPhoto : currentTryOnImage}
               alt="Live Hand Viewport"
-              onClick={() => {
-                setZoomImageUrl(currentTryOnImage);
-                setIsZoomOpen(true);
-              }}
+              onClick={() => openInspector(currentTryOnImage, compareMode === 'before')}
               className={`w-full h-full cursor-pointer ${currentTryOnImage === originalBareHandPhoto ? 'object-cover' : 'object-contain'}`}
               title="Click to zoom in"
             />
@@ -584,9 +703,29 @@ export function AiCreationView({
 
                   if (isUser) {
                     return (
-                      <div key={msg.id} className="flex justify-end animate-in fade-in duration-150">
-                        <div className="bg-[#F4F4F4] text-stone-900 rounded-3xl rounded-br-md px-4 sm:px-5 py-2.5 sm:py-3 max-w-[85%] text-xs sm:text-sm leading-relaxed shadow-2xs">
+                      <div key={msg.id} className="flex flex-col items-end animate-in fade-in duration-150">
+                        <div className="bg-[#F4F4F4] text-stone-900 rounded-3xl rounded-br-md px-4 sm:px-5 py-2.5 sm:py-3 max-w-[85%] select-text break-words whitespace-pre-wrap text-xs sm:text-sm leading-relaxed shadow-2xs">
                           {msg.text}
+                        </div>
+                        <div className="flex flex-wrap justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyText(msg.id, msg.text)}
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+                          >
+                            {copiedId === msg.id
+                              ? <Check aria-hidden="true" className="size-3.5 text-emerald-700" />
+                              : <Copy aria-hidden="true" className="size-3.5" />}
+                            <span aria-live="polite">{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReusePrompt(msg.text)}
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+                          >
+                            <Pencil aria-hidden="true" className="size-3.5" />
+                            Reuse
+                          </button>
                         </div>
                       </div>
                     );
@@ -599,73 +738,19 @@ export function AiCreationView({
                       <BrandLogoIcon size="sm" className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 mt-0.5" />
 
                       {/* Content */}
-                      <div className="flex-1 space-y-3">
-                        <p className="text-xs sm:text-sm text-stone-800 leading-relaxed">
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <p className="select-text text-xs sm:text-sm text-stone-800 leading-relaxed">
                           {msg.text}
                         </p>
 
-                        {/* Generated Manicure Card inline in thread */}
                         {msg.imageUrl && (
-                          <div className="rounded-2xl sm:rounded-3xl overflow-hidden bg-stone-100 border border-stone-200 shadow-sm max-w-xs sm:max-w-sm space-y-0 group">
-                            <div className="relative aspect-[3/4] overflow-hidden bg-stone-200">
-                              <img
-                                src={msg.imageUrl}
-                                alt={msg.appliedDesignTitle || 'Generated Look'}
-                                onClick={() => {
-                                  setZoomImageUrl(msg.imageUrl || null);
-                                  setIsZoomOpen(true);
-                                }}
-                                className="w-full h-full object-contain cursor-pointer"
-                              />
-
-                              <div className="absolute top-2.5 left-2.5">
-                                <span className="px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10px] font-medium capitalize">
-                                  {msg.appliedDesignTitle || 'Manicure'}
-                                </span>
-                              </div>
-
-                              <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDownloadBrandedLook(msg.imageUrl, msg.appliedDesignTitle)}
-                                  disabled={isExporting}
-                                  className="w-7 h-7 rounded-full bg-white/95 text-stone-800 hover:bg-white shadow-xs flex items-center justify-center transition cursor-pointer active:scale-90"
-                                  title="Download HD"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleShareToStory(msg.imageUrl, msg.appliedDesignTitle)}
-                                  disabled={isExporting}
-                                  className="w-7 h-7 rounded-full bg-[#E0246A] text-white hover:bg-[#BE185D] shadow-xs flex items-center justify-center transition cursor-pointer active:scale-90"
-                                  title="Share to Story"
-                                >
-                                  <Share2 className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setZoomImageUrl(msg.imageUrl || null);
-                                    setIsZoomOpen(true);
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-white/95 text-stone-800 hover:bg-white shadow-xs flex items-center justify-center transition cursor-pointer active:scale-90"
-                                  title="Inspect Fullscreen"
-                                >
-                                  <Maximize2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Card Footer Actions */}
-                            <div className="p-3 bg-white flex items-center justify-between border-t border-stone-100">
-                              <div>
-                                <span className="text-xs font-semibold text-stone-900 block truncate">
-                                  {msg.appliedDesignTitle || 'Custom Look'}
-                                </span>
-                                <span className="text-[10px] text-stone-400">High-gloss gel finish</span>
-                              </div>
-
+                          <div className="max-w-sm overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+                            <img
+                              src={msg.imageUrl}
+                              alt="Generated manicure preview"
+                              className="aspect-[3/4] w-full bg-stone-50 object-contain"
+                            />
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 p-2">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -675,10 +760,38 @@ export function AiCreationView({
                                     setMobileActiveTab('canvas');
                                   }
                                 }}
-                                className="px-3 py-1.5 rounded-full bg-stone-900 hover:bg-[#E0246A] text-white text-xs font-semibold transition cursor-pointer active:scale-95 shadow-xs"
+                                className="min-h-11 shrink-0 whitespace-nowrap rounded-full bg-stone-900 px-3 text-xs font-semibold text-white hover:bg-[#E0246A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
                               >
                                 View on Hand
                               </button>
+                              <div className="ml-auto flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadBrandedLook(msg.imageUrl, msg.appliedDesignTitle)}
+                                  disabled={isExporting}
+                                  aria-label="Download photo"
+                                  className="grid size-11 shrink-0 place-items-center rounded-full text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                                >
+                                  <Download aria-hidden="true" className="size-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleShareToStory(msg.imageUrl, msg.appliedDesignTitle)}
+                                  disabled={isExporting}
+                                  aria-label="Share photo"
+                                  className="grid size-11 shrink-0 place-items-center rounded-full text-berry hover:bg-pink-50 disabled:opacity-50"
+                                >
+                                  <Share2 aria-hidden="true" className="size-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => msg.imageUrl && openInspector(msg.imageUrl)}
+                                  aria-label="Expand photo"
+                                  className="grid size-11 shrink-0 place-items-center rounded-full text-stone-700 hover:bg-stone-100"
+                                >
+                                  <Maximize2 aria-hidden="true" className="size-4" />
+                                </button>
+                              </div>
                             </div>
                           </div>
                         )}
@@ -712,20 +825,13 @@ export function AiCreationView({
 
                 {/* Loading / Generating State in thread */}
                 {isIterating && (
-                  <div className="flex gap-3 sm:gap-4 items-start animate-in fade-in duration-200">
+                  <div role="status" className="flex gap-3 sm:gap-4 items-start">
                     <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-stone-100 border border-stone-200 text-[#E0246A] flex items-center justify-center shrink-0 shadow-2xs">
-                      <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin text-[#E0246A]" />
+                      <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 motion-safe:animate-spin text-[#E0246A]" />
                     </div>
-                    <div className="space-y-1 py-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs sm:text-sm font-semibold text-stone-900">
-                          Styling your manicure...
-                        </span>
-                      </div>
-                      <p className="text-xs text-stone-500">
-                        Fitting cuticle lines, mixing lacquer & adding mirror gel gloss.
-                      </p>
-                    </div>
+                    <p className="py-1 text-xs font-semibold text-stone-900 sm:text-sm">
+                      {STUDIO_PROGRESS_MESSAGES[progressMessageIndex]}
+                    </p>
                   </div>
                 )}
 
@@ -734,23 +840,28 @@ export function AiCreationView({
             )}
           </div>
 
-          {/* Bottom Floating Prompt Dock (ChatGPT Style in White Mode) */}
-          <div className="p-3 sm:p-4 lg:p-6 pb-20 sm:pb-4 lg:pb-6 bg-gradient-to-t from-white via-white to-transparent shrink-0 max-w-2xl w-full mx-auto space-y-2">
-            {/* Quick Suggestion Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 select-none">
+          <div className={`mx-auto w-full max-w-2xl shrink-0 space-y-2 bg-white px-3 pt-3 md:p-4 lg:p-6 ${
+            hasMobileMenu ? 'pb-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.75rem)]' : 'pb-3'
+          }`}>
+            <div role="group" aria-label="Prompt suggestions" className="grid grid-cols-3 gap-1.5 md:flex md:flex-wrap">
               {QUICK_CHIPS.map((chip, idx) => (
                 <button
-                  key={idx}
+                  key={chip.label}
                   type="button"
                   onClick={() => {
-                    setPromptText((prev) => (prev ? `${prev}, ${chip}` : chip));
+                    setPromptText((prev) => {
+                      const next = prev ? `${prev}, ${chip.prompt}` : chip.prompt;
+                      return next.length <= MAX_MANICURE_PROMPT_LENGTH ? next : prev;
+                    });
                     if (textareaRef.current) {
                       textareaRef.current.focus();
                     }
                   }}
-                  className="px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap transition cursor-pointer active:scale-95 shrink-0"
+                  className={`min-h-9 rounded-full bg-stone-100 px-1 text-[11px] font-medium text-stone-700 hover:bg-stone-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry md:px-2.5 ${
+                    idx >= 3 ? 'hidden md:block' : ''
+                  }`}
                 >
-                  + {chip}
+                  {chip.label}
                 </button>
               ))}
             </div>
@@ -761,35 +872,38 @@ export function AiCreationView({
                 e.preventDefault();
                 handleSendPrompt();
               }}
-              className="bg-[#F4F4F4] hover:bg-[#EFEFEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-stone-300 rounded-[28px] border border-stone-200/80 p-2 sm:p-2.5 shadow-sm transition-all flex items-end gap-2"
+              className="bg-[#F4F4F4] hover:bg-[#EFEFEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-berry/30 rounded-[28px] border border-stone-200/80 p-2 sm:p-2.5 shadow-sm transition-colors flex items-end gap-2"
             >
               <textarea
                 ref={textareaRef}
                 rows={1}
+                enterKeyHint="send"
+                maxLength={MAX_MANICURE_PROMPT_LENGTH}
                 value={promptText}
-                onChange={handleTextareaInput}
+                onChange={(event) => setPromptText(event.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     handleSendPrompt();
                   }
                 }}
-                placeholder="Tell Finglora: milkier, shorter, chrome glaze, add french tip..."
-                className="flex-1 bg-transparent text-xs sm:text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none resize-none px-2 py-1 max-h-28 leading-relaxed"
+                aria-label="Describe your manicure"
+                placeholder="Try “a daisy on my middle nail”…"
+                className="min-w-0 flex-1 self-center resize-none bg-transparent px-2 py-1 text-base leading-snug text-stone-900 placeholder:text-stone-600 focus:outline-none"
               />
 
               <button
                 type="submit"
                 disabled={!promptText.trim() || isIterating}
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-2xs active:scale-95 ${
+                className={`size-11 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs active:scale-95 ${
                   promptText.trim() && !isIterating
-                    ? 'bg-stone-900 hover:bg-[#E0246A] text-white'
+                    ? 'bg-berry text-white hover:bg-berry-dark'
                     : 'bg-stone-200 text-stone-400 cursor-not-allowed'
                 }`}
-                title="Send Prompt"
+                aria-label="Send prompt"
               >
                 {isIterating ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-stone-400" />
+                  <Loader2 className="w-4 h-4 motion-safe:animate-spin text-stone-400" />
                 ) : (
                   <Send className="w-4 h-4" />
                 )}
@@ -799,86 +913,137 @@ export function AiCreationView({
         </div>
       </div>
 
-      {/* Fullscreen Zoom Lightbox Modal */}
-      {(zoomImageUrl || isZoomOpen) && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col p-3 sm:p-6 animate-in fade-in duration-150"
-          onClick={() => {
-            setZoomImageUrl(null);
-            setIsZoomOpen(false);
-          }}
-        >
+      {projectsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-6">
           <div
-            className="flex items-center justify-between text-white pb-3 shrink-0"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="studio-projects-title"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') closeProjects();
+            }}
+            className="flex max-h-[min(100%,32rem)] w-full min-w-0 max-w-md flex-col rounded-3xl border border-stone-200 bg-white p-3 shadow-xl sm:p-4"
           >
-            <span className="text-xs font-semibold tracking-wide text-white/90">
-              Hand Manicure Inspector
-            </span>
-
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center justify-between gap-3">
+              <h2 id="studio-projects-title" className="min-w-0 text-base font-semibold">Studio Projects</h2>
               <button
                 type="button"
-                onClick={() => setCompareMode((m) => (m === 'after' ? 'before' : 'after'))}
-                className="px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-medium transition cursor-pointer"
+                ref={projectsCloseRef}
+                onClick={closeProjects}
+                aria-label="Close projects"
+                className="grid size-11 shrink-0 place-items-center rounded-full text-stone-700 hover:bg-stone-100"
               >
-                {compareMode === 'after' ? 'Show Natural Hand' : 'Show Manicure'}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDownloadBrandedLook(zoomImageUrl || currentTryOnImage)}
-                disabled={isExporting}
-                className="px-3 py-1 rounded-full bg-white text-stone-900 hover:bg-stone-100 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50"
-              >
-                <Download className="w-3.5 h-3.5 text-stone-900" />
-                <span className="hidden sm:inline">Download HD</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleShareToStory(zoomImageUrl || currentTryOnImage)}
-                disabled={isExporting}
-                className="px-3 py-1 rounded-full bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50"
-              >
-                <Share2 className="w-3.5 h-3.5 text-white" />
-                <span className="hidden sm:inline">Share Story</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setZoomImageUrl(null);
-                  setIsZoomOpen(false);
-                }}
-                className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition"
-              >
-                <X className="w-4 h-4" />
+                <X aria-hidden="true" className="size-4" />
               </button>
             </div>
-          </div>
-
-          <div
-            className="flex-1 flex items-center justify-center min-h-0"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={
-                compareMode === 'before'
-                  ? originalBareHandPhoto
-                  : (zoomImageUrl || currentTryOnImage)
-              }
-              alt="Hand High Resolution"
-              className="max-h-[82vh] max-w-full rounded-2xl object-contain shadow-2xl"
-            />
+            {projectError && <p role="alert" className="px-2 py-3 text-sm text-rose-800">{projectError}</p>}
+            {projectsLoading ? (
+              <p role="status" className="px-2 py-4 text-sm text-stone-600">Loading projects…</p>
+            ) : projectSummaries.length > 0 ? (
+              <ul className="min-h-0 min-w-0 space-y-1 overflow-y-auto overscroll-contain py-2">
+                {projectSummaries.map((project) => (
+                  <li key={project.id}>
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenProject(project.id)}
+                      disabled={openingProject}
+                      className="flex min-h-11 w-full min-w-0 flex-col justify-center gap-0.5 rounded-xl border border-stone-100 px-3 py-2 text-left hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-berry disabled:opacity-60"
+                    >
+                      <span className="line-clamp-2 w-full text-sm font-medium text-stone-900 [overflow-wrap:anywhere]">{project.title}</span>
+                      <span className="text-xs text-stone-600">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(project.updatedAt)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : !projectError && (
+              <p className="px-2 py-4 text-sm text-stone-600">Send a prompt to save your first project.</p>
+            )}
           </div>
         </div>
       )}
 
-      {/* Pro Paywall Modal */}
-      <ProPaywallModal
+      {zoomImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="studio-inspector-title"
+          className="fixed inset-0 z-50 flex flex-col gap-3 bg-[#181416] p-3 text-white sm:p-6"
+          onClick={() => setZoomImageUrl(null)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setZoomImageUrl(null);
+          }}
+        >
+          <div className="flex items-center justify-between gap-3" onClick={(event) => event.stopPropagation()}>
+            <h2 id="studio-inspector-title" className="text-sm font-semibold">Manicure Preview</h2>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleDownloadBrandedLook(zoomImageUrl)}
+                disabled={isExporting}
+                aria-label="Download photo"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-50"
+              >
+                <Download aria-hidden="true" className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShareToStory(zoomImageUrl)}
+                disabled={isExporting}
+                aria-label="Share photo"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#E0246A] hover:bg-[#BE185D] disabled:opacity-50"
+              >
+                <Share2 aria-hidden="true" className="size-4" />
+              </button>
+              <button
+                type="button"
+                ref={inspectorCloseRef}
+                onClick={() => setZoomImageUrl(null)}
+                aria-label="Close preview"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <img
+              src={showBareInInspector ? originalBareHandPhoto : zoomImageUrl}
+              alt={showBareInInspector || zoomImageUrl === originalBareHandPhoto ? 'Bare hand' : 'Hand with manicure'}
+              className="max-h-full max-w-full rounded-2xl object-contain"
+              onClick={(event) => event.stopPropagation()}
+            />
+          </div>
+
+          {zoomImageUrl !== originalBareHandPhoto && (
+            <div className="flex justify-center pb-[env(safe-area-inset-bottom)]" onClick={(event) => event.stopPropagation()}>
+              <div className="flex gap-1 rounded-full bg-white/10 p-1">
+                <button
+                  type="button"
+                  aria-pressed={showBareInInspector}
+                  onClick={() => setShowBareInInspector(true)}
+                  className={`min-h-11 whitespace-nowrap rounded-full px-4 text-xs font-semibold ${showBareInInspector ? 'bg-white text-stone-900' : 'hover:bg-white/10'}`}
+                >
+                  Bare Hand
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!showBareInInspector}
+                  onClick={() => setShowBareInInspector(false)}
+                  className={`min-h-11 whitespace-nowrap rounded-full px-4 text-xs font-semibold ${!showBareInInspector ? 'bg-white text-stone-900' : 'hover:bg-white/10'}`}
+                >
+                  Manicure
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Credit Pricing Modal */}
+      <CreditPricingModal
         isOpen={paywallOpen}
         onClose={() => setPaywallOpen(false)}
-        onSuccess={() => setPaywallOpen(false)}
         isGuestFirstTry={isGuestFirstTry}
         onSignUpClick={onSignUpClick}
       />

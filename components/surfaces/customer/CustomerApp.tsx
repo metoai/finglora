@@ -1,23 +1,41 @@
 'use client';
 
 import React, { useId, useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { Home, Compass, Hand, Paintbrush, GalleryHorizontalEnd } from 'lucide-react';
 import { ExploreDesignSet, Finger, NailDesign, NailShape, SkinTonePreset } from '@/types/nail';
 
 import { CustomerRoute, CustomerSidebar } from './CustomerSidebar';
 import { CustomerTopBar } from './CustomerTopBar';
 import { HomeHubView } from './HomeHubView';
-import { ExploreGalleryView } from './ExploreGalleryView';
-import { UploadInspirationView } from './UploadInspirationView';
-import { TryOnView } from './TryOnView';
-import { AiCreationView } from './AiCreationView';
-import { CustomerSignupView } from './CustomerSignupView';
-import { ProfileView } from './ProfileView';
-import { PassportView } from './PassportView';
 import { getUserCreditStatus, useTryOnCredit } from '@/lib/services/credits';
-import { ProPaywallModal } from '@/components/common/ProPaywallModal';
-import ComparePollModal, { CompareLookItem } from '@/components/common/ComparePollModal';
+import { CreditPricingModal } from '@/components/common/CreditPricingModal';
+import type { CompareLookItem } from '@/components/common/ComparePollModal';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+
+function CustomerPageSkeleton() {
+  return (
+    <div role="status" className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+      <span className="sr-only">Loading page</span>
+      <div aria-hidden="true" className="space-y-4 motion-safe:animate-pulse">
+        <div className="h-6 w-36 rounded-full bg-stone-200" />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="h-48 rounded-2xl bg-stone-100 sm:h-64" />
+          <div className="h-48 rounded-2xl bg-stone-100 sm:h-64" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const ExploreGalleryView = dynamic(() => import('./ExploreGalleryView').then((module) => module.ExploreGalleryView), { loading: CustomerPageSkeleton });
+const UploadInspirationView = dynamic(() => import('./UploadInspirationView').then((module) => module.UploadInspirationView), { loading: CustomerPageSkeleton });
+const TryOnView = dynamic(() => import('./TryOnView').then((module) => module.TryOnView), { loading: CustomerPageSkeleton });
+const AiCreationView = dynamic(() => import('./AiCreationView').then((module) => module.AiCreationView), { loading: CustomerPageSkeleton });
+const CustomerSignupView = dynamic(() => import('./CustomerSignupView').then((module) => module.CustomerSignupView), { loading: CustomerPageSkeleton });
+const ProfileView = dynamic(() => import('./ProfileView').then((module) => module.ProfileView), { loading: CustomerPageSkeleton });
+const PassportView = dynamic(() => import('./PassportView').then((module) => module.PassportView), { loading: CustomerPageSkeleton });
+const ComparePollModal = dynamic(() => import('@/components/common/ComparePollModal'));
 
 export function CustomerApp({
   customerRoute,
@@ -60,8 +78,7 @@ export function CustomerApp({
   exploreSearch,
   setExploreSearch,
   isAnalyzing,
-  analysisStep,
-  isAnalyzingCached,
+  extractionError,
   setIsAnalyzing,
   setActivePhotoUrl,
   handOrientation,
@@ -143,8 +160,7 @@ export function CustomerApp({
   exploreSearch: string;
   setExploreSearch: (search: string) => void;
   isAnalyzing: boolean;
-  analysisStep: number;
-  isAnalyzingCached?: boolean;
+  extractionError?: string | null;
   setIsAnalyzing?: React.Dispatch<React.SetStateAction<boolean>>;
   handOrientation: 'left' | 'right';
   setHandOrientation: React.Dispatch<React.SetStateAction<'left' | 'right'>>;
@@ -193,6 +209,52 @@ export function CustomerApp({
   const [autoApplyNonce, setAutoApplyNonce] = useState(0);
   const [askFriendsOpen, setAskFriendsOpen] = useState(false);
   const [askFriendsItems, setAskFriendsItems] = useState<CompareLookItem[]>([]);
+  const studioShellRef = useRef<HTMLDivElement>(null);
+  const [studioKeyboardViewport, setStudioKeyboardViewport] = useState<{ height: number; top: number } | null>(null);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const shell = studioShellRef.current;
+    if (customerRoute !== 'ai-create' || !viewport || !shell) return;
+
+    let keyboardVisible = false;
+    let heightOnFocus = viewport.height;
+    const touchInput = window.matchMedia('(pointer: coarse)').matches;
+    const composerIsFocused = () => document.activeElement instanceof HTMLTextAreaElement
+      && shell.contains(document.activeElement);
+    const updateViewport = () => {
+      // Keep the composer pinned while the keyboard animates away after blur.
+      const fullHeight = touchInput ? Math.max(window.innerHeight, heightOnFocus) : window.innerHeight;
+      keyboardVisible = (composerIsFocused() || keyboardVisible)
+        && Math.abs(viewport.scale - 1) < 0.01
+        && fullHeight - viewport.height > 100;
+      if (!keyboardVisible) {
+        setStudioKeyboardViewport(null);
+        return;
+      }
+      const height = Math.round(viewport.height);
+      const top = Math.round(viewport.offsetTop);
+      setStudioKeyboardViewport((previous) =>
+        previous?.height === height && previous.top === top ? previous : { height, top }
+      );
+    };
+    const handleFocus = () => {
+      if (composerIsFocused() && !keyboardVisible) heightOnFocus = viewport.height;
+      updateViewport();
+    };
+
+    viewport.addEventListener('resize', updateViewport);
+    viewport.addEventListener('scroll', updateViewport);
+    shell.addEventListener('focusin', handleFocus);
+    return () => {
+      viewport.removeEventListener('resize', updateViewport);
+      viewport.removeEventListener('scroll', updateViewport);
+      shell.removeEventListener('focusin', handleFocus);
+      setStudioKeyboardViewport(null);
+    };
+  }, [customerRoute]);
+
+  const studioViewport = customerRoute === 'ai-create' ? studioKeyboardViewport : null;
 
   const openAskFriends = async (overrideFirst?: { imageUrl: string; title: string }) => {
     const items: CompareLookItem[] = [];
@@ -260,6 +322,9 @@ export function CustomerApp({
   // Whenever navigating away from Try-On, reset try-on state so it always starts fresh
   const prevCustomerRouteRef = useRef(customerRoute);
   useEffect(() => {
+    if (prevCustomerRouteRef.current === 'ai-create' && customerRoute !== 'ai-create') {
+      setAiCreationBaseImage(null);
+    }
     if (prevCustomerRouteRef.current === 'tryon' && customerRoute !== 'tryon') {
       setSynthesizedHandUrl?.(null);
       setTryOnView?.('after');
@@ -299,8 +364,12 @@ export function CustomerApp({
 
   return (
     <div
-      className={`min-h-screen flex flex-col bg-[#FAF9F6] ${
-        customerRoute === 'ai-create' ? 'h-[100dvh] overflow-hidden' : ''
+      ref={studioShellRef}
+      style={studioViewport ? { height: studioViewport.height, top: studioViewport.top } : undefined}
+      className={`flex flex-col bg-[#FAF9F6] ${
+        customerRoute === 'ai-create'
+          ? `h-[100dvh] overflow-hidden ${studioViewport ? 'fixed inset-x-0' : ''}`
+          : 'min-h-screen'
       }`}
     >
       {/* Pinterest-Style Slim Left Rail for Desktop */}
@@ -319,7 +388,7 @@ export function CustomerApp({
       )}
 
       {/* Mobile Top Header (hidden on desktop where left rail is present) */}
-      <div className={mobilePreview ? 'block' : 'md:hidden'}>
+      <div className={`shrink-0 ${mobilePreview ? 'block' : 'md:hidden'}`}>
         <CustomerTopBar
           currentRoute={customerRoute}
           onNavigate={handleNavToRoute}
@@ -340,7 +409,7 @@ export function CustomerApp({
         className={`flex-1 flex flex-col min-w-0 w-full transition-all duration-200 ease-out ${
           mobilePreview ? '' : isSidebarExpanded ? 'md:pl-52' : 'md:pl-16'
         } ${
-          customerRoute === 'ai-create' ? 'h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] overflow-hidden' : ''
+          customerRoute === 'ai-create' ? 'min-h-0 overflow-hidden' : ''
         }`}
       >
         <main
@@ -408,17 +477,6 @@ export function CustomerApp({
               onCreatePromptClick={(prompt) => {
                 setAiStudioPrompt(prompt);
                 setActiveSetName(prompt.slice(0, 32) || 'Custom AI Set');
-                const savedHand =
-                  customTryOnHandUrl ||
-                  (typeof window !== 'undefined'
-                    ? localStorage.getItem('finglora_custom_hand_photo') ||
-                      localStorage.getItem('finglora_user_hand_photo')
-                    : null);
-                if (savedHand) {
-                  setAiCreationBaseImage(savedHand);
-                } else {
-                  setAiCreationBaseImage('/assets/bare_hand.webp');
-                }
                 setCustomerRoute('ai-create');
               }}
               customTryOnHandUrl={customTryOnHandUrl}
@@ -428,9 +486,12 @@ export function CustomerApp({
 
           {customerRoute === 'ai-create' && (
             <AiCreationView
+              key={supabaseUser?.id ?? 'guest'}
+              projectOwner={supabaseUser?.id ?? 'guest'}
               customTryOnHandUrl={customTryOnHandUrl}
-              initialHandDesignUrl={aiCreationBaseImage || customTryOnHandUrl}
+              initialHandDesignUrl={aiCreationBaseImage}
               initialPrompt={aiStudioPrompt}
+              hasMobileMenu={!studioViewport}
               onClearInitialPrompt={() => setAiStudioPrompt('')}
               nails={nails}
               setNails={setNails}
@@ -457,48 +518,12 @@ export function CustomerApp({
           {customerRoute === 'upload' && (
             <UploadInspirationView
               isAnalyzing={isAnalyzing}
-              analysisStep={analysisStep}
-              nails={nails}
-              activePhotoUrl={activePhotoUrl}
-              customTryOnHandUrl={customTryOnHandUrl}
+              extractionError={extractionError}
               exploreDesigns={exploreDesigns}
-              onSelectExploreDesign={(id) => {
-                onSelectExploreDesign(id);
-                setCustomerRoute('tryon');
-              }}
-              onSelectHandDataUrl={(dataUrl) => {
-                setCustomTryOnHandUrl(dataUrl);
-                setSynthesizedHandUrl?.(null);
-              }}
-              onUploadHandPhoto={(file) => {
-                const reader = new FileReader();
-                reader.onload = () => {
-                  const dataUrl = reader.result as string;
-                  setCustomTryOnHandUrl(dataUrl);
-                  setSynthesizedHandUrl?.(null);
-                };
-                reader.readAsDataURL(file);
-              }}
-              onImageSelected={(file) => {
-                setSynthesizedHandUrl?.(null);
-                onImageSelectedForExtraction(file);
-              }}
-              onSampleDemoClick={() => {
-                setSynthesizedHandUrl?.(null);
-                onSampleExtractionDemo();
-              }}
-              onCancel={() => {
-                setIsAnalyzing?.(false);
-                setCustomerRoute('home');
-              }}
-              onComplete={(synthesizedUrl?: string) => {
-                if (synthesizedUrl && setSynthesizedHandUrl) {
-                  setSynthesizedHandUrl(synthesizedUrl);
-                }
-                setTryOnView?.('after');
-                setIsAnalyzing?.(false);
-                setCustomerRoute('tryon');
-              }}
+              onSelectExploreDesign={onSelectExploreDesign}
+              onImageSelected={onImageSelectedForExtraction}
+              onSampleDemoClick={onSampleExtractionDemo}
+              onCancel={() => setIsAnalyzing?.(false)}
             />
           )}
 
@@ -540,6 +565,7 @@ export function CustomerApp({
               onSelectExploreDesign={onSelectExploreDesign}
               activeSample={activeSample}
               activePhotoUrl={activePhotoUrl}
+              activeSetName={activeSetName}
               onResetInspo={() => {
                 setActivePhotoUrl?.('');
                 setActiveSetId?.('');
@@ -555,9 +581,6 @@ export function CustomerApp({
               onExploreClick={() => setCustomerRoute('explore')}
               onCustomizeWithAi={(handUrl: string) => {
                 setAiCreationBaseImage(handUrl);
-                try {
-                  localStorage.setItem('finglora_ai_base_hand_image', handUrl);
-                } catch {}
                 setCustomerRoute('ai-create');
               }}
               onCreditPaywall={(isGuestFirst: boolean) => {
@@ -632,7 +655,7 @@ export function CustomerApp({
       </div>
 
       {/* Mobile bottom navigation */}
-      {(() => {
+      {!studioViewport && (() => {
         const activeNavRoute = customerRoute === 'upload' ? 'tryon' : customerRoute;
 
         const mobileNavTabs: {
@@ -734,21 +757,18 @@ export function CustomerApp({
         );
       })()}
 
-      {/* Pro Paywall Modal */}
-      <ProPaywallModal
+      {/* Credit Pricing Modal */}
+      <CreditPricingModal
         isOpen={paywallOpen}
         onClose={() => setPaywallOpen(false)}
-        onSuccess={() => setPaywallOpen(false)}
         isGuestFirstTry={isGuestFirstTry}
         onSignUpClick={() => setCustomerRoute('signup')}
       />
 
       {/* Global Ask Friends Compare Modal */}
-      <ComparePollModal
-        isOpen={askFriendsOpen}
-        onClose={() => setAskFriendsOpen(false)}
-        items={askFriendsItems}
-      />
+      {askFriendsOpen && (
+        <ComparePollModal isOpen onClose={() => setAskFriendsOpen(false)} items={askFriendsItems} />
+      )}
     </div>
   );
 }

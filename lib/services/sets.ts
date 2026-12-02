@@ -1,6 +1,7 @@
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { ExploreDesignSet, Finger, NailDesign, SkinTonePreset } from '@/types/nail';
 import { HAND_SKIN_TONES } from '@/constants/nail-data';
+import { createPassportCode } from '@/utils/passport-code';
 
 function mapRowToExploreSet(row: any, isSaved = false): ExploreDesignSet {
   const skinTone =
@@ -24,6 +25,7 @@ function mapRowToExploreSet(row: any, isSaved = false): ExploreDesignSet {
 
 const SETS_CACHE_TTL_MS = 5 * 60 * 1000;
 const memorySetsCache = new Map<string, { ts: number; data: ExploreDesignSet[] }>();
+const pendingSetRequests = new Map<string, Promise<ExploreDesignSet[]>>();
 
 function getCacheKey(currentUserId?: string) {
   return `finglora_explore_sets_v2_${currentUserId || 'guest'}`;
@@ -52,7 +54,17 @@ export function getCachedExploreSets(currentUserId?: string): ExploreDesignSet[]
   return null;
 }
 
-export async function fetchExploreSets(currentUserId?: string): Promise<ExploreDesignSet[]> {
+export function fetchExploreSets(currentUserId?: string): Promise<ExploreDesignSet[]> {
+  const key = getCacheKey(currentUserId);
+  const pending = pendingSetRequests.get(key);
+  if (pending) return pending;
+
+  const request = loadExploreSets(currentUserId).finally(() => pendingSetRequests.delete(key));
+  pendingSetRequests.set(key, request);
+  return request;
+}
+
+async function loadExploreSets(currentUserId?: string): Promise<ExploreDesignSet[]> {
   const supabase = getSupabaseBrowserClient();
 
   // 1. Fetch curated sets (plus active user's own custom sets if authenticated) in parallel with favorites
@@ -156,13 +168,13 @@ export async function saveUserManicureSet({
         .maybeSingle();
 
       if (existing && existing.user_id !== userId) {
-        targetCode = `FGL-${Math.floor(1000 + Math.random() * 9000)}`;
+        targetCode = createPassportCode();
       }
     } catch {
       // ignore
     }
   } else {
-    targetCode = `FGL-${Math.floor(1000 + Math.random() * 9000)}`;
+    targetCode = createPassportCode();
   }
 
   const record: any = {

@@ -1,0 +1,1 @@
+export const MAX_MANICURE_PROMPT_LENGTH = 2400;

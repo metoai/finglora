@@ -1,5 +1,7 @@
 'use client';
 
+import { CREDIT_PACKS, MONTHLY_PLANS, formatUsd } from '@/lib/credit-pricing';
+import { SupportInbox } from './SupportInbox';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import {
@@ -96,7 +98,7 @@ export default function AdminPortal() {
   const [isAuthenticating, setIsAuthenticating] = useState(false);
 
   // Active view tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'sets' | 'email' | 'system'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'sets' | 'email' | 'support' | 'system'>('overview');
 
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -105,6 +107,8 @@ export default function AdminPortal() {
   const [emailConfig, setEmailConfig] = useState<any>(null);
   const [systemInfo, setSystemInfo] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [loadError, setLoadError] = useState('');
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -149,7 +153,6 @@ export default function AdminPortal() {
           if (data.authenticated) {
             setIsAuthenticated(true);
             if (data.email) setAdminEmail(data.email);
-            fetchDashboardData();
           }
         }
       })
@@ -183,7 +186,6 @@ export default function AdminPortal() {
       setIsAuthenticated(true);
       setAdminEmail(data.email || authEmail || 'admin@finglora.com');
       setAuthKey('');
-      fetchDashboardData();
     } catch (err: any) {
       setAuthError(err.message || 'Invalid key or unauthorized email');
     } finally {
@@ -197,57 +199,54 @@ export default function AdminPortal() {
     } catch {}
     setIsAuthenticated(false);
     setAdminEmail('');
+    setActiveTab('overview');
     setStats(null);
     setUsers([]);
     setSets([]);
   };
 
-  const fetchDashboardData = async () => {
+  useEffect(() => {
+    if (!isAuthenticated || activeTab === 'support') return;
+
+    const controller = new AbortController();
+    const endpoint = activeTab === 'overview' ? 'stats' : activeTab;
+    setLoadError('');
     setLoading(true);
-    try {
-      const [statsRes, usersRes, setsRes, emailRes, sysRes] = await Promise.all([
-        fetch('/api/admin/stats'),
-        fetch('/api/admin/users'),
-        fetch('/api/admin/sets'),
-        fetch('/api/admin/email'),
-        fetch('/api/admin/system'),
-      ]);
 
-      if ([statsRes, usersRes, setsRes, emailRes, sysRes].some((r) => r.status === 401)) {
-        setIsAuthenticated(false);
-        return;
-      }
+    async function loadActiveTab() {
+      try {
+        const response = await fetch(`/api/admin/${endpoint}`, {
+          signal: controller.signal,
+          cache: 'no-store',
+        });
+        if (controller.signal.aborted) return;
+        if (response.status === 401) {
+          setIsAuthenticated(false);
+          return;
+        }
+        if (!response.ok) throw new Error('Admin request failed');
+        const data = await response.json();
+        if (controller.signal.aborted) return;
 
-      if (statsRes.ok) {
-        const s = await statsRes.json();
-        setStats(s.stats);
+        if (activeTab === 'overview') setStats(data.stats);
+        if (activeTab === 'users') setUsers(data.users || []);
+        if (activeTab === 'sets') setSets(data.sets || []);
+        if (activeTab === 'email') setEmailConfig(data.emailConfig);
+        if (activeTab === 'system') setSystemInfo(data.system);
+      } catch {
+        if (!controller.signal.aborted) setLoadError('Could not load this section. Try refreshing.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-      if (usersRes.ok) {
-        const u = await usersRes.json();
-        setUsers(u.users || []);
-      }
-      if (setsRes.ok) {
-        const st = await setsRes.json();
-        setSets(st.sets || []);
-      }
-      if (emailRes.ok) {
-        const em = await emailRes.json();
-        setEmailConfig(em.emailConfig);
-      }
-      if (sysRes.ok) {
-        const sy = await sysRes.json();
-        setSystemInfo(sy.system);
-      }
-    } catch (err) {
-      console.error('Failed to load dashboard data:', err);
-    } finally {
-      setLoading(false);
     }
-  };
+
+    void loadActiveTab();
+    return () => controller.abort();
+  }, [activeTab, isAuthenticated, refreshVersion]);
 
   const handleViewUserDetail = async (user: UserProfile) => {
     setSelectedUser(user);
-    setEditCredits(user.credits !== undefined ? user.credits : (user.is_pro ? 999999 : 10));
+    setEditCredits(user.credits ?? 0);
     setEditIsPro(!!user.is_pro);
     setIsEditingUser(false);
     setSaveSuccessMsg(null);
@@ -264,7 +263,7 @@ export default function AdminPortal() {
         const data = await res.json();
         if (data.user) {
           setSelectedUser(data.user);
-          setEditCredits(data.user.credits !== undefined ? data.user.credits : (data.user.is_pro ? 999999 : 10));
+          setEditCredits(data.user.credits ?? 0);
           setEditIsPro(!!data.user.is_pro);
         }
       }
@@ -289,7 +288,7 @@ export default function AdminPortal() {
         body: JSON.stringify({
           userId: selectedUser.id,
           isPro: editIsPro,
-          credits: editIsPro ? 999999 : editCredits,
+          credits: editCredits,
         }),
       });
 
@@ -302,11 +301,11 @@ export default function AdminPortal() {
         const updatedUser = {
           ...selectedUser,
           is_pro: editIsPro,
-          credits: editIsPro ? 999999 : editCredits,
+          credits: editCredits,
         };
         setSelectedUser(updatedUser);
         setUsers((prev) =>
-          prev.map((u) => (u.id === selectedUser.id ? { ...u, is_pro: editIsPro, credits: editIsPro ? 999999 : editCredits } : u))
+          prev.map((u) => (u.id === selectedUser.id ? { ...u, is_pro: editIsPro, credits: editCredits } : u))
         );
         setIsEditingUser(false);
         setSaveSuccessMsg('Tier and credits updated successfully!');
@@ -417,10 +416,10 @@ export default function AdminPortal() {
         endpoint = '/api/email/receipt';
         payload = {
           email: testEmailAddress,
-          name: 'Finglora Pro Member',
-          planName: '6 Months Plan',
-          amountPaid: '$29.00',
-          period: 'Billed every 6 months',
+          name: 'Finglora Client',
+          planName: MONTHLY_PLANS[0].name,
+          amountPaid: formatUsd(MONTHLY_PLANS[0].cents),
+          period: 'Billed monthly',
         };
       }
 
@@ -564,15 +563,17 @@ export default function AdminPortal() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => isAuthenticated && fetchDashboardData()}
-            disabled={loading}
-            className="h-8.5 px-3 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs font-semibold text-stone-700 inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
+          {activeTab !== 'support' && (
+            <button
+              type="button"
+              onClick={() => setRefreshVersion((version) => version + 1)}
+              disabled={loading}
+              className="h-8.5 px-3 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs font-semibold text-stone-700 inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -591,9 +592,10 @@ export default function AdminPortal() {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar border-b border-stone-200/80">
           {[
             { id: 'overview', label: 'Overview', icon: Activity },
-            { id: 'users', label: 'Users', icon: Users, badge: users.length },
-            { id: 'sets', label: 'Manicures', icon: Sparkles, badge: sets.length },
+            { id: 'users', label: 'Users', icon: Users, badge: stats?.totalUsers },
+            { id: 'sets', label: 'Manicures', icon: Sparkles, badge: stats?.totalSets },
             { id: 'email', label: 'Email Center', icon: Mail },
+            { id: 'support', label: 'Support', icon: Mail },
             { id: 'system', label: 'Health & System', icon: Database },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -627,6 +629,10 @@ export default function AdminPortal() {
             );
           })}
         </div>
+
+        {activeTab === 'support' && <SupportInbox />}
+        {activeTab !== 'support' && loading && <p role="status" className="text-sm text-stone-500">Loading…</p>}
+        {activeTab !== 'support' && loadError && <p role="alert" className="text-sm text-rose-700">{loadError}</p>}
 
         {/* TAB 1: OVERVIEW */}
         {activeTab === 'overview' && stats && (
@@ -692,7 +698,7 @@ export default function AdminPortal() {
                   <h3 className="font-serif text-base text-stone-900 font-semibold">
                     Manicure Style Categories
                   </h3>
-                  <span className="text-xs text-stone-400">{sets.length} total looks</span>
+                  <span className="text-xs text-stone-400">{stats.totalSets} total looks</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
@@ -723,29 +729,15 @@ export default function AdminPortal() {
                   </h3>
 
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between py-1.5 border-b border-stone-100">
-                      <span className="text-stone-600">Free Tier</span>
-                      <span className="font-semibold text-stone-900">10 Try-On Credits</span>
-                    </div>
-                    <div className="flex justify-between py-1.5 border-b border-stone-100">
-                      <span className="text-stone-600">Pro (Monthly)</span>
-                      <span className="font-semibold text-stone-900">$7 / month</span>
-                    </div>
-                    <div className="flex justify-between py-1.5 border-b border-stone-100">
-                      <span className="text-stone-600">Pro (6 Months)</span>
-                      <span className="font-semibold text-[#E0246A]">$29 ($4.83/mo)</span>
-                    </div>
-                    <div className="flex justify-between py-1.5">
-                      <span className="text-stone-600">Pro (Yearly)</span>
-                      <span className="font-semibold text-stone-900">$49 ($4.08/mo)</span>
-                    </div>
+                    <p className="text-stone-600">10 signup credits on a free account</p>
+                    {MONTHLY_PLANS.map((plan) => (
+                      <div key={plan.id} className="flex justify-between gap-2 border-b border-stone-100 py-1.5">
+                        <span>{plan.name} · {plan.credits} monthly credits</span>
+                        <span className="font-semibold">{formatUsd(plan.cents)}/mo</span>
+                      </div>
+                    ))}
+                    <p className="pt-1 text-stone-600">One-time packs start at {formatUsd(CREDIT_PACKS[0].cents)}. Online checkout is pending.</p>
                   </div>
-                </div>
-
-                <div className="pt-3 border-t border-stone-100">
-                  <span className="text-[11px] text-stone-400">
-                    Billed via Stripe / Apple Pay with instant unlimited unlock.
-                  </span>
                 </div>
               </div>
             </div>
@@ -761,7 +753,7 @@ export default function AdminPortal() {
                   onClick={() => setActiveTab('users')}
                   className="text-xs font-semibold text-[#E0246A] hover:underline"
                 >
-                  View All ({users.length}) →
+                  View All ({stats.totalUsers}) →
                 </button>
               </div>
 
@@ -853,7 +845,7 @@ export default function AdminPortal() {
                         <td className="py-3 px-4">
                           {u.is_pro ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-[#E0246A] font-semibold text-[10px]">
-                              Pro (Unlimited)
+                              Member ({u.credits ?? 0} credits)
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-medium text-[10px]">
@@ -897,7 +889,7 @@ export default function AdminPortal() {
                         </td>
                       </tr>
                     ))}
-                    {filteredUsers.length === 0 && (
+                    {!loading && !loadError && filteredUsers.length === 0 && (
                       <tr>
                         <td colSpan={7} className="py-8 text-center text-stone-400 text-xs">
                           No users matched your search.
@@ -1028,7 +1020,7 @@ export default function AdminPortal() {
               ))}
             </div>
 
-            {filteredSets.length === 0 && (
+            {!loading && !loadError && filteredSets.length === 0 && (
               <div className="bg-white rounded-2xl p-8 text-center text-stone-400 text-xs border border-stone-200">
                 No manicures found matching your filters.
               </div>
@@ -1334,7 +1326,7 @@ export default function AdminPortal() {
                     </h3>
                     {selectedUser.is_pro ? (
                       <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-[#E0246A] text-[10px] font-bold uppercase tracking-wider">
-                        Pro Member
+                        Member
                       </span>
                     ) : (
                       <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-semibold uppercase tracking-wider">
@@ -1406,7 +1398,7 @@ export default function AdminPortal() {
                           Current Tier
                         </span>
                         <span className="text-sm font-semibold text-stone-900">
-                          {selectedUser.is_pro ? 'Pro Member' : 'Free Plan'}
+                          {selectedUser.is_pro ? 'Member' : 'Free Plan'}
                         </span>
                       </div>
 
@@ -1415,7 +1407,7 @@ export default function AdminPortal() {
                           Available Credits
                         </span>
                         <span className="text-sm font-semibold text-[#E0246A]">
-                          {selectedUser.is_pro ? 'Unlimited (999,999)' : `${selectedUser.credits !== undefined ? selectedUser.credits : 10}`}
+                          {selectedUser.credits ?? 0}
                         </span>
                       </div>
 
@@ -1446,16 +1438,11 @@ export default function AdminPortal() {
                           </label>
                           <select
                             value={editIsPro ? 'pro' : 'free'}
-                            onChange={(e) => {
-                              const isP = e.target.value === 'pro';
-                              setEditIsPro(isP);
-                              if (isP) setEditCredits(999999);
-                              else if (editCredits > 100) setEditCredits(10);
-                            }}
+                            onChange={(e) => setEditIsPro(e.target.value === 'pro')}
                             className="w-full h-9 px-2.5 rounded-lg border border-stone-300 text-xs focus:outline-none focus:border-[#E0246A]"
                           >
                             <option value="free">Free Tier (Credit Based)</option>
-                            <option value="pro">Pro Member (Unlimited Credits)</option>
+                            <option value="pro">Member</option>
                           </select>
                         </div>
 
@@ -1465,8 +1452,9 @@ export default function AdminPortal() {
                           </label>
                           <input
                             type="number"
-                            disabled={editIsPro}
-                            value={editIsPro ? 999999 : editCredits}
+                            min={0}
+                            step={1}
+                            value={editCredits}
                             onChange={(e) => setEditCredits(parseInt(e.target.value, 10) || 0)}
                             className="w-full h-9 px-2.5 rounded-lg border border-stone-300 text-xs focus:outline-none focus:border-[#E0246A] disabled:bg-stone-100 disabled:text-stone-400 font-mono"
                           />

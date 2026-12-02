@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/server/admin-auth';
+import { CREDIT_PACKS, MONTHLY_PLANS, MIN_CUSTOM_CREDITS, MAX_CUSTOM_CREDITS, EXTRA_CUSTOM_CREDIT_CENTS } from '@/lib/credit-pricing';
 
 export async function GET(req: NextRequest) {
   try {
@@ -50,9 +51,10 @@ export async function GET(req: NextRequest) {
         nodeEnv: process.env.NODE_ENV || 'development',
         timestamp: new Date().toISOString(),
         pricing: {
-          monthly: '$7/mo',
-          biannual: '$29 / 6mo',
-          annual: '$49 / yr',
+          currency: 'USD',
+          monthlyPlans: MONTHLY_PLANS,
+          creditPacks: CREDIT_PACKS,
+          customPack: { minCredits: MIN_CUSTOM_CREDITS, maxCredits: MAX_CUSTOM_CREDITS, additionalCreditCents: EXTRA_CUSTOM_CREDIT_CENTS },
           freeSignupCredits: 10,
         },
         services: {

@@ -52,6 +52,32 @@ export type Database = {
           },
         ]
       }
+      nail_polls: {
+        Row: {
+          id: string
+          user_id: string | null
+          image_a_url: string
+          image_b_url: string
+          title_a: string
+          title_b: string
+          votes_a: number
+          votes_b: number
+          created_at: string
+        }
+        Insert: {
+          id: string
+          user_id?: string | null
+          image_a_url: string
+          image_b_url: string
+          title_a: string
+          title_b: string
+          votes_a?: number
+          votes_b?: number
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["nail_polls"]["Insert"]>
+        Relationships: []
+      }
       nail_sets: {
         Row: {
           backdrop: string | null
@@ -113,11 +139,13 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          credits: number | null
           custom_hand_url: string | null
           display_name: string
           email: string | null
           hand_orientation: string
           id: string
+          is_pro: boolean | null
           preferred_length: string
           preferred_shape: string
           skin_tone_id: string
@@ -126,11 +154,13 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          credits?: number | null
           custom_hand_url?: string | null
           display_name?: string
           email?: string | null
           hand_orientation?: string
           id: string
+          is_pro?: boolean | null
           preferred_length?: string
           preferred_shape?: string
           skin_tone_id?: string
@@ -139,11 +169,13 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          credits?: number | null
           custom_hand_url?: string | null
           display_name?: string
           email?: string | null
           hand_orientation?: string
           id?: string
+          is_pro?: boolean | null
           preferred_length?: string
           preferred_shape?: string
           skin_tone_id?: string
@@ -226,7 +258,30 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      consume_tryon_credit: {
+        Args: Record<PropertyKey, never>
+        Returns: { allowed: boolean; credits: number; is_pro: boolean }
+      }
+      get_tryon_credit_access: {
+        Args: Record<PropertyKey, never>
+        Returns: { credits: number; is_pro: boolean; unlimited_test: boolean } | null
+      }
+      get_nail_poll: {
+        Args: { p_poll_id: string; p_include_images?: boolean }
+        Returns: {
+          id: string
+          image_a_url: string | null
+          image_b_url: string | null
+          title_a: string
+          title_b: string
+          votes_a: number
+          votes_b: number
+        }[]
+      }
+      vote_nail_poll: {
+        Args: { p_poll_id: string; p_choice: string }
+        Returns: { votes_a: number; votes_b: number }[]
+      }
     }
     Enums: {
       [_ in never]: never

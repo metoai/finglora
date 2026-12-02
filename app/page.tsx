@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
+import { createPassportCode } from '@/utils/passport-code';
 import {
   Smartphone,
   Menu,
@@ -36,15 +38,22 @@ import { ToastContainer } from '@/components/common/ToastContainer';
 import { AuthModal } from '@/components/common/AuthModal';
 import { LandingSurface } from '@/components/surfaces/LandingSurface';
 import { OnboardingSurface } from '@/components/surfaces/OnboardingSurface';
-import { CustomerApp } from '@/components/surfaces/customer/CustomerApp';
-import { CustomerRoute } from '@/components/surfaces/customer/CustomerSidebar';
+import type { CustomerRoute } from '@/components/surfaces/customer/CustomerSidebar';
 import { subscribeToAuthChanges, getCurrentUser, clearUserLocalSessionData, signOutUser } from '@/lib/services/auth';
 import { fetchExploreSets, getCachedExploreSets, getSetByPassportCode, saveUserManicureSet } from '@/lib/services/sets';
-import { toggleSetFavorite } from '@/lib/services/favorites';
 import { ensureAndFetchUserProfile, updateUserProfile } from '@/lib/services/profile';
-import { uploadInspoPhoto, uploadTryOnCapture, uploadUserHandPhoto, uploadAppliedTryOnResult, downscaleImageForVision } from '@/lib/services/storage';
+import { uploadTryOnCapture, uploadUserHandPhoto, uploadAppliedTryOnResult, downscaleImageForVision } from '@/lib/services/storage';
 import { grantSignupCreditBonus, syncCreditsFromProfile } from '@/lib/services/credits';
-import { slice5NailSetImage } from '@/lib/services/nail-image-processor';
+const CustomerApp = dynamic(() => import('@/components/surfaces/customer/CustomerApp').then((module) => module.CustomerApp), {
+  loading: () => (
+    <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-8" role="status">
+      <span className="sr-only">Opening Finglora…</span>
+      <div aria-hidden="true" className="h-8 w-36 rounded-lg bg-stone-100" />
+      <div aria-hidden="true" className="aspect-[4/3] max-h-80 rounded-3xl bg-stone-100" />
+      <div aria-hidden="true" className="h-11 rounded-xl bg-stone-100" />
+    </div>
+  ),
+});
 
 export default function FingloraApp() {
   // Top-level Surface & Viewport State: defaults to Finglora mobile-first landing hero
@@ -93,24 +102,24 @@ export default function FingloraApp() {
   const [showApplyAllModal, setShowApplyAllModal] = useState(false);
   const hasCustomSetEditsRef = useRef(false);
 
-  // Inspiration Extraction Cache
-  const [inspoCache, setInspoCache] = useState<
-    Record<
-      string,
-      {
-        id: string;
-        title: string;
-        photoUrl: string;
-        passportCode: string;
-        nails: Record<Finger, NailDesign>;
-      }
-    >
-  >({});
-
-  // Extraction Animation State
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisStep, setAnalysisStep] = useState(5);
-  const [isAnalyzingCached, setIsAnalyzingCached] = useState(false);
+  const [extractionError, setExtractionError] = useState<string | null>(null);
+  const extractionRequestRef = useRef<AbortController | null>(null);
+
+  const cancelExtraction = () => {
+    extractionRequestRef.current?.abort();
+    extractionRequestRef.current = null;
+    setIsAnalyzing(false);
+  };
+
+  useEffect(() => {
+    if (surface !== 'customer' || customerRoute !== 'upload') {
+      cancelExtraction();
+      setExtractionError(null);
+    }
+  }, [surface, customerRoute]);
+
+  useEffect(() => () => extractionRequestRef.current?.abort(), []);
 
   // Virtual Try-On & Live Camera State
   const [tryOnMode, setTryOnMode] = useState<'camera' | 'upload' | 'sample'>('camera');
@@ -224,13 +233,24 @@ export default function FingloraApp() {
     setSynthesizedHandUrlState(null);
     setCapturedFrameUrl(null);
     hasCustomSetEditsRef.current = false;
+    cancelExtraction();
+    setExtractionError(null);
+    const initialSet = INITIAL_EXPLORE_DESIGNS[0];
+    setActiveSetId(initialSet?.id || '');
+    setActivePassportCode(initialSet?.passportCode || '');
+    setActiveSetName(initialSet?.title || 'Natural Manicure');
+    setActivePhotoUrl(initialSet?.photoUrl || '');
+    setNails(initialSet?.nails || DEFAULT_EMPTY_NAILS);
+    setFingerHistory({});
+    setExploreDesigns(INITIAL_EXPLORE_DESIGNS);
 
     if (reloadPublicSets) {
+      const seq = authSeqRef.current;
       fetchExploreSets().then((sets) => {
-        if (sets && sets.length > 0) {
+        if (seq === authSeqRef.current && sets.length > 0) {
           setExploreDesigns(sets);
         }
-      });
+      }).catch(() => {});
     }
   };
 
@@ -291,6 +311,10 @@ export default function FingloraApp() {
     hydratedUserIdRef.current = authUser.id;
     hasCustomSetEditsRef.current = false;
 
+    const cachedSets = getCachedExploreSets(authUser.id);
+    setExploreDesigns(cachedSets?.length ? cachedSets : INITIAL_EXPLORE_DESIGNS);
+    const userSetsPromise = fetchExploreSets(authUser.id).catch(() => []);
+
     // Fetch strictly this authenticated user's profile row from Supabase
     const profile = await ensureAndFetchUserProfile(authUser);
     if (seq !== authSeqRef.current) return;
@@ -332,12 +356,7 @@ export default function FingloraApp() {
     }
 
     const resolvedIsPro = Boolean(profile?.isPro);
-    const resolvedCredits =
-      typeof profile?.credits === 'number'
-        ? profile.credits
-        : resolvedIsPro
-        ? 999999
-        : 10;
+    const resolvedCredits = profile?.credits ?? 0;
     setUserIsPro(resolvedIsPro);
     setUserCredits(resolvedCredits);
     if (!profile) {
@@ -364,6 +383,7 @@ export default function FingloraApp() {
         if (seq !== authSeqRef.current) return;
         const finalUrl = uploadedUrl || pendingGuestHand;
         await updateUserProfile(authUser.id, { customHandUrl: finalUrl });
+        if (seq !== authSeqRef.current) return;
         setCustomTryOnHandUrl(finalUrl);
         if (typeof window !== 'undefined') {
           try {
@@ -407,14 +427,7 @@ export default function FingloraApp() {
       }
     }
 
-    // Instant cached paint while refreshing latest curated sets + favorites
-    const cachedSets = getCachedExploreSets(authUser.id);
-    if (cachedSets && cachedSets.length > 0) {
-      setExploreDesigns(cachedSets);
-    }
-
-    // Fetch explore sets scoped to curated sets + this user's own sets + favorites
-    const userSets = await fetchExploreSets(authUser.id);
+    const userSets = await userSetsPromise;
     if (seq !== authSeqRef.current) return;
     if (userSets && userSets.length > 0) {
       setExploreDesigns(userSets);
@@ -437,6 +450,8 @@ export default function FingloraApp() {
       }
     }
 
+    if (seq !== authSeqRef.current) return;
+
     // Preserve guest's 1st free try-on image in their new account's history
     if (pendingGuestResult) {
       try {
@@ -458,6 +473,8 @@ export default function FingloraApp() {
   // Hydrate Design Session from localStorage (guest-only) and verified Supabase Auth on Mount
   useEffect(() => {
     let active = true;
+    let authEventVersion = 0;
+    let authEventTimer: ReturnType<typeof setTimeout> | undefined;
 
     // Instant paint for curated sets from sessionStorage/memory cache while auth bootstraps
     const initialCached = getCachedExploreSets();
@@ -468,6 +485,21 @@ export default function FingloraApp() {
     const urlParams =
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const urlSetId = urlParams?.get('set') || null;
+    const urlTitleRaw = urlParams?.get('title')?.trim().slice(0, 100) || null;
+    const urlInspoImgRaw = urlParams?.get('inspo_img')?.trim().slice(0, 2048) || null;
+    let urlInspoImg: string | null = null;
+    if (urlInspoImgRaw) {
+      if (urlInspoImgRaw.startsWith('/assets/')) {
+        urlInspoImg = urlInspoImgRaw;
+      } else {
+        try {
+          const parsedUrl = new URL(urlInspoImgRaw);
+          if (parsedUrl.protocol === 'https:' && !parsedUrl.username && !parsedUrl.password) {
+            urlInspoImg = parsedUrl.href;
+          }
+        } catch {}
+      }
+    }
     const urlShapeRaw = urlParams?.get('shape') || null;
     const validShapes: NailShape[] = ['almond', 'coffin', 'oval', 'square', 'stiletto'];
     const urlShape =
@@ -476,8 +508,9 @@ export default function FingloraApp() {
         : null;
 
     const bootstrapSession = async () => {
-      const verifiedUser = await getCurrentUser();
-      if (!active) return;
+      const version = authEventVersion;
+      const verifiedUser = await getCurrentUser().catch(() => null);
+      if (!active || version !== authEventVersion) return;
 
       if (verifiedUser) {
         await hydrateAuthenticatedUser(verifiedUser);
@@ -492,7 +525,7 @@ export default function FingloraApp() {
           clearUserLocalSessionData(false);
         } else {
           const saved = window.localStorage.getItem('finglora_session_v1');
-          if (saved && !urlSetId) {
+          if (saved && !urlSetId && !urlInspoImg) {
             const parsed = JSON.parse(saved);
             if (parsed.nails) setNails(parsed.nails);
             if (parsed.activeSetName) setActiveSetName(parsed.activeSetName);
@@ -515,17 +548,20 @@ export default function FingloraApp() {
 
       // Fetch public curated explore sets for guest
       fetchExploreSets().then((sets) => {
-        if (active && sets && sets.length > 0) {
+        if (active && version === authEventVersion && sets.length > 0) {
           setExploreDesigns(sets);
         }
-      });
+      }).catch(() => {});
     };
 
-    bootstrapSession();
+    void bootstrapSession().catch((error) => console.warn('Could not restore the session:', error));
 
-    // Subscribe to Supabase Auth Changes
-    const subscription = subscribeToAuthChanges(async (event, session) => {
-      if (!active) return;
+    const subscription = subscribeToAuthChanges((event, session) => {
+      if (!active || event === 'INITIAL_SESSION') return;
+      if (event !== 'SIGNED_OUT' && session?.user?.id === hydratedUserIdRef.current) return;
+
+      const version = ++authEventVersion;
+      clearTimeout(authEventTimer);
 
       if (event === 'SIGNED_OUT' || !session?.user) {
         authSeqRef.current++;
@@ -533,20 +569,22 @@ export default function FingloraApp() {
         return;
       }
 
-      // Always verify session user against Supabase Auth server instead of trusting local JWT
-      const verifiedUser = await getCurrentUser();
-      if (!active) return;
-      if (!verifiedUser || verifiedUser.id !== session.user.id) {
-        authSeqRef.current++;
-        resetReactUserState(true);
-        return;
-      }
-
-      if (event === 'SIGNED_IN') {
-        setSurface('customer');
-      }
-
-      await hydrateAuthenticatedUser(verifiedUser);
+      // Run Supabase calls after its auth callback returns.
+      authEventTimer = setTimeout(async () => {
+        try {
+          const verifiedUser = await getCurrentUser();
+          if (!active || version !== authEventVersion) return;
+          if (!verifiedUser || verifiedUser.id !== session.user.id) {
+            authSeqRef.current++;
+            resetReactUserState(true);
+            return;
+          }
+          if (event === 'SIGNED_IN') setSurface('customer');
+          await hydrateAuthenticatedUser(verifiedUser);
+        } catch (error) {
+          console.warn('Could not update the session:', error);
+        }
+      }, 0);
     });
 
     // Check for passport code or finder match (?set=...&shape=...) in URL query
@@ -565,27 +603,45 @@ export default function FingloraApp() {
             navigateCustomer('tryon');
           }
         });
-      } else if (urlSetId || urlShape) {
+      } else if (urlSetId || urlInspoImg || urlShape) {
         if (urlShape) {
           setPreferredShape(urlShape);
         }
-        if (urlSetId) {
-          const matchedSet = INITIAL_EXPLORE_DESIGNS.find((s) => s.id === urlSetId);
-          if (matchedSet) {
-            hasCustomSetEditsRef.current = false;
-            setActiveSetId(matchedSet.id);
-            setActivePassportCode(matchedSet.passportCode);
-            setActiveSetName(matchedSet.title);
-            setActivePhotoUrl(matchedSet.photoUrl);
-            const nextNails = JSON.parse(JSON.stringify(matchedSet.nails)) as Record<Finger, NailDesign>;
-            if (urlShape) {
+        const matchedSet = urlSetId
+          ? INITIAL_EXPLORE_DESIGNS.find((s) => s.id === urlSetId) ||
+            getCachedExploreSets()?.find((s) => s.id === urlSetId)
+          : undefined;
+        if (matchedSet) {
+          hasCustomSetEditsRef.current = false;
+          setActiveSetId(matchedSet.id);
+          setActivePassportCode(matchedSet.passportCode);
+          setActiveSetName(matchedSet.title);
+          setActivePhotoUrl(matchedSet.photoUrl);
+          const nextNails = JSON.parse(JSON.stringify(matchedSet.nails)) as Record<Finger, NailDesign>;
+          if (urlShape) {
+            FINGER_KEYS.forEach((f) => {
+              if (nextNails[f]) nextNails[f].shape = urlShape;
+            });
+          }
+          setNails(nextNails);
+          showToast(`Loaded ${matchedSet.title}${urlShape ? ` (${urlShape})` : ''}`);
+        } else if (urlInspoImg) {
+          hasCustomSetEditsRef.current = false;
+          setActiveSetId('');
+          setActivePhotoUrl(urlInspoImg);
+          setActiveSetName(urlTitleRaw || 'Shared Look');
+          setSynthesizedHandUrl(null);
+          setTryOnView('before');
+          if (urlShape) {
+            setNails((prev) => {
+              const nextNails = JSON.parse(JSON.stringify(prev)) as Record<Finger, NailDesign>;
               FINGER_KEYS.forEach((f) => {
                 if (nextNails[f]) nextNails[f].shape = urlShape;
               });
-            }
-            setNails(nextNails);
-            showToast(`Loaded ${matchedSet.title}${urlShape ? ` (${urlShape})` : ''}`);
+              return nextNails;
+            });
           }
+          showToast(`Loaded ${urlTitleRaw || 'Shared Look'}`);
         }
         setSurface('customer');
         setCustomerRoute('tryon');
@@ -597,6 +653,7 @@ export default function FingloraApp() {
 
     return () => {
       active = false;
+      clearTimeout(authEventTimer);
       subscription?.unsubscribe();
     };
   }, []);
@@ -755,7 +812,10 @@ export default function FingloraApp() {
       } else if (raw === 'passport') {
         setCustomerRoute('passport');
         setSurface('customer');
-      } else if (raw === 'profile' || raw === 'account' || raw === 'history') {
+      } else if (raw === 'history') {
+        setCustomerRoute('history');
+        setSurface('customer');
+      } else if (raw === 'profile' || raw === 'account') {
         setCustomerRoute('profile');
         setSurface('customer');
       } else if (raw === 'home') {
@@ -879,215 +939,84 @@ export default function FingloraApp() {
     showToast('Signed out cleanly.');
   };
 
-  const extractFromInspirationHand = (designIdOrUrl: string, targetRoute: CustomerRoute = 'tryon') => {
-    const cached =
-      inspoCache[designIdOrUrl] ||
-      exploreDesigns.find((d) => d.id === designIdOrUrl || d.photoUrl === designIdOrUrl);
-    if (!cached) return;
-
-    setActiveSetId(cached.id);
-    setActivePassportCode(cached.passportCode);
-    setActiveSetName(cached.title);
-    setActivePhotoUrl(cached.photoUrl);
-    setSynthesizedHandUrl(null);
-    setNails(JSON.parse(JSON.stringify(cached.nails)));
-    setFingerHistory({});
-    setSelectedFinger('ring');
-
-    // Route to AI analysing page with instant cache recognition
-    setIsAnalyzingCached(true);
-    setIsAnalyzing(true);
-    setAnalysisStep(5);
-    navigateCustomer('upload');
-  };
-
-  const runHandExtractionDemo = async (
-    designId: string,
-    customUploadedUrl?: string
-  ) => {
-    const cacheKey = customUploadedUrl || designId;
-    const cached = inspoCache[cacheKey];
-
-    // If previously cached: instant recognition & fast-track
-    if (cached) {
-      setActiveSetId(cached.id);
-      setActivePassportCode(cached.passportCode);
-      setActiveSetName(cached.title);
-      setActivePhotoUrl(cached.photoUrl);
-      setSynthesizedHandUrl(null);
-      setNails(JSON.parse(JSON.stringify(cached.nails)));
-      setIsAnalyzingCached(true);
-      setIsAnalyzing(true);
-      setAnalysisStep(5);
-      navigateCustomer('upload');
+  const handleExtractInspiration = async (file: File) => {
+    cancelExtraction();
+    setExtractionError(null);
+    if ((file.type && !file.type.startsWith('image/')) || file.type === 'image/svg+xml' || !file.size) {
+      setExtractionError('Choose a photo that clearly shows the nails.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setExtractionError('Choose a photo smaller than 20 MB.');
       return;
     }
 
-    // New Image Upload / Extraction Flow: runs 5-step detection and saves to cache
-    const baseSample = exploreDesigns.find((d) => d.id === designId) || exploreDesigns[0];
-    const newPassport = `FGL-${Math.floor(1000 + Math.random() * 9000)}`;
-    let newTitle = customUploadedUrl ? 'AI Extracted Manicure' : (baseSample?.title || 'Natural Manicure');
-    const newPhotoUrl = customUploadedUrl || baseSample?.photoUrl || '';
-    const initialNails = baseSample?.nails
-      ? JSON.parse(JSON.stringify(baseSample.nails))
-      : JSON.parse(JSON.stringify(DEFAULT_EMPTY_NAILS));
-
-    setActiveSetId(customUploadedUrl ? `custom-${Date.now()}` : (baseSample?.id || `set-${Date.now()}`));
-    setActivePassportCode(newPassport);
-    setActiveSetName(newTitle);
-    setActivePhotoUrl(newPhotoUrl);
-    setSynthesizedHandUrl(null);
-    setNails(initialNails);
-
-    setIsAnalyzingCached(false);
+    const controller = new AbortController();
+    extractionRequestRef.current = controller;
     setIsAnalyzing(true);
-    setAnalysisStep(1);
-    navigateCustomer('upload');
+    const timeout = setTimeout(() => controller.abort(), 35_000);
 
-    let detectedNails = JSON.parse(JSON.stringify(initialNails));
+    try {
+      const imageBase64 = await downscaleImageForVision(file, 1280, 0.9);
+      if (extractionRequestRef.current !== controller) return;
+      if (!imageBase64) throw new Error('Could not open this photo. Try a JPG, PNG, or WebP image.');
 
-    if (customUploadedUrl && typeof window !== 'undefined') {
-      try {
-        // Step 1: Preprocessing & Palm Alignment
-        setAnalysisStep(1);
+      const response = await fetch('/api/extract-nails', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64, generateImages: false }),
+        signal: controller.signal,
+      });
+      const result = await response.json().catch(() => null);
+      if (extractionRequestRef.current !== controller) return;
 
-        // Downscale image to compact ~60KB JPEG for fast Gemini Vision analysis
-        let imageBase64: string | undefined = undefined;
-        try {
-          if (!customUploadedUrl.startsWith('https://')) {
-            imageBase64 = (await downscaleImageForVision(customUploadedUrl, 768, 0.78)) || undefined;
-          }
-        } catch {
-          // Continue if base64 conversion failed
-        }
-
-        // Step 2: Extracting exact nail art specs with Gemini Vision
-        setAnalysisStep(2);
-
-        let aiResponse: any = null;
-        try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 14000);
-
-          const res = await fetch('/api/extract-nails', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              imageUrl: customUploadedUrl.startsWith('https://') ? customUploadedUrl : undefined,
-              imageBase64,
-              generateImages: false,
-            }),
-            signal: controller.signal,
-          });
-          clearTimeout(timer);
-          if (res.ok) {
-            aiResponse = await res.json();
-          }
-        } catch (fetchErr) {
-          console.warn('[Finglora AI] Gemini extraction timeout/error, applying instant synthesis:', fetchErr);
-        }
-
-        // Step 3: Decomposing to 5 individual finger designs
-        setAnalysisStep(3);
-
-        if (aiResponse?.data?.nails) {
-          const apiNails = aiResponse.data.nails;
-          
-          let fingerImages: Record<Finger, string> | null = null;
-          if (aiResponse.data.master5NailImageUrl) {
-            try {
-              fingerImages = await slice5NailSetImage(aiResponse.data.master5NailImageUrl);
-            } catch (sliceErr) {
-              console.warn('[Finglora AI] Slicing master set image failed:', sliceErr);
-            }
-          }
-
-          for (const fk of FINGER_KEYS) {
-            if (apiNails[fk]) {
-              const artImg = fingerImages?.[fk] || undefined;
-              detectedNails[fk] = {
-                ...detectedNails[fk],
-                ...apiNails[fk],
-                artImageUrl: artImg,
-                status: 'detected',
-              };
-            }
-          }
-          if (aiResponse.data.title) {
-            newTitle = aiResponse.data.title;
-            setActiveSetName(newTitle);
-          }
-        } else {
-          for (let idx = 0; idx < FINGER_KEYS.length; idx++) {
-            const fk = FINGER_KEYS[idx];
-            const patterns = ['heart-french', 'classic-french', 'heart-french', 'classic-french', 'heart-french'] as const;
-            detectedNails[fk] = {
-              ...detectedNails[fk],
-              title: idx % 2 === 0 ? 'Blush Heart French' : 'Rose French Tip',
-              baseColor: '#D4A5A5',
-              accentColor: '#F7D1D1',
-              pattern: patterns[idx % patterns.length],
-              shape: 'coffin',
-              length: 'long',
-              finish: 'glossy',
-              clientNote: 'Soft pink base with white/pink heart French tip and rhinestone accents.',
-              artImageUrl: undefined,
-              status: 'detected',
-            };
-          }
-        }
-
-        setNails(JSON.parse(JSON.stringify(detectedNails)));
-        setAnalysisStep(4);
-        await new Promise((r) => setTimeout(r, 120));
-        setAnalysisStep(5);
-        await new Promise((r) => setTimeout(r, 120));
-      } catch (err) {
-        console.warn('[Finglora AI] Extraction completed with graceful fallback:', err);
-        FINGER_KEYS.forEach((fk, idx) => {
-          const patterns = ['heart-french', 'classic-french', 'heart-french', 'classic-french', 'heart-french'] as const;
-          detectedNails[fk] = {
-            ...detectedNails[fk],
-            title: idx % 2 === 0 ? 'Blush Heart French' : 'Rose French Tip',
-            baseColor: '#D4A5A5',
-            accentColor: '#F7D1D1',
-            pattern: patterns[idx % patterns.length],
-            shape: 'coffin',
-            length: 'long',
-            finish: 'glossy',
-            clientNote: 'Soft pink base with heart French tips and rhinestone gems.',
-            artImageUrl: undefined,
-            extractedTextureUrl: undefined,
-            status: 'detected',
-          };
-        });
-        setAnalysisStep(5);
+      if (!response.ok || !result?.success) {
+        const message = response.status === 429
+          ? 'Finglora is busy. Give it a moment, then try again.'
+          : response.status === 422
+            ? 'We couldn’t see enough nail detail. Try a closer, well-lit photo.'
+            : 'We couldn’t read the design this time. Try again or choose another photo.';
+        throw new Error(message);
       }
-    } else {
-      setAnalysisStep(5);
+
+      const extracted = result.data?.nails;
+      if (!extracted || !FINGER_KEYS.every((finger) => extracted[finger])) {
+        throw new Error('We couldn’t read the full design. Try a photo that shows more of the nails.');
+      }
+
+      const nextNails = { ...DEFAULT_EMPTY_NAILS };
+      for (const finger of FINGER_KEYS) {
+        nextNails[finger] = { ...DEFAULT_EMPTY_NAILS[finger], ...extracted[finger], status: 'detected' };
+      }
+
+      hasCustomSetEditsRef.current = false;
+      setActiveSetId(`custom-${crypto.randomUUID()}`);
+      setActivePassportCode(createPassportCode());
+      setActiveSetName((typeof result.data.title === 'string' && result.data.title.trim()) || 'Custom Inspo Look');
+      setActivePhotoUrl(imageBase64);
+      setSynthesizedHandUrl(null);
+      setNails(nextNails);
+      setFingerHistory({});
+      setSelectedFinger('ring');
+      setTryOnView('before');
+      if (Array.isArray(result.data.inferredFingers) && result.data.inferredFingers.length > 0) {
+        showToast('Some nails were hidden. Finglora will use the visible nails as a guide.');
+      }
+      navigateCustomer('tryon');
+    } catch (error) {
+      if (extractionRequestRef.current !== controller) return;
+      setExtractionError(controller.signal.aborted
+        ? 'This took a little too long. Please try again.'
+        : error instanceof TypeError
+          ? 'Could not connect. Check your connection and try again.'
+          : error instanceof Error ? error.message : 'Could not read this photo. Please try again.');
+    } finally {
+      clearTimeout(timeout);
+      if (extractionRequestRef.current === controller) {
+        extractionRequestRef.current = null;
+        setIsAnalyzing(false);
+      }
     }
-
-    // Apply detected nails to active atelier state
-    hasCustomSetEditsRef.current = Boolean(customUploadedUrl);
-    setNails(detectedNails);
-
-    // Persist extracted manicure set into cache
-    const extractedEntry = {
-      id: cacheKey,
-      title: newTitle,
-      photoUrl: newPhotoUrl,
-      passportCode: newPassport,
-      nails: JSON.parse(JSON.stringify(detectedNails)),
-    };
-    setInspoCache((prev) => ({
-      ...prev,
-      [cacheKey]: extractedEntry,
-      [newPhotoUrl]: extractedEntry,
-    }));
-
-    setIsAnalyzing(false);
-    showToast('Reference manicure applied to your hand! Opening Virtual Try-On');
-    navigateCustomer('tryon');
   };
 
   const handleOnboardingSelectSet = (setId: string, customUrl?: string) => {
@@ -1337,9 +1266,11 @@ export default function FingloraApp() {
             exploreSearch={exploreSearch}
             setExploreSearch={setExploreSearch}
             isAnalyzing={isAnalyzing}
-            analysisStep={analysisStep}
-            isAnalyzingCached={isAnalyzingCached}
-            setIsAnalyzing={setIsAnalyzing}
+            extractionError={extractionError}
+            setIsAnalyzing={(analyzing) => {
+              if (analyzing) setIsAnalyzing(true);
+              else cancelExtraction();
+            }}
             handOrientation={handOrientation}
             setHandOrientation={setHandOrientation}
             tryOnMode={tryOnMode}
@@ -1375,15 +1306,7 @@ export default function FingloraApp() {
             onUndoFingerEdit={undoFingerEdit}
             onUpdateActiveFinger={updateActiveFinger}
             onOpenApplyAllModal={() => setShowApplyAllModal(true)}
-            onImageSelectedForExtraction={async (file) => {
-              try {
-                const cloudUrl = await uploadInspoPhoto(file, supabaseUser?.id);
-                setActivePhotoUrl(cloudUrl || URL.createObjectURL(file));
-              } catch {
-                setActivePhotoUrl(URL.createObjectURL(file));
-              }
-              setActiveSetName(file.name.replace(/\.[^/.]+$/, '') || 'Custom Inspo Look');
-            }}
+            onImageSelectedForExtraction={handleExtractInspiration}
             onSampleExtractionDemo={() => {
               const sample = exploreDesigns[0];
               setActiveSetId(sample.id);
@@ -1411,7 +1334,7 @@ export default function FingloraApp() {
                 setActiveSetId(`custom-${Date.now()}`);
                 setActivePhotoUrl(id);
                 setActiveSetName('Custom Inspo Look');
-                setActivePassportCode(`FGL-${Math.floor(1000 + Math.random() * 9000)}`);
+                setActivePassportCode(createPassportCode());
                 setSynthesizedHandUrl(null);
                 navigateCustomer('tryon');
               } else {

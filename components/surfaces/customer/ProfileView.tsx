@@ -1,25 +1,25 @@
 'use client';
 
+import { SupportForm } from '@/components/common/SupportForm';
+import { AskFriendsCard } from '@/components/common/AskFriendsCard';
+import { SavedLookCard } from './SavedLookCard';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import ComparePollModal from '@/components/common/ComparePollModal';
 import {
   ArrowLeft,
   User,
   Check,
-  Columns2,
   Heart,
   ChevronRight,
   Bell,
   HelpCircle,
   LogOut,
   Hand,
-  Compass,
   X,
   Mail,
   ShieldCheck,
   Camera,
   UploadCloud,
-  Trash2,
   Search,
   Sparkles,
   Crown,
@@ -43,18 +43,17 @@ import {
 import {
   NAIL_SHAPES,
   CURATED_EDITORIAL_DESIGNS,
-  EDITORIAL_ASSET_PHOTOS,
-  sanitizeEditorialPhotoUrl,
 } from '@/constants/nail-data';
 import { signOutUser, getCurrentUser } from '@/lib/services/auth';
 import { isAuthorizedAdmin } from '@/lib/services/admin';
 import { toggleSetFavorite } from '@/lib/services/favorites';
 import { updateUserProfile } from '@/lib/services/profile';
 import { downscaleImageForVision, uploadUserAvatar } from '@/lib/services/storage';
-import { isVipEmail, getUserCreditStatus, PRO_PLANS } from '@/lib/services/credits';
+import { isVipEmail, getUserCreditStatus } from '@/lib/services/credits';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
-import { ProPaywallModal } from '@/components/common/ProPaywallModal';
+import { CREDIT_PACKS, formatUsd } from '@/lib/credit-pricing';
+import { CreditPricingModal } from '@/components/common/CreditPricingModal';
 import { SocialShareModal } from '@/components/common/SocialShareModal';
 import { ShowToTechModal } from '@/components/common/ShowToTechModal';
 import { HandPhotoGuidance, validateHandImageFile } from '@/components/common/HandPhotoGuidance';
@@ -224,6 +223,24 @@ export function ProfileView({
       ? propUserCredits
       : guestCreditStatus.credits
     : guestCreditStatus.credits;
+  const accountId: string | undefined = supabaseUser?.id;
+  const [unlimitedTestAccountId, setUnlimitedTestAccountId] = useState<string | null>(null);
+  const hasUnlimitedTestPreviews = Boolean(accountId && unlimitedTestAccountId === accountId);
+
+  useEffect(() => {
+    if (!accountId || currentView !== 'settings') return;
+
+    let active = true;
+    void (async () => {
+      const { data, error } = await getSupabaseBrowserClient().rpc('get_tryon_credit_access');
+      if (active) setUnlimitedTestAccountId(!error && data?.unlimited_test === true ? accountId : null);
+    })().catch(() => {
+      if (active) setUnlimitedTestAccountId(null);
+    });
+
+    return () => { active = false; };
+  }, [accountId, currentView]);
+
   const showAdminConsoleLink = Boolean(supabaseUser?.id && isAuthorizedAdmin(userEmail));
 
   // Modals
@@ -234,6 +251,16 @@ export function ProfileView({
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false);
+  const handPhotoTriggerRef = useRef<HTMLButtonElement>(null);
+  const handPhotoCloseRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isHandModalOpen || currentView !== 'settings') return;
+
+    const trigger = handPhotoTriggerRef.current;
+    handPhotoCloseRef.current?.focus();
+    return () => trigger?.focus();
+  }, [isHandModalOpen, currentView]);
 
   // Inputs
   const [nameInput, setNameInput] = useState(userName);
@@ -256,7 +283,9 @@ export function ProfileView({
     created_at: string;
   }
   const [tryOnHistory, setTryOnHistory] = useState<TryOnHistoryRecord[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
+  const [historyRetry, setHistoryRetry] = useState(0);
   const [fullscreenHistoryItem, setFullscreenHistoryItem] = useState<TryOnHistoryRecord | null>(null);
   const [shareHistoryItem, setShareHistoryItem] = useState<TryOnHistoryRecord | null>(null);
   const [techCardItem, setTechCardItem] = useState<TryOnHistoryRecord | null>(null);
@@ -337,22 +366,27 @@ export function ProfileView({
   };
 
   useEffect(() => {
+    if (currentView !== 'history') return;
+
     let isMounted = true;
+    const controller = new AbortController();
     const fetchHistory = async () => {
       setLoadingHistory(true);
+      setHistoryError(false);
       try {
         const client = getSupabaseBrowserClient();
         const user = await getCurrentUser();
+        if (!isMounted) return;
         if (user?.id) {
           const { data, error } = await client
             .from('try_on_history')
-            .select('*')
+            .select('id,image_url,mode,set_id,skin_tone_id,created_at')
             .eq('user_id', user.id)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .abortSignal(controller.signal);
 
-          if (!error && isMounted) {
-            setTryOnHistory(data || []);
-          }
+          if (error) throw error;
+          if (isMounted) setTryOnHistory(data || []);
           return;
         }
 
@@ -379,8 +413,10 @@ export function ProfileView({
           }
         }
       } catch (err) {
+        if (!isMounted) return;
         console.warn('Could not load online try-on history:', err);
-        if (isMounted) setTryOnHistory([]);
+        setTryOnHistory([]);
+        setHistoryError(true);
       } finally {
         if (isMounted) setLoadingHistory(false);
       }
@@ -389,8 +425,9 @@ export function ProfileView({
     fetchHistory();
     return () => {
       isMounted = false;
+      controller.abort();
     };
-  }, [supabaseUser?.id, currentView]);
+  }, [supabaseUser?.id, currentView, historyRetry]);
 
   // File input ref for hand photo upload
   const handFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -466,58 +503,42 @@ export function ProfileView({
     showToast('Hand photo saved — ready for 1-tap try-on');
   };
 
-  const handleRemoveHandPhoto = async () => {
+  const handleRemoveHandPhoto = () => {
+    if (!window.confirm('Remove your saved hand photo? You can add a new one anytime.')) return;
+
     if (setCustomTryOnHandUrl) {
       setCustomTryOnHandUrl(null);
     }
     showToast('Hand photo removed');
   };
 
-  // Saved designs list
-  const savedDesigns = exploreDesigns.filter((d) => d.isSaved);
-  const filteredFavorites = savedDesigns.filter((d) => {
-    const matchesCategory =
-      favoriteCategory === 'All' ||
-      d.category.toLowerCase().includes(favoriteCategory.toLowerCase());
-    const middleNail = d.nails?.middle;
-    const matchesSearch =
-      !favoriteSearch.trim() ||
-      d.title.toLowerCase().includes(favoriteSearch.toLowerCase()) ||
-      d.category.toLowerCase().includes(favoriteSearch.toLowerCase()) ||
-      Boolean(middleNail?.finish && middleNail.finish.toLowerCase().includes(favoriteSearch.toLowerCase())) ||
-      Boolean(middleNail?.shape && middleNail.shape.toLowerCase().includes(favoriteSearch.toLowerCase()));
-    return matchesCategory && matchesSearch;
+  const savedDesigns = exploreDesigns.filter((design) => design.isSaved);
+  const savedCategories = [...new Set(['All', ...savedDesigns.map((design) => design.category).filter(Boolean)])];
+  const activeCategory = savedCategories.includes(favoriteCategory) ? favoriteCategory : 'All';
+  const savedQuery = favoriteSearch.trim().toLowerCase();
+  const hasSavedFilters = activeCategory !== 'All' || Boolean(savedQuery);
+  const filteredFavorites = savedDesigns.filter((design) => {
+    const matchesCategory = activeCategory === 'All' || design.category === activeCategory;
+    const middle = design.nails?.middle;
+    return matchesCategory && [design.title, design.category, middle?.finish, middle?.shape]
+      .some((value) => value?.toLowerCase().includes(savedQuery));
   });
+  const recommendations = (exploreDesigns.length ? exploreDesigns : CURATED_EDITORIAL_DESIGNS)
+    .filter((design) => !design.isSaved)
+    .slice(0, 4);
 
-  // Curated recommendations for low-count filler (< 4) or empty state
-  const recommendations = React.useMemo(() => {
-    const pool = exploreDesigns && exploreDesigns.length > 0 ? exploreDesigns : CURATED_EDITORIAL_DESIGNS;
-    const unSaved = pool.filter((d) => !savedDesigns.some((s) => s.id === d.id));
-    if (unSaved.length >= 4) {
-      return unSaved.slice(0, 4);
-    }
-    const additional = CURATED_EDITORIAL_DESIGNS.filter(
-      (d) => !savedDesigns.some((s) => s.id === d.id) && !unSaved.some((u) => u.id === d.id)
-    );
-    const combined = [...unSaved, ...additional];
-    return combined.length > 0 ? combined.slice(0, 4) : CURATED_EDITORIAL_DESIGNS.slice(0, 4);
-  }, [exploreDesigns, savedDesigns]);
+  const handleToggleFavorite = async (look: ExploreDesignSet) => {
+    if (!setExploreDesigns) return;
 
-  const handleToggleFavorite = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (setExploreDesigns) {
-      setExploreDesigns((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, isSaved: !item.isSaved } : item))
-      );
-      showToast('Removed from favorites');
-      try {
-        const user = await getCurrentUser();
-        if (user?.id) {
-          await toggleSetFavorite(user.id, id, false);
-        }
-      } catch (err) {
-        console.warn('Favorite sync skipped:', err);
-      }
+    const nextSaved = !look.isSaved;
+    setExploreDesigns((prev) => (prev.length ? prev : CURATED_EDITORIAL_DESIGNS)
+      .map((design) => (design.id === look.id ? { ...design, isSaved: nextSaved } : design)));
+    showToast(nextSaved ? 'Saved to your looks' : 'Removed from Saved');
+    try {
+      const user = await getCurrentUser();
+      if (user?.id) await toggleSetFavorite(user.id, look.id, nextSaved);
+    } catch (err) {
+      console.warn('Favorite sync skipped:', err);
     }
   };
 
@@ -529,7 +550,7 @@ export function ProfileView({
       <>
       <div
         className={`w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-6 pb-28 sm:pb-32 md:pb-12 text-stone-900 select-none animate-in fade-in duration-200 ${
-          tryOnHistory.length === 0
+          tryOnHistory.length === 0 && !loadingHistory && !historyError
             ? 'min-h-[calc(100dvh-5.5rem)] flex flex-col items-center justify-center'
             : 'space-y-5 sm:space-y-6'
         }`}
@@ -545,35 +566,42 @@ export function ProfileView({
         )}
 
         {/* History Grid or Empty State */}
-        {tryOnHistory.length > 0 ? (
+        {loadingHistory ? (
+          <div role="status" className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+            <span className="sr-only">Loading your try-on photos</span>
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} aria-hidden="true" className="overflow-hidden rounded-2xl border border-stone-200 bg-white motion-safe:animate-pulse">
+                <div className="aspect-[3/4] bg-stone-100" />
+                <div className="p-3"><div className="h-3 w-2/3 rounded-full bg-stone-100" /></div>
+              </div>
+            ))}
+          </div>
+        ) : historyError ? (
+          <div role="alert" className="rounded-2xl border border-stone-200 bg-white p-4 text-sm text-stone-700">
+            <p>Could not load your try-on photos.</p>
+            <button type="button" onClick={() => setHistoryRetry((value) => value + 1)} className="min-h-10 font-semibold text-berry-dark hover:underline">
+              Try Again
+            </button>
+          </div>
+        ) : tryOnHistory.length > 0 ? (
           <>
             {tryOnHistory.length >= 2 && (
-              <div className="flex items-center justify-between gap-3 bg-white rounded-2xl border border-stone-200/80 px-4 py-3 shadow-2xs">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1F1A1C]">Can&apos;t decide between two looks?</p>
-                  <p className="text-xs text-stone-500 truncate">
-                    Create a side-by-side A vs B card for WhatsApp, iMessage, or IG Stories.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCompareOpen(true)}
-                  className="shrink-0 h-9 px-3.5 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-xs"
-                >
-                  <Columns2 className="w-3.5 h-3.5" />
-                  Ask Friends: A vs B
-                </button>
-              </div>
+              <AskFriendsCard
+                onCompare={() => setCompareOpen(true)}
+                photos={[tryOnHistory[0].image_url, tryOnHistory[1].image_url]}
+              />
             )}
-            <ComparePollModal
-              isOpen={compareOpen}
-              onClose={() => setCompareOpen(false)}
-              items={tryOnHistory.map((h) => ({
-                id: h.id,
-                imageUrl: h.image_url,
-                title: getMatchedHistoryDesign(h)?.title || 'Custom Look',
-              }))}
-            />
+            {compareOpen && (
+              <ComparePollModal
+                isOpen
+                onClose={() => setCompareOpen(false)}
+                items={tryOnHistory.map((h) => ({
+                  id: h.id,
+                  imageUrl: h.image_url,
+                  title: getMatchedHistoryDesign(h)?.title || 'Custom Look',
+                }))}
+              />
+            )}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
             {tryOnHistory.map((item) => (
               <div
@@ -585,6 +613,8 @@ export function ProfileView({
                   <img
                     src={item.image_url}
                     alt="Applied Try-On"
+                    loading="lazy"
+                    decoding="async"
                     onClick={() => setFullscreenHistoryItem(item)}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-103 cursor-pointer"
                   />
@@ -694,7 +724,7 @@ export function ProfileView({
                   No Try-On Photos Yet
                 </h3>
                 <p className="text-xs text-stone-500 max-w-xs mx-auto leading-relaxed">
-                  When you try on any manicure set onto your hand, your AI-synthesized results will be safely saved here so you can revisit them anytime.
+                  Your saved manicure previews will appear here.
                 </p>
               </div>
 
@@ -827,308 +857,130 @@ export function ProfileView({
   // VIEW: FAVORITES / SAVED DESIGNS TAB
   // -------------------------------------------------------------------------
   if (currentView === 'favorites') {
+    const showRecommendations = !hasSavedFilters && savedDesigns.length < 6 && recommendations.length > 0;
+    const gridClass = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5';
+
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-6 pb-28 sm:pb-32 md:pb-12 space-y-5 sm:space-y-6 text-stone-900 select-none animate-in fade-in duration-200">
-        {/* Toast */}
+      <div className="mx-auto w-full max-w-6xl space-y-5 px-4 pb-28 pt-5 text-stone-900 sm:px-6 sm:pt-7 md:pb-12 lg:px-8">
         {toastMessage && (
-          <div className="fixed top-5 inset-x-0 z-50 flex justify-center pointer-events-none px-4">
-            <div className="bg-[#181416] text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-xl border border-white/10 flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-200">
-              <Check className="w-3.5 h-3.5 text-[#E0246A]" />
-              <span>{toastMessage}</span>
+          <div role="status" className="pointer-events-none fixed inset-x-0 top-5 z-50 flex justify-center px-4">
+            <div className="flex items-center gap-2 rounded-full bg-[#181416] px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+              <Check aria-hidden="true" className="size-4 text-pink-300" />
+              {toastMessage}
             </div>
           </div>
         )}
 
-
-
-        {/* 2. Search & Category Filters Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none py-1 select-none">
-            {['All', 'French', 'Glazed', 'Chrome', 'Velvet', 'Minimal'].map((cat) => {
-              const active = favoriteCategory.toLowerCase() === cat.toLowerCase();
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setFavoriteCategory(cat)}
-                  className={`h-8 sm:h-8.5 px-3 sm:px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition cursor-pointer active:scale-95 shrink-0 ${
-                    active
-                      ? 'bg-stone-900 text-white font-semibold shadow-xs'
-                      : 'bg-stone-100 hover:bg-stone-200/80 text-stone-700'
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Quick Search in Saved Designs */}
+        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <h1 className="font-serif text-[28px] leading-tight text-stone-950 sm:text-4xl">Saved looks</h1>
           {savedDesigns.length > 0 && (
-            <div className="relative w-full sm:w-64 shrink-0">
-              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={favoriteSearch}
-                onChange={(e) => setFavoriteSearch(e.target.value)}
-                placeholder="Search saved manicures..."
-                className="w-full h-8.5 pl-8 pr-7 rounded-full bg-stone-100 hover:bg-stone-200/60 focus:bg-white focus:ring-2 focus:ring-stone-300 border border-transparent text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none transition"
-              />
-              {favoriteSearch && (
-                <button
-                  type="button"
-                  onClick={() => setFavoriteSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </div>
+            <p className="pb-0.5 text-xs tabular-nums text-stone-600 sm:text-sm">
+              {savedDesigns.length} {savedDesigns.length === 1 ? 'look' : 'looks'}
+            </p>
           )}
-        </div>
+        </header>
 
-        {/* 3. Expansive Full-Space Moodboard Grid (2 to 6 columns) */}
-        {filteredFavorites.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4.5">
-            {filteredFavorites.map((item, idx) => {
-              const photoSrc = sanitizeEditorialPhotoUrl(item.photoUrl, idx);
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => {
-                    onSelectExploreDesign?.(item.id);
-                  }}
-                  className="group relative flex flex-col justify-end rounded-2xl sm:rounded-3xl overflow-hidden bg-stone-100 border border-stone-200/80 shadow-2xs hover:shadow-lg transition-all duration-300 cursor-pointer aspect-[3/4.2]"
-                >
-                  {/* Photo with zoom on hover */}
-                  <img
-                    src={photoSrc}
-                    alt={item.title}
-                    loading="lazy"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src =
-                        EDITORIAL_ASSET_PHOTOS[idx % EDITORIAL_ASSET_PHOTOS.length];
-                    }}
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-104 transition-transform duration-500 ease-out"
-                  />
-
-                  {/* Gradient Scrim */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
-
-                  {/* Category Badge top-left */}
-                  <div className="absolute top-2.5 left-2.5 z-10">
-                    <span className="px-2.5 py-0.5 rounded-full bg-black/50 text-white text-[9.5px] font-semibold backdrop-blur-xs capitalize border border-white/10">
-                      {item.category}
-                    </span>
-                  </div>
-
-                  {/* Heart Unsave Button top-right */}
+        {savedDesigns.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            {savedCategories.length > 2 && (
+              <div role="group" aria-label="Filter by style" className="flex min-w-0 flex-wrap gap-1.5">
+                {savedCategories.map((category) => (
                   <button
+                    key={category}
                     type="button"
-                    title="Remove from favorites"
-                    onClick={(e) => handleToggleFavorite(item.id, e)}
-                    className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 backdrop-blur-sm flex items-center justify-center text-[#E0246A] hover:scale-110 active:scale-90 transition shadow-xs cursor-pointer z-10"
+                    aria-pressed={activeCategory === category}
+                    onClick={() => setFavoriteCategory(category)}
+                    className={`min-h-10 rounded-full border px-3 text-xs font-semibold capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry ${
+                      activeCategory === category
+                        ? 'border-pink-200 bg-berry-soft text-berry-dark'
+                        : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                    }`}
                   >
-                    <Heart className="w-4 h-4 fill-[#E0246A]" />
+                    {category}
                   </button>
+                ))}
+              </div>
+            )}
+            <div className="relative w-full min-w-0 sm:ml-auto sm:max-w-64">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-stone-500" />
+              <input
+                type="search"
+                aria-label="Search saved looks"
+                value={favoriteSearch}
+                onChange={(event) => setFavoriteSearch(event.target.value)}
+                placeholder="Search saved looks"
+                className="min-h-11 w-full rounded-full border border-stone-200 bg-white pl-10 pr-4 text-sm placeholder:text-stone-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+              />
+            </div>
+          </div>
+        )}
 
-                  {/* Card Bottom Details & 1-Tap Try On */}
-                  <div className="relative z-10 p-3 sm:p-3.5 space-y-2">
-                    <div>
-                      <h4 className="text-white text-xs sm:text-sm font-semibold leading-tight drop-shadow-xs truncate">
-                        {item.title}
-                      </h4>
-                      <p className="text-[10px] sm:text-[11px] text-white/70 mt-0.5 truncate">
-                        {item.nails?.middle?.finish || 'Gel Gloss'} · <span className="capitalize">{item.nails?.middle?.shape || 'Almond'}</span>
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectExploreDesign?.(item.id);
-                      }}
-                      className="w-full h-8 sm:h-8.5 rounded-full bg-white hover:bg-stone-50 text-stone-900 text-[11px] sm:text-xs font-bold shadow-md flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
-                    >
-                      <Hand className="w-3.5 h-3.5 text-[#E0246A]" strokeWidth={2} />
-                      <span>Try On</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+        {filteredFavorites.length > 0 ? (
+          <div className={gridClass}>
+            {filteredFavorites.map((look, index) => (
+              <SavedLookCard
+                key={look.id}
+                look={look}
+                index={index}
+                onTryOn={onSelectExploreDesign ? () => onSelectExploreDesign(look.id) : undefined}
+                onToggleSaved={setExploreDesigns ? () => void handleToggleFavorite(look) : undefined}
+              />
+            ))}
           </div>
         ) : savedDesigns.length > 0 ? (
-          /* Empty search result */
-          <div className="bg-stone-50 rounded-3xl p-8 sm:p-12 border border-stone-200 text-center space-y-3">
-            <p className="text-sm font-medium text-stone-700">
-              No saved manicures match &ldquo;{favoriteSearch}&rdquo;
-            </p>
+          <div className="rounded-2xl border border-stone-200 bg-white p-5">
+            <p className="text-sm font-semibold text-stone-900">No looks match your filters.</p>
             <button
               type="button"
               onClick={() => {
                 setFavoriteSearch('');
                 setFavoriteCategory('All');
               }}
-              className="h-8.5 px-4 rounded-full bg-stone-900 text-white text-xs font-semibold transition cursor-pointer active:scale-95"
+              className="min-h-11 rounded-lg text-sm font-semibold text-berry-dark hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
             >
-              Clear Filters
+              Clear filters
             </button>
           </div>
         ) : (
-          /* Empty State: 0 saved designs */
-          <div className="bg-white rounded-3xl p-8 sm:p-14 border border-stone-200 text-center space-y-4 max-w-lg mx-auto shadow-sm">
-            <div className="w-14 h-14 rounded-3xl bg-[#FDF2F8] border border-[#FCE7F3] text-[#E0246A] flex items-center justify-center mx-auto shadow-2xs">
-              <Heart className="w-7 h-7 text-[#E0246A]" />
+          <div className="flex items-center gap-3.5 rounded-2xl border border-pink-100 bg-[#FFF7FA] p-4 sm:p-5">
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-pink-100 bg-white text-berry-dark">
+              <Heart aria-hidden="true" className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-stone-950">No saved looks yet</h2>
+              <p className="mt-1 text-xs leading-relaxed text-stone-600">Tap the heart on a look to keep it here.</p>
             </div>
-
-            <div className="space-y-1">
-              <h3 className="text-base sm:text-lg font-serif font-medium text-stone-900">
-                Your Saved Collection is Empty
-              </h3>
-              <p className="text-xs text-stone-500 max-w-sm mx-auto leading-relaxed">
-                Tap the heart on any manicure from Inspiration or Virtual Try-On to curate your bespoke favorites moodboard.
-              </p>
-            </div>
-
-            {onNavigateLookbook && (
-              <div className="pt-2 flex justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={onNavigateLookbook}
-                  className="h-10 px-5 rounded-full bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs sm:text-sm font-semibold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs active:scale-95"
-                >
-                  <Compass className="w-4 h-4" />
-                  <span>Explore Manicures</span>
-                </button>
-              </div>
-            )}
           </div>
         )}
 
-        {/* 4. Rich Trending to Discover Section (Fills the space when favorites are few) */}
-        {filteredFavorites.length < 6 && recommendations.length > 0 && (
-          <div className="pt-8 sm:pt-10 border-t border-stone-200/80 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <Compass className="w-4 h-4 text-[#E0246A]" />
-                  <h2 className="font-serif text-lg sm:text-xl font-medium text-stone-900 tracking-tight">
-                    Trending to Discover
-                  </h2>
-                </div>
-                <p className="text-xs text-stone-500">
-                  Curated editorial looks ready for your moodboard and instant 1-tap try-on
-                </p>
-              </div>
-
+        {showRecommendations && (
+          <section aria-labelledby="saved-discover-title" className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <h2 id="saved-discover-title" className="font-serif text-xl leading-tight text-stone-950 sm:text-2xl">
+                Find your next look
+              </h2>
               {onNavigateLookbook && (
                 <button
                   type="button"
                   onClick={onNavigateLookbook}
-                  className="text-xs font-semibold text-[#E0246A] hover:text-[#BE185D] transition flex items-center gap-1 cursor-pointer"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg text-xs font-semibold text-berry-dark hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
                 >
-                  <span>View All</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  Explore all <ChevronRight aria-hidden="true" className="size-4" />
                 </button>
               )}
             </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4.5">
-              {recommendations.map((item, idx) => {
-                const photoSrc = sanitizeEditorialPhotoUrl(item.photoUrl, idx);
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => {
-                      onSelectExploreDesign?.(item.id);
-                    }}
-                    className="group relative flex flex-col justify-end rounded-2xl sm:rounded-3xl overflow-hidden bg-stone-100 border border-stone-200/80 shadow-2xs hover:shadow-lg transition-all duration-300 cursor-pointer aspect-[3/4.2]"
-                  >
-                    <img
-                      src={photoSrc}
-                      alt={item.title}
-                      loading="lazy"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src =
-                          EDITORIAL_ASSET_PHOTOS[idx % EDITORIAL_ASSET_PHOTOS.length];
-                      }}
-                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-104 transition-transform duration-500 ease-out"
-                    />
-
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
-
-                    {/* Category Tag */}
-                    <div className="absolute top-2.5 left-2.5 z-10">
-                      <span className="px-2.5 py-0.5 rounded-full bg-black/50 text-white text-[9.5px] font-semibold backdrop-blur-xs capitalize border border-white/10">
-                        {item.category}
-                      </span>
-                    </div>
-
-                    {/* Heart Save / Add Button */}
-                    <button
-                      type="button"
-                      title={item.isSaved ? 'Remove from favorites' : 'Save to favorites'}
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        if (setExploreDesigns) {
-                          const nextSaved = !item.isSaved;
-                          setExploreDesigns((prev) =>
-                            prev.map((x) => (x.id === item.id ? { ...x, isSaved: nextSaved } : x))
-                          );
-                          showToast(nextSaved ? 'Saved to favorites' : 'Removed from favorites');
-                          try {
-                            const user = await getCurrentUser();
-                            if (user?.id) {
-                              await toggleSetFavorite(user.id, item.id, nextSaved);
-                            }
-                          } catch (err) {
-                            console.warn('Favorite sync skipped:', err);
-                          }
-                        }
-                      }}
-                      className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 backdrop-blur-sm flex items-center justify-center transition shadow-xs cursor-pointer z-10 ${
-                        item.isSaved
-                          ? 'text-[#E0246A]'
-                          : 'text-stone-400 hover:text-[#E0246A] hover:scale-110 active:scale-90'
-                      }`}
-                    >
-                      <Heart
-                        className={`w-4 h-4 ${item.isSaved ? 'fill-[#E0246A] text-[#E0246A]' : ''}`}
-                        strokeWidth={1.75}
-                      />
-                    </button>
-
-                    {/* Card Bottom Details & 1-Tap Try On */}
-                    <div className="relative z-10 p-3 sm:p-3.5 space-y-2">
-                      <div>
-                        <h4 className="text-white text-xs sm:text-sm font-semibold leading-tight drop-shadow-xs truncate">
-                          {item.title}
-                        </h4>
-                        <p className="text-[10px] sm:text-[11px] text-white/70 mt-0.5 truncate">
-                          {item.nails?.middle?.finish || 'Gel Gloss'} · <span className="capitalize">{item.nails?.middle?.shape || 'Almond'}</span>
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectExploreDesign?.(item.id);
-                        }}
-                        className="w-full h-8 sm:h-8.5 rounded-full bg-white hover:bg-stone-50 text-stone-900 text-[11px] sm:text-xs font-bold shadow-md flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
-                      >
-                        <Hand className="w-3.5 h-3.5 text-[#E0246A]" strokeWidth={2} />
-                        <span>Try On</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className={gridClass}>
+              {recommendations.map((look, index) => (
+                <SavedLookCard
+                  key={look.id}
+                  look={look}
+                  index={index}
+                  onTryOn={onSelectExploreDesign ? () => onSelectExploreDesign(look.id) : undefined}
+                  onToggleSaved={setExploreDesigns ? () => void handleToggleFavorite(look) : undefined}
+                />
+              ))}
             </div>
-          </div>
+          </section>
         )}
       </div>
     );
@@ -1218,7 +1070,7 @@ export function ProfileView({
                     ) : isUserPro ? (
                       <span className="px-2.5 py-0.5 rounded-full bg-pink-50 text-[#E0246A] border border-[#FCE7F3] text-[10px] font-semibold inline-flex items-center gap-1">
                         <Sparkles className="w-2.5 h-2.5" />
-                        <span>Pro Plan</span>
+                        <span>Member</span>
                       </span>
                     ) : (
                       <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-200 text-[10px] font-medium inline-flex items-center gap-1">
@@ -1265,188 +1117,66 @@ export function ProfileView({
             </div>
           </div>
 
-          {/* Card: Plan & Credits Station */}
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-stone-200/80 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${isUserVip || isUserPro ? 'bg-pink-50 text-[#E0246A]' : 'bg-stone-100 text-stone-600'}`}>
-                  {isUserVip || isUserPro ? <Crown className="w-4 h-4 fill-[#E0246A]" /> : <Crown className="w-4 h-4 text-stone-500" />}
-                </div>
-                <div>
-                  <span className="text-xs font-semibold text-stone-900 block leading-tight">
-                    {isUserVip ? 'VIP Member (Unlimited)' : isUserPro ? 'Pro Member' : 'Free Plan'}
-                  </span>
-                  <span className="text-[11px] text-stone-500">
-                    {isUserVip || isUserPro ? 'Unlimited high-definition virtual try-ons' : `${displayCredits} try-on credits remaining`}
-                  </span>
-                </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-stone-200/80 bg-white p-5 sm:p-6">
+            <div className="flex items-center gap-2.5">
+              <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-pink-50 text-berry">
+                <Crown aria-hidden="true" className="size-4" />
               </div>
-
-              {isUserVip || isUserPro ? (
-                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1 shrink-0">
-                  <Check className="w-3 h-3 text-emerald-600" />
-                  <span>Unlimited</span>
-                </span>
-              ) : (
+              <div>
+                <p className="text-sm font-semibold text-stone-900">Try-on credits</p>
+                <p className="text-xs text-stone-600">
+                  {hasUnlimitedTestPreviews ? 'Unlimited test previews' : `${displayCredits} remaining`}
+                </p>
+              </div>
+            </div>
+            {!hasUnlimitedTestPreviews && (
+              <>
                 <button
                   type="button"
                   onClick={() => setIsPaywallOpen(true)}
-                  className="h-8 px-3 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shadow-xs active:scale-95"
+                  className="min-h-11 rounded-xl bg-berry px-3 text-xs font-semibold text-white hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                 >
-                  <Crown className="w-3 h-3" />
-                  <span>Upgrade to Pro</span>
+                  View Plans &amp; Credits
                 </button>
-              )}
-            </div>
-
-            {/* Pricing Highlights for Free Users */}
-            {!isUserPro && !isUserVip && (
-              <div className="pt-3.5 border-t border-stone-100 grid grid-cols-3 gap-2 text-center">
-                <div
-                  onClick={() => setIsPaywallOpen(true)}
-                  className="pt-3 pb-2.5 px-2 rounded-xl bg-stone-50 hover:bg-pink-50/50 border border-stone-200/60 transition cursor-pointer"
-                >
-                  <div className="text-[10px] text-stone-500">Monthly</div>
-                  <div className="text-xs font-bold text-stone-900 mt-0.5">$7<span className="text-[9px] font-normal text-stone-400">/mo</span></div>
-                </div>
-                <div
-                  onClick={() => setIsPaywallOpen(true)}
-                  className="pt-3 pb-2.5 px-2 rounded-xl bg-pink-50/70 hover:bg-pink-50 border border-pink-200 transition cursor-pointer relative"
-                >
-                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#E0246A] text-white text-[8px] font-bold whitespace-nowrap leading-none">
-                    POPULAR
-                  </span>
-                  <div className="text-[10px] text-stone-600">6 Months</div>
-                  <div className="text-xs font-bold text-[#E0246A] mt-0.5">$29</div>
-                  <div className="text-[9px] text-stone-400">$4.83/mo</div>
-                </div>
-                <div
-                  onClick={() => setIsPaywallOpen(true)}
-                  className="pt-3 pb-2.5 px-2 rounded-xl bg-emerald-50/50 hover:bg-emerald-50 border border-emerald-200 transition cursor-pointer relative"
-                >
-                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[8px] font-bold whitespace-nowrap leading-none">
-                    BEST VALUE
-                  </span>
-                  <div className="text-[10px] text-stone-600">Yearly</div>
-                  <div className="text-xs font-bold text-emerald-700 mt-0.5">$49</div>
-                  <div className="text-[9px] text-stone-400">$4.08/mo</div>
-                </div>
-              </div>
+                <p className="w-full text-xs text-stone-600">Monthly plans and one-time packs. Packs start at {formatUsd(CREDIT_PACKS[0].cents)}.</p>
+              </>
             )}
           </div>
 
-          {/* Card 2: Hand Photo Studio Station */}
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-stone-200/80 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-pink-50 text-[#E0246A] flex items-center justify-center shrink-0">
-                  <Hand className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-xs font-semibold text-stone-900 block leading-tight">
-                    Hand Photo Calibration
-                  </span>
-                  <span className="text-[11px] text-stone-500">
-                    Render manicures on your hand
-                  </span>
-                </div>
-              </div>
-
+          <section
+            aria-labelledby="profile-hand-photo-title"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-stone-200/80 bg-white p-5 sm:p-6"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
               {customTryOnHandUrl ? (
-                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 inline-flex items-center gap-1 shrink-0">
-                  <Check className="w-3 h-3 text-emerald-600" />
-                  <span>Ready</span>
-                </span>
+                <img
+                  src={customTryOnHandUrl}
+                  alt=""
+                  width={44}
+                  height={52}
+                  className="h-[52px] w-11 shrink-0 rounded-xl border border-stone-200 bg-stone-50 object-cover"
+                />
               ) : (
-                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-200 shrink-0">
-                  Not Added
-                </span>
+                <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-pink-50 text-berry">
+                  <Hand aria-hidden="true" className="size-4" />
+                </div>
               )}
+              <div>
+                <h2 id="profile-hand-photo-title" className="text-sm font-semibold text-stone-900">Your Hand Photo</h2>
+                <p className="text-xs text-stone-600">
+                  {customTryOnHandUrl ? 'Ready for try-on' : 'Save a photo for try-on'}
+                </p>
+              </div>
             </div>
-
-            {customTryOnHandUrl ? (
-              <div className="flex items-center justify-between p-3 sm:p-3.5 rounded-2xl bg-stone-50 border border-stone-200/80 gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative w-14 h-16 sm:w-16 sm:h-18 rounded-xl overflow-hidden border border-stone-200 bg-stone-100 shrink-0 shadow-2xs group">
-                    <img
-                      src={customTryOnHandUrl}
-                      alt="Saved Hand Photo"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-stone-900 truncate">Saved Hand Photo</span>
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                    </div>
-                    <p className="text-[11px] text-stone-500 mt-0.5">Active for 1-tap try-on</p>
-                    <button
-                      type="button"
-                      onClick={() => setIsHandModalOpen(true)}
-                      className="text-[11px] text-[#E0246A] hover:text-[#BE185D] font-medium mt-1 inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Preview / Retake</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsHandModalOpen(true)}
-                    className="h-8.5 px-3 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-xs font-semibold text-stone-700 transition cursor-pointer active:scale-95 shadow-2xs"
-                  >
-                    Manage
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveHandPhoto}
-                    className="w-8.5 h-8.5 rounded-xl border border-stone-200 hover:bg-red-50 text-stone-400 hover:text-red-600 transition cursor-pointer flex items-center justify-center active:scale-95"
-                    title="Remove Hand Photo"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div
-                  onClick={() => handFileInputRef.current?.click()}
-                  className="py-6 px-4 w-full rounded-2xl border border-dashed border-stone-300/80 bg-stone-50/50 hover:bg-pink-50/20 hover:border-[#E0246A]/50 transition cursor-pointer flex flex-col items-center justify-center text-center space-y-2 group"
-                >
-                  <div className="w-10 h-10 rounded-2xl bg-white text-[#E0246A] flex items-center justify-center shadow-xs border border-stone-200/60 group-hover:scale-105 transition-transform">
-                    <Hand className="w-4.5 h-4.5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-stone-900">Your Hand Photo</p>
-                    <p className="text-[11px] text-stone-500 mt-0.5">
-                      Upload once to try on any manicure in 1 tap
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handFileInputRef.current?.click()}
-                    className="h-10 px-3 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95"
-                  >
-                    <UploadCloud className="w-3.5 h-3.5" />
-                    <span>Upload Photo</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsCameraCaptureOpen(true)}
-                    className="h-10 px-3 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs hover:border-stone-300 active:scale-95"
-                  >
-                    <Camera className="w-3.5 h-3.5 text-[#E0246A]" />
-                    <span>Live Camera</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+            <button
+              type="button"
+              ref={handPhotoTriggerRef}
+              onClick={() => setIsHandModalOpen(true)}
+              className="min-h-11 shrink-0 rounded-xl border border-stone-200 px-3 text-xs font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+            >
+              {customTryOnHandUrl ? 'View Photo' : 'Add Photo'}
+            </button>
+          </section>
 
           {/* Card 3: Support, Privacy & Sign Out */}
           <div className="bg-white rounded-3xl p-2 sm:p-2.5 border border-stone-200/80 shadow-2xs divide-y divide-stone-100">
@@ -1467,7 +1197,7 @@ export function ProfileView({
                 </div>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
-                <span>support@finglora.com</span>
+                <span>Write to us</span>
                 <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-stone-700 transition-colors" />
               </div>
             </button>
@@ -1585,108 +1315,69 @@ export function ProfileView({
         </div>
       </div>
 
-      {/* ---------------------------------------------------------------------
-          MODAL: MY HAND PHOTO (UPLOAD ONCE & 1-TAP READY)
-          --------------------------------------------------------------------- */}
       {isHandModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-stone-200/80 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-serif text-lg font-semibold text-stone-900">Hand Photo</h3>
-                <p className="text-[11px] text-stone-500">
-                  Upload once to try on manicures anytime
-                </p>
-              </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hand-photo-dialog-title"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setIsHandModalOpen(false);
+            }}
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-sm space-y-4 overflow-y-auto overscroll-contain rounded-3xl border border-stone-200/80 bg-white p-5 shadow-2xl sm:p-6"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="hand-photo-dialog-title" className="font-serif text-lg font-semibold text-stone-900">Your Hand Photo</h2>
               <button
                 type="button"
+                ref={handPhotoCloseRef}
                 onClick={() => setIsHandModalOpen(false)}
-                className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center cursor-pointer transition"
+                aria-label="Close hand photo"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
               >
-                <X className="w-4 h-4" />
+                <X aria-hidden="true" className="size-4" />
               </button>
             </div>
 
             {customTryOnHandUrl ? (
-              <div className="space-y-3">
-                <div className="relative aspect-[3/4] w-full rounded-2xl overflow-hidden border border-stone-200 bg-stone-100">
-                  <img
-                    src={customTryOnHandUrl}
-                    alt="My Hand"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-semibold backdrop-blur-xs flex items-center gap-1">
-                    <Check className="w-3 h-3 text-emerald-400" />
-                    <span>Saved for 1-Tap Try-On</span>
-                  </div>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handFileInputRef.current?.click()}
-                    className="flex-1 h-9 rounded-xl border border-stone-200 text-stone-800 hover:bg-stone-50 text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <UploadCloud className="w-3.5 h-3.5 text-[#E0246A]" />
-                    <span>Upload New</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsCameraCaptureOpen(true)}
-                    className="flex-1 h-9 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>Camera</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveHandPhoto}
-                    className="h-9 px-3 rounded-xl border border-stone-200 hover:bg-red-50 text-red-600 text-xs font-medium transition cursor-pointer flex items-center justify-center"
-                    title="Remove Photo"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+              <img
+                src={customTryOnHandUrl}
+                alt="Your saved hand photo"
+                width={300}
+                height={400}
+                className="aspect-[3/4] max-h-[50dvh] w-full rounded-2xl border border-stone-200 bg-stone-50 object-contain"
+              />
             ) : (
-              <div className="space-y-4">
-                <div
-                  onClick={() => handFileInputRef.current?.click()}
-                  className="aspect-[4/3] w-full rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50/70 hover:bg-pink-50/20 transition cursor-pointer flex flex-col items-center justify-center p-5 text-center space-y-2"
-                >
-                  <div className="w-12 h-12 rounded-2xl bg-pink-50 text-[#E0246A] flex items-center justify-center">
-                    <Hand className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-stone-900">Your Hand Photo</p>
-                    <p className="text-[11px] text-stone-500 mt-0.5">
-                      Upload from gallery or take a quick photo
-                    </p>
-                  </div>
-                </div>
+              <HandPhotoGuidance />
+            )}
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handFileInputRef.current?.click()}
-                    className="h-10 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
-                  >
-                    <UploadCloud className="w-3.5 h-3.5" />
-                    <span>Upload Photo</span>
-                  </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handFileInputRef.current?.click()}
+                className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-stone-200 px-2 py-1 text-center text-xs font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+              >
+                <UploadCloud aria-hidden="true" className="size-4 shrink-0 text-berry" />
+                {customTryOnHandUrl ? 'Replace Photo' : 'Upload Photo'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsCameraCaptureOpen(true)}
+                className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-berry px-2 py-1 text-center text-xs font-semibold text-white hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+              >
+                <Camera aria-hidden="true" className="size-4 shrink-0" />
+                Take Photo
+              </button>
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsCameraCaptureOpen(true)}
-                    className="h-10 rounded-xl border border-stone-200 bg-white text-stone-800 hover:bg-stone-50 text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <Camera className="w-3.5 h-3.5 text-[#E0246A]" />
-                    <span>Camera</span>
-                  </button>
-                </div>
-
-                <HandPhotoGuidance />
-              </div>
+            {customTryOnHandUrl && (
+              <button
+                type="button"
+                onClick={handleRemoveHandPhoto}
+                className="mx-auto block min-h-11 rounded-xl px-3 text-xs font-medium text-red-700 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+              >
+                Remove Photo
+              </button>
             )}
           </div>
         </div>
@@ -1792,30 +1483,7 @@ export function ProfileView({
           MODAL: ATELIER SUPPORT
           --------------------------------------------------------------------- */}
       {isSupportModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-stone-200/80 space-y-4 text-center">
-            <div className="w-12 h-12 rounded-full bg-pink-50 text-[#E0246A] flex items-center justify-center mx-auto">
-              <HelpCircle className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-serif text-lg font-semibold text-stone-900">Help & Support</h3>
-              <p className="text-xs text-stone-500 mt-1">
-                Need styling advice, custom fitting, or assistance with Virtual Try-On?
-              </p>
-            </div>
-            <div className="bg-stone-50 rounded-2xl p-3.5 border border-stone-200/70 text-xs text-stone-900 space-y-1">
-              <p className="font-semibold text-sm">Finglora Support</p>
-              <p className="text-stone-500">support@finglora.com</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsSupportModalOpen(false)}
-              className="w-full h-10 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold cursor-pointer transition active:scale-95"
-            >
-              Done
-            </button>
-          </div>
-        </div>
+        <SupportForm email={userEmail} onClose={() => setIsSupportModalOpen(false)} />
       )}
 
       {/* ---------------------------------------------------------------------
@@ -1914,14 +1582,11 @@ export function ProfileView({
         onUploadFileFallback={(file) => handleHandPhotoSelected(file)}
       />
 
-      {/* Pro Subscription Paywall Modal */}
-      <ProPaywallModal
+      {/* Credit Pricing Modal */}
+      <CreditPricingModal
         isOpen={isPaywallOpen}
         onClose={() => setIsPaywallOpen(false)}
-        onSuccess={() => {
-          setIsPaywallOpen(false);
-          showToast('Pro Access activated! Enjoy unlimited try-ons.');
-        }}
+        email={userEmail}
       />
     </div>
   );

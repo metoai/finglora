@@ -6,7 +6,7 @@ const MAX_RESULT_CACHE = 16;
 // ~130KB binary JPEG (~175k chars base64) needs zero client re-compression
 const COMPACT_DATA_URL_THRESHOLD = 180_000;
 
-const preparedDataUrlCache = new Map<string, string>();
+const preparedDataUrlCache = new Map<string, Promise<string>>();
 const tryOnResultCache = new Map<string, { imageUrl: string; publicUrl?: string }>();
 
 function trimLRU<K, V>(map: Map<K, V>, max: number) {
@@ -41,19 +41,19 @@ export async function prepareVisionImagePayload(
     return { imageBase64: source };
   }
 
-  const memoKey = `${sourceFingerprint(source)}@${maxDim}`;
-  const memoized = preparedDataUrlCache.get(memoKey);
-  if (memoized) {
-    return { imageBase64: memoized };
+  const memoKey = `${sourceFingerprint(source)}@${maxDim}:${quality}`;
+  let prepared = preparedDataUrlCache.get(memoKey);
+  if (!prepared) {
+    prepared = downscaleImageForVision(source, maxDim, quality)
+      .then((compressed) => compressed || (source.startsWith('data:image/') ? source : ''));
+    preparedDataUrlCache.set(memoKey, prepared);
+    trimLRU(preparedDataUrlCache, MAX_PREPARED_CACHE);
   }
 
-  const compressed = await downscaleImageForVision(source, maxDim, quality);
-  const finalBase64 = compressed || (source.startsWith('data:image/') ? source : '');
-  if (!finalBase64) return {};
-
-  preparedDataUrlCache.set(memoKey, finalBase64);
-  trimLRU(preparedDataUrlCache, MAX_PREPARED_CACHE);
-  return { imageBase64: finalBase64 };
+  const imageBase64 = await prepared;
+  if (imageBase64) return { imageBase64 };
+  if (preparedDataUrlCache.get(memoKey) === prepared) preparedDataUrlCache.delete(memoKey);
+  return {};
 }
 
 export function buildTryOnCacheKey({

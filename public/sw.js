@@ -1,31 +1,42 @@
-// Finglora Service Worker — minimal offline shell
-const CACHE_NAME = 'finglora-v3';
-const PRECACHE = ['/', '/manifest.json', '/assets/finglora-o-icon.png'];
+// Cache a small offline fallback and static install assets.
+const CACHE_NAME = 'finglora-v4';
+const PRECACHE = ['/offline.html', '/manifest.json', '/assets/finglora-o-icon.png'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE))
-  );
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(PRECACHE.map((path) => new Request(path, { credentials: 'omit' })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const cachesToRemove = (await caches.keys()).filter(
+      (name) => name.startsWith('finglora-') && name !== CACHE_NAME,
+    );
+    await Promise.all(cachesToRemove.map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
-  if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).catch(() => caches.match('/')));
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return (await cache.match('/offline.html')) || Response.error();
+    }));
     return;
   }
 
-  if (PRECACHE.includes(new URL(event.request.url).pathname)) {
-    event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request)));
+  if (PRECACHE.includes(url.pathname) && !url.search) {
+    event.respondWith(caches.open(CACHE_NAME).then(async (cache) =>
+      (await cache.match(request)) || fetch(request),
+    ));
   }
 });

@@ -1,12 +1,5 @@
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
-/**
- * Finglora Credit & Subscription Service
- * Guest Experience: 1 complimentary instant virtual try-on (no signup required)
- * Free Account: 10 complimentary try-on credits upon free signup
- * Pro Plans: $7/month, $29/6 months ($4.83/mo), $49/year ($4.08/mo)
- */
-
 const CREDITS_STORAGE_KEY = 'finglora_tryon_credits';
 const SIGNUP_BONUS_KEY = 'finglora_signup_bonus_granted';
 const GUEST_CREDITS_USED_KEY = 'finglora_guest_credits_used';
@@ -17,83 +10,6 @@ const SESSION_OWNER_KEY = 'finglora_session_owner_id';
 
 export const GUEST_FREE_CREDITS = 1;
 export const FREE_SIGNUP_CREDITS = 10;
-
-export type ProPlanType = 'monthly' | 'biannual' | 'annual';
-
-export interface PlanPricing {
-  id: ProPlanType;
-  name: string;
-  price: string;
-  period: string;
-  billingText: string;
-  badge?: string;
-  savings?: string;
-  monthlyEquivalent: string;
-}
-
-export const PRO_PLANS: Record<ProPlanType, PlanPricing> = {
-  monthly: {
-    id: 'monthly',
-    name: 'Monthly',
-    price: '$7',
-    period: '/month',
-    billingText: '$7 billed monthly • Cancel anytime',
-    monthlyEquivalent: '$7/mo',
-  },
-  biannual: {
-    id: 'biannual',
-    name: '6 Months',
-    price: '$29',
-    period: '/6 months',
-    billingText: '$29 billed every 6 months • Save 31%',
-    badge: 'POPULAR',
-    savings: 'SAVE 31%',
-    monthlyEquivalent: '$4.83/mo',
-  },
-  annual: {
-    id: 'annual',
-    name: 'Yearly',
-    price: '$49',
-    period: '/year',
-    billingText: '$49 billed yearly • Best value',
-    badge: 'BEST VALUE',
-    savings: 'SAVE 42%',
-    monthlyEquivalent: '$4.08/mo',
-  },
-};
-
-export type CreditPackType = 'pack15' | 'pack50';
-
-export interface CreditPackPricing {
-  id: CreditPackType;
-  name: string;
-  credits: number;
-  price: string;
-  perTryPrice: string;
-  subtitle: string;
-  badge?: string;
-}
-
-export const CREDIT_PACKS: Record<CreditPackType, CreditPackPricing> = {
-  pack15: {
-    id: 'pack15',
-    name: '15 Try-Ons',
-    credits: 15,
-    price: '$3.99',
-    perTryPrice: '$0.27 / try-on',
-    subtitle: 'Never expires · Ideal before your appointment',
-    badge: 'MOST POPULAR',
-  },
-  pack50: {
-    id: 'pack50',
-    name: '50 Try-Ons',
-    credits: 50,
-    price: '$7.99',
-    perTryPrice: '$0.16 / try-on',
-    subtitle: 'Never expires · Save 40% per look',
-    badge: 'BEST VALUE',
-  },
-};
 
 export const VIP_EMAILS = [
   'finglora.vip.pro@gmail.com',
@@ -111,7 +27,6 @@ export interface UserCreditStatus {
   credits: number;
   isPro: boolean;
   isGuest: boolean;
-  proPlan?: ProPlanType | null;
   hasUsedGuestCredit: boolean;
   hasReceivedSignupBonus: boolean;
 }
@@ -140,16 +55,8 @@ export function syncCreditsFromProfile(
     }
 
     localStorage.setItem(PRO_STATUS_KEY, isPro ? 'true' : 'false');
-    if (isPro) {
-      localStorage.setItem(
-        CREDITS_STORAGE_KEY,
-        String(typeof credits === 'number' ? credits : 999999)
-      );
-    } else if (typeof credits === 'number') {
-      localStorage.setItem(CREDITS_STORAGE_KEY, String(Math.max(0, credits)));
-    } else {
-      localStorage.setItem(CREDITS_STORAGE_KEY, String(FREE_SIGNUP_CREDITS));
-    }
+    const balance = typeof credits === 'number' ? Math.max(0, credits) : 0;
+    localStorage.setItem(CREDITS_STORAGE_KEY, String(balance));
     localStorage.setItem(SIGNUP_BONUS_KEY, 'true');
   } catch {
     // ignore storage quota error
@@ -162,7 +69,6 @@ export function getUserCreditStatus(explicitIsAuthenticated?: boolean): UserCred
       credits: GUEST_FREE_CREDITS,
       isPro: false,
       isGuest: true,
-      proPlan: null,
       hasUsedGuestCredit: false,
       hasReceivedSignupBonus: false,
     };
@@ -179,31 +85,22 @@ export function getUserCreditStatus(explicitIsAuthenticated?: boolean): UserCred
       credits: guestUsed ? 0 : GUEST_FREE_CREDITS,
       isPro: false,
       isGuest: true,
-      proPlan: null,
       hasUsedGuestCredit: guestUsed,
       hasReceivedSignupBonus: false,
     };
   }
 
   const isPro = localStorage.getItem(PRO_STATUS_KEY) === 'true';
-  const proPlan = (localStorage.getItem(PRO_PLAN_KEY) as ProPlanType) || (isPro ? 'annual' : null);
   const hasReceivedSignupBonus = localStorage.getItem(SIGNUP_BONUS_KEY) === 'true';
 
   const storedCredits = localStorage.getItem(CREDITS_STORAGE_KEY);
-  let credits = isPro ? 999999 : FREE_SIGNUP_CREDITS;
-
-  if (!isPro && storedCredits !== null) {
-    credits = parseInt(storedCredits, 10);
-    if (isNaN(credits)) credits = 0;
-  } else if (!isPro && storedCredits === null) {
-    localStorage.setItem(CREDITS_STORAGE_KEY, FREE_SIGNUP_CREDITS.toString());
-  }
+  const balance = storedCredits === null ? FREE_SIGNUP_CREDITS : Number.parseInt(storedCredits, 10);
+  const credits = Number.isFinite(balance) ? Math.max(0, balance) : 0;
 
   return {
-    credits: isPro ? 999999 : credits,
+    credits,
     isPro,
     isGuest: false,
-    proPlan,
     hasUsedGuestCredit: false,
     hasReceivedSignupBonus,
   };
@@ -217,8 +114,6 @@ export function useTryOnCredit(): boolean {
   if (typeof window === 'undefined') return true;
 
   const status = getUserCreditStatus();
-  if (status.isPro) return true;
-
   if (status.credits <= 0) {
     return false;
   }
@@ -286,16 +181,6 @@ export function grantSignupCreditBonus(): number {
   localStorage.setItem(CREDITS_STORAGE_KEY, newBalance.toString());
   localStorage.setItem(SIGNUP_BONUS_KEY, 'true');
   return newBalance;
-}
-
-/**
- * Upgrade user to Pro subscriber with selected plan (client display cache after verified checkout)
- */
-export function activateProSubscription(plan: ProPlanType = 'annual'): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(PRO_STATUS_KEY, 'true');
-  localStorage.setItem(PRO_PLAN_KEY, plan);
-  localStorage.setItem(CREDITS_STORAGE_KEY, '999999');
 }
 
 export function clearCreditStorage(): void {

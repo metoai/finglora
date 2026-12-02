@@ -13,6 +13,7 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  const refreshHeaders = new Headers();
   const supabase = createServerClient(
     supabaseUrl,
     supabaseAnonKey,
@@ -21,23 +22,33 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
+          const previousCookies = supabaseResponse.cookies.getAll();
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
           supabaseResponse = NextResponse.next({
             request,
           });
+          previousCookies.forEach((cookie) => supabaseResponse.cookies.set(cookie));
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
+          );
+          Object.entries(headers).forEach(([name, value]) =>
+            refreshHeaders.set(name, value)
+          );
+          refreshHeaders.forEach((value, name) =>
+            supabaseResponse.headers.set(name, value)
           );
         },
       },
     }
   );
 
-  // Refresh auth token if expired
-  await supabase.auth.getUser();
+  // Keeps cookie refresh while using cached signing keys when the project supports them.
+  await supabase.auth.getClaims().catch(() => {
+    // Authorization is enforced in each protected handler.
+  });
 
   return supabaseResponse;
 }

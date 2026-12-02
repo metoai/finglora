@@ -18,7 +18,7 @@ export interface UserProfile {
 
 function mapProfileRow(row: any): UserProfile {
   const isPro = Boolean(row.is_pro);
-  const credits = typeof row.credits === 'number' ? row.credits : isPro ? 999999 : 10;
+  const credits = typeof row.credits === 'number' ? row.credits : 0;
 
   syncCreditsFromProfile(isPro, credits);
 

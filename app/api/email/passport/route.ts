@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getResendClient, DEFAULT_FROM_EMAIL, getPassportEmailHtml } from '@/lib/services/email';
 import { getVerifiedRequestUser, verifyAdminRequest } from '@/lib/server/admin-auth';
+import { checkRateLimit, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
+import { readBoundedJson } from '@/lib/server/read-json';
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedBrowserOrigin(req)) {
+    return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
+  }
+
   try {
     const resend = getResendClient();
     if (!resend) {
@@ -19,32 +25,45 @@ export async function POST(req: NextRequest) {
       if (!user) {
         return NextResponse.json({ error: 'Please sign in to email design recipes' }, { status: 401 });
       }
+
+      const limit = checkRateLimit(`passport-email:${user.id}`, 5, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many recipe emails. Please try again later.' },
+          { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+        );
+      }
     }
 
-    const body = await req.json();
-    const { email, name, passportCode, designName, shape, length, colors, imageUrl } = body;
+    const body = await readBoundedJson(req, 8192).catch(() => null) as Record<string, unknown> | null;
+    const { email, name, passportCode, designName, shape, length, colors, imageUrl } = body ?? {};
 
-    if (!email || typeof email !== 'string' || !passportCode) {
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const cleanCode = typeof passportCode === 'string' ? passportCode.trim() : '';
+    if (cleanEmail.length > 254 || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(cleanEmail) ||
+        !cleanCode || cleanCode.length > 80 || /[\r\n]/.test(cleanCode)) {
       return NextResponse.json(
-        { error: 'Email and passportCode are required' },
+        { error: 'Enter a valid email and recipe code.' },
         { status: 400 }
       );
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = typeof designName === 'string'
+      ? designName.replace(/[\r\n]/g, ' ').trim().slice(0, 120)
+      : '';
 
     const { data, error } = await resend.emails.send({
       from: DEFAULT_FROM_EMAIL,
       to: cleanEmail,
-      subject: `Your Finglora Design Recipe — ${passportCode} (${designName || 'Bespoke Look'})`,
+      subject: `Your Finglora Design Recipe — ${cleanCode} (${cleanName || 'Bespoke Look'})`,
       html: getPassportEmailHtml({
-        recipientName: name,
-        passportCode,
-        designName: designName || 'Custom Manicure Recipe',
-        shape: shape || 'Almond',
-        length: length || 'Medium',
-        colors: colors || ['#F9E9E9', '#E0246A'],
-        imageUrl,
+        recipientName: typeof name === 'string' ? name.slice(0, 120) : undefined,
+        passportCode: cleanCode,
+        designName: cleanName || 'Custom Manicure Recipe',
+        shape: typeof shape === 'string' ? shape.slice(0, 60) : 'Almond',
+        length: typeof length === 'string' ? length.slice(0, 60) : 'Medium',
+        colors: Array.isArray(colors) ? colors.filter((color) => typeof color === 'string') : undefined,
+        imageUrl: typeof imageUrl === 'string' ? imageUrl : undefined,
       }),
     });
 

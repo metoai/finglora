@@ -6,13 +6,16 @@ const SUPABASE_TRYON_PREFIX =
   'https://xwfazcaxniogiyyaovau.supabase.co/storage/v1/object/public/try-on-captures/';
 
 function sanitizeImageUrl(rawCap?: string, rawImg?: string): string | null {
-  if (rawCap && !rawCap.includes('..')) {
-    return `${SUPABASE_TRYON_PREFIX}${rawCap.replace(/^\/+/, '')}`;
+  if (rawCap && /^[a-z0-9_-]+\/[a-z0-9_-]+\.jpe?g$/i.test(rawCap)) {
+    return `${SUPABASE_TRYON_PREFIX}${rawCap}`;
   }
-  if (rawImg && rawImg.startsWith('https://')) {
-    return rawImg;
+  if (!rawImg || rawImg.length > 2048) return null;
+  try {
+    const url = new URL(rawImg);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 export default async function SharedLookPage({
@@ -21,23 +24,39 @@ export default async function SharedLookPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const pick = (key: string) => {
+  const pick = (key: string, maxLength: number) => {
     const val = sp[key];
-    return typeof val === 'string' ? val.trim() : '';
+    return typeof val === 'string' ? val.trim().slice(0, maxLength) : '';
   };
 
-  const title = pick('t') || 'Custom Manicure';
-  const shape = pick('s') || 'almond';
-  const length = pick('l') || 'medium';
-  const finish = pick('f') || 'glossy';
-  const colors = (pick('c') || '')
+  const title = pick('t', 120) || 'Custom Manicure';
+  const shape = pick('s', 48) || 'almond';
+  const length = pick('l', 48) || 'medium';
+  const finish = pick('f', 48) || 'glossy';
+  const colors = pick('c', 60)
     .split(',')
     .map((c) => c.trim())
-    .filter((c) => /^#[0-9A-Fa-f]{3,8}$/.test(c));
+    .filter((c) => /^#[0-9A-Fa-f]{3,8}$/.test(c))
+    .slice(0, 4);
   const note =
-    pick('n') ||
+    pick('n', 220) ||
     `${shape} shape, ${length} length with a ${finish} top coat.`;
-  const photoUrl = sanitizeImageUrl(pick('cap'), pick('img'));
+  const photoUrl = sanitizeImageUrl(pick('cap', 180), pick('img', 2049));
+  const setParam = pick('set', 80);
+
+  const tryOnParams = new URLSearchParams();
+  if (setParam) {
+    tryOnParams.set('set', setParam);
+  } else {
+    tryOnParams.set('title', title);
+    if (photoUrl) {
+      tryOnParams.set('inspo_img', photoUrl);
+    }
+  }
+  if (shape) {
+    tryOnParams.set('shape', shape.toLowerCase());
+  }
+  const tryOnHref = `/tryon?${tryOnParams.toString()}`;
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1F1A1C] flex flex-col justify-between p-4 sm:p-6">
@@ -46,7 +65,7 @@ export default async function SharedLookPage({
           <BrandLogo size="sm" />
         </Link>
         <Link
-          href="/tryon"
+          href={tryOnHref}
           className="h-9 px-3.5 rounded-full bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
         >
           <Sparkles className="w-3.5 h-3.5" />
@@ -60,12 +79,13 @@ export default async function SharedLookPage({
             <img
               src={photoUrl}
               alt={title}
+              referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
           </div>
         ) : (
           <div className="py-12 px-6 bg-stone-50 text-center text-xs text-stone-400 border-b border-stone-100">
-            Generated manicure preview
+            No preview photo attached
           </div>
         )}
 
@@ -113,7 +133,7 @@ export default async function SharedLookPage({
           </p>
 
           <Link
-            href="/tryon"
+            href={tryOnHref}
             className="w-full h-11 rounded-2xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition active:scale-95"
           >
             <Sparkles className="w-4 h-4 shrink-0" />
@@ -124,7 +144,7 @@ export default async function SharedLookPage({
 
       <footer className="w-full max-w-md mx-auto flex items-center justify-center gap-3 text-[11px] text-stone-400 py-2">
         <Link href="/" className="hover:text-stone-700 transition">
-          finglora.app
+          finglora.com
         </Link>
         <span>·</span>
         <Link href="/finder" className="hover:text-[#E0246A] transition">

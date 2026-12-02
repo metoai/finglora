@@ -1,3 +1,7 @@
+import { lookup } from 'node:dns/promises';
+import type { IncomingMessage } from 'node:http';
+import { get } from 'node:https';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { NextRequest } from 'next/server';
 
 interface RateLimitBucket {
@@ -6,9 +10,12 @@ interface RateLimitBucket {
 }
 
 const rateLimitStore = new Map<string, RateLimitBucket>();
+const MAX_RATE_LIMIT_KEYS = 4096;
+const RATE_LIMIT_SWEEP_INTERVAL_MS = 10_000;
+let nextRateLimitSweepAt = 0;
 
 /**
- * Simple in-memory sliding-window rate limiter per server instance.
+ * Fixed-window rate limiter per server instance.
  * Note: For multi-region/serverless scale, pair with Upstash Redis or edge WAF.
  */
 export function checkRateLimit(
@@ -19,7 +26,8 @@ export function checkRateLimit(
   const now = Date.now();
 
   // Periodic cleanup to keep memory bounded
-  if (rateLimitStore.size > 2000) {
+  if (rateLimitStore.size >= MAX_RATE_LIMIT_KEYS && now >= nextRateLimitSweepAt) {
+    nextRateLimitSweepAt = now + RATE_LIMIT_SWEEP_INTERVAL_MS;
     for (const [k, v] of rateLimitStore.entries()) {
       if (v.resetAt <= now) rateLimitStore.delete(k);
     }
@@ -27,6 +35,9 @@ export function checkRateLimit(
 
   const existing = rateLimitStore.get(key);
   if (!existing || existing.resetAt <= now) {
+    if (!existing && rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
+      return { allowed: false, retryAfterSec: Math.ceil(RATE_LIMIT_SWEEP_INTERVAL_MS / 1000) };
+    }
     rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
     return { allowed: true, retryAfterSec: Math.ceil(windowMs / 1000) };
   }
@@ -79,69 +90,82 @@ export function isAllowedBrowserOrigin(req: NextRequest | Request): boolean {
   return true;
 }
 
-function isBlockedPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '::1' ||
-    host === '0.0.0.0' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal')
-  ) {
-    return true;
-  }
-
-  // Block private IPv4 ranges & cloud metadata IPs
-  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4Match) {
-    const [, a, b] = ipv4Match.map(Number);
-    if (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 192 && b === 168) ||
-      (a === 172 && b >= 16 && b <= 31)
-    ) {
-      return true;
-    }
-  }
-
-  return false;
+const nonPublicIPv4 = new BlockList();
+for (const [base, prefix] of [
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
+  ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
+  ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24],
+  ['203.0.113.0', 24], ['224.0.0.0', 3],
+] as const) {
+  nonPublicIPv4.addSubnet(base, prefix);
 }
+const publicIPv6 = new BlockList();
+publicIPv6.addSubnet('2000::', 3, 'ipv6');
+const nonPublicIPv6 = new BlockList();
+nonPublicIPv6.addSubnet('2001::', 23, 'ipv6');
+nonPublicIPv6.addSubnet('2001:db8::', 32, 'ipv6');
+nonPublicIPv6.addSubnet('2002::', 16, 'ipv6');
+nonPublicIPv6.addSubnet('3fff::', 20, 'ipv6');
 
-/**
- * SSRF-safe remote image fetcher: HTTPS only, non-private hosts, image content-type, capped size.
- */
+// Check DNS answers in the connection's lookup so the socket uses those same addresses.
+const lookupPublicAddress: LookupFunction = (hostname, options, callback) => {
+  lookup(hostname, { all: true, family: options.family })
+    .then((addresses) => {
+      const allowed = addresses.filter(({ address, family }) => family === 4
+        ? !nonPublicIPv4.check(address)
+        : publicIPv6.check(address, 'ipv6') && !nonPublicIPv6.check(address, 'ipv6'));
+      if (!allowed.length) {
+        callback(new Error('Image host has no public address'), '');
+      } else if (options.all) {
+        callback(null, allowed);
+      } else {
+        callback(null, allowed[0].address, allowed[0].family);
+      }
+    })
+    .catch((error: NodeJS.ErrnoException) => callback(error, ''));
+};
+
+// Download public HTTPS images without redirects, stopping as soon as an image exceeds the limit.
 export async function safeFetchRemoteImageBase64(
   rawUrl: string,
   maxBytes = 8 * 1024 * 1024
 ): Promise<{ base64: string; mimeType: string } | null> {
   try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:') return null;
-    if (isBlockedPrivateHost(parsed.hostname)) return null;
+    const url = new URL(rawUrl);
+    if (url.protocol !== 'https:' || url.port || url.username || url.password ||
+        isIP(url.hostname) || url.hostname.startsWith('[') || !url.hostname.includes('.')) {
+      return null;
+    }
 
-    const res = await fetch(parsed.toString(), {
-      signal: AbortSignal.timeout(7000),
-      redirect: 'error',
+    const response = await new Promise<IncomingMessage>((resolve, reject) => {
+      const request = get(url, {
+        agent: false,
+        lookup: lookupPublicAddress,
+        signal: AbortSignal.timeout(7000),
+      }, resolve);
+      request.once('error', reject);
     });
-    if (!res.ok) return null;
 
-    const contentType = res.headers.get('content-type') || '';
-    if (!contentType.startsWith('image/')) return null;
+    const contentType = response.headers['content-type']?.split(';')[0].trim() || '';
+    const contentLength = Number(response.headers['content-length'] || 0);
+    if (response.statusCode !== 200 || !contentType.startsWith('image/') || contentLength > maxBytes) {
+      response.destroy();
+      return null;
+    }
 
-    const contentLength = Number(res.headers.get('content-length') || 0);
-    if (contentLength > maxBytes) return null;
+    const chunks: Buffer[] = [];
+    let length = 0;
+    for await (const chunk of response) {
+      const bytes = Buffer.from(chunk);
+      length += bytes.length;
+      if (length > maxBytes) {
+        response.destroy();
+        return null;
+      }
+      chunks.push(bytes);
+    }
 
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength === 0 || buf.byteLength > maxBytes) return null;
-
-    return {
-      base64: Buffer.from(buf).toString('base64'),
-      mimeType: contentType.split(';')[0].trim() || 'image/jpeg',
-    };
+    return length ? { base64: Buffer.concat(chunks, length).toString('base64'), mimeType: contentType } : null;
   } catch {
     return null;
   }

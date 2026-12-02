@@ -536,9 +536,9 @@ export default function ComparePollModal({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-5">
-      <div className="w-full max-w-3xl bg-[#FCFAF8] rounded-3xl border border-stone-200/80 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="flex max-h-[92dvh] w-full min-w-0 max-w-3xl flex-col overflow-hidden rounded-3xl border border-stone-200/80 bg-[#FCFAF8] shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200/70 bg-white">
+        <div className="flex shrink-0 items-center justify-between px-5 py-4 border-b border-stone-200/70 bg-white">
           <div>
             <h2 className="text-base sm:text-lg font-serif font-semibold text-[#1F1A1C]">
               Ask Friends: A or B
@@ -558,7 +558,7 @@ export default function ComparePollModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-5 overflow-y-auto overscroll-contain p-4 sm:p-6 md:grid-cols-12">
           {/* Left: Live Card Preview */}
           <div className="md:col-span-6 flex flex-col items-center gap-3">
             <div className="inline-flex p-1 rounded-xl bg-stone-100 border border-stone-200/70">
@@ -596,7 +596,7 @@ export default function ComparePollModal({
           </div>
 
           {/* Right: Card Style + Pick A & B + Actions */}
-          <div className="md:col-span-6 flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-4 md:col-span-6">
             {/* 5 Theme / Background Picker */}
             <div>
               <p className="text-xs font-medium text-stone-500 mb-2">Card Style</p>
@@ -695,42 +695,42 @@ export default function ComparePollModal({
             </div>
 
             {/* Primary Actions */}
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <div className="grid gap-2.5 pt-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={handleShare}
                 disabled={!previewDataUrl || isRendering}
-                className="flex-1 h-11 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer shadow-xs"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-berry px-3 py-2 text-center text-sm font-semibold text-white hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-50"
               >
-                {sharedFeedback ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+                {sharedFeedback ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Share2 aria-hidden="true" className="size-4 shrink-0" />}
                 {sharedFeedback ? 'Shared!' : 'Share Image'}
               </button>
               <button
                 type="button"
                 onClick={handleDownload}
                 disabled={!previewDataUrl || isRendering}
-                className="h-11 px-4 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-[#1F1A1C] text-sm font-medium flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-center text-sm font-medium text-stone-900 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-50"
               >
-                <Download className="w-4 h-4" />
+                <Download aria-hidden="true" className="size-4 shrink-0" />
                 Save PNG
               </button>
             </div>
             {/* Live Voting Link & Results */}
-            <div className="pt-1 border-t border-stone-200/70 flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 border-t border-stone-200/70 pt-2">
               <button
                 type="button"
                 onClick={handleCopyPollLink}
                 disabled={isCreatingPoll || !lookA || !lookB}
-                className="flex-1 h-10 px-3 rounded-xl bg-stone-100 hover:bg-stone-200/70 text-[#1F1A1C] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex min-h-11 flex-[1_1_10rem] items-center justify-center gap-1.5 rounded-xl bg-berry-soft px-3 py-2 text-center text-xs font-semibold text-berry-dark hover:bg-pink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-50"
               >
                 {linkCopied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#E0246A]" />
+                    <Check aria-hidden="true" className="size-3.5 shrink-0" />
                     Poll Link Copied!
                   </>
                 ) : (
                   <>
-                    <Link2 className="w-3.5 h-3.5" />
+                    <Link2 aria-hidden="true" className="size-3.5 shrink-0" />
                     {isCreatingPoll ? 'Creating link…' : pollUrl ? 'Copy Poll Link' : 'Get Live Voting Link'}
                   </>
                 )}
@@ -741,10 +741,10 @@ export default function ComparePollModal({
                   href={`${pollUrl}?results=1`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="h-10 px-3 rounded-xl bg-white border border-stone-200 hover:border-[#E0246A]/40 text-xs font-semibold text-[#E0246A] inline-flex items-center gap-1 transition shrink-0"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-berry-dark hover:border-pink-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                 >
                   See Results
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
                 </a>
               )}
             </div>

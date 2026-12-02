@@ -17,6 +17,7 @@ import { HandPhotoGuidance } from '@/components/common/HandPhotoGuidance';
 
 interface HandCameraCaptureModalProps {
   isOpen: boolean;
+  purpose?: 'hand' | 'inspiration';
   onClose: () => void;
   onCaptureHand: (dataUrl: string) => void;
   onUploadFileFallback?: (file: File) => void;
@@ -24,12 +25,14 @@ interface HandCameraCaptureModalProps {
 
 export function HandCameraCaptureModal({
   isOpen,
+  purpose = 'hand',
   onClose,
   onCaptureHand,
   onUploadFileFallback,
 }: HandCameraCaptureModalProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cameraRequest = useRef(0);
   const fileFallbackInputRef = useRef<HTMLInputElement>(null);
 
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
@@ -39,9 +42,12 @@ export function HandCameraCaptureModal({
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [showPoseGuide, setShowPoseGuide] = useState(true);
+  const takingInspirationPhoto = purpose === 'inspiration';
+  const uploadLabel = takingInspirationPhoto ? 'Choose Nail Photo' : 'Upload Hand Photo';
 
   // Stop current active media stream tracks & turn off hardware torch if active
   const stopStream = useCallback(() => {
+    cameraRequest.current += 1;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => {
         try {
@@ -65,6 +71,7 @@ export function HandCameraCaptureModal({
   // Initialize and start live camera stream
   const startCamera = useCallback(async (mode: 'environment' | 'user') => {
     stopStream();
+    const request = cameraRequest.current;
     setCameraState('starting');
     setErrorMessage(null);
 
@@ -85,14 +92,19 @@ export function HandCameraCaptureModal({
           },
           audio: false,
         });
-      } catch {
-        // Fallback without exact constraints
+      } catch (error) {
+        if (request !== cameraRequest.current) return;
+        if (!(error instanceof DOMException) || error.name !== 'OverconstrainedError') throw error;
         stream = await navigator.mediaDevices.getUserMedia({
           video: true,
           audio: false,
         });
       }
 
+      if (request !== cameraRequest.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
 
       // Detect hardware flashlight / torch capability (primarily Android Chrome rear camera)
@@ -113,8 +125,9 @@ export function HandCameraCaptureModal({
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => {});
       }
-      setCameraState('live');
+      if (request === cameraRequest.current) setCameraState('live');
     } catch (err: unknown) {
+      if (request !== cameraRequest.current) return;
       setCameraState('error');
       if (err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
         setErrorMessage('Camera access was denied. Please allow camera permissions in your browser or upload a photo from your gallery.');
@@ -221,19 +234,33 @@ export function HandCameraCaptureModal({
   };
 
   // Handle file fallback
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = reader.result as string;
-        onCaptureHand(dataUrl);
-        onUploadFileFallback?.(file);
-        stopStream();
-        onClose();
-      };
-      reader.readAsDataURL(file);
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+
+    if (onUploadFileFallback) {
+      stopStream();
+      onUploadFileFallback(file);
+      onClose();
+      return;
     }
+
+    const request = cameraRequest.current;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (request !== cameraRequest.current || typeof reader.result !== 'string') return;
+      stopStream();
+      onCaptureHand(reader.result);
+      onClose();
+    };
+    reader.onerror = () => {
+      if (request !== cameraRequest.current) return;
+      stopStream();
+      setCameraState('error');
+      setErrorMessage('Could not read that photo. Try choosing it again.');
+    };
+    reader.readAsDataURL(file);
   };
 
   if (!isOpen) return null;
@@ -244,20 +271,20 @@ export function HandCameraCaptureModal({
       <input
         ref={fileFallbackInputRef}
         type="file"
-        accept="image/*"
+        accept={takingInspirationPhoto ? 'image/jpeg,image/png,image/webp' : 'image/*'}
         onChange={handleFileChange}
         className="hidden"
       />
 
-      <div className="relative w-full max-w-sm sm:max-w-md bg-neutral-950 text-white rounded-3xl overflow-hidden shadow-2xl border border-white/10 flex flex-col">
+      <div role="dialog" aria-modal="true" aria-label={takingInspirationPhoto ? 'Photograph nail inspiration' : 'Photograph your hand'} className="relative w-full max-w-sm sm:max-w-md bg-neutral-950 text-white rounded-3xl overflow-hidden shadow-2xl border border-white/10 flex flex-col">
         {/* Minimal Top Bar */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 z-20 bg-neutral-950/90 backdrop-blur-md">
           <span className="text-xs font-semibold tracking-wide text-white/90">
-            {cameraState === 'captured' ? 'Review Photo' : 'Capture Hand'}
+            {cameraState === 'captured' ? 'Review Photo' : takingInspirationPhoto ? 'Capture Nail Inspiration' : 'Capture Hand'}
           </span>
 
           <div className="flex items-center gap-2">
-            {cameraState === 'live' && (
+            {cameraState === 'live' && !takingInspirationPhoto && (
               <button
                 type="button"
                 onClick={() => setShowPoseGuide((v) => !v)}
@@ -322,7 +349,7 @@ export function HandCameraCaptureModal({
           {cameraState === 'captured' && capturedDataUrl && (
             <img
               src={capturedDataUrl}
-              alt="Captured hand frame"
+              alt={takingInspirationPhoto ? 'Captured nail inspiration' : 'Captured hand photo'}
               className="w-full h-full object-cover animate-in fade-in zoom-in-95 duration-150"
             />
           )}
@@ -336,9 +363,9 @@ export function HandCameraCaptureModal({
                     Flashlight on · Hold 20–30 cm back to avoid glare
                   </span>
                 ) : (
-                  showPoseGuide && (
+                  (showPoseGuide || takingInspirationPhoto) && (
                     <span className="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-white/90 text-[10px] font-medium border border-white/15">
-                      Relaxed back of hand · Keep 5 nails apart
+                      {takingInspirationPhoto ? 'Keep the nails in frame and in focus' : 'Relax your hand and keep your fingers apart'}
                     </span>
                   )
                 )}
@@ -348,7 +375,7 @@ export function HandCameraCaptureModal({
                 <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-white/40 rounded-tr-lg" />
                 <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-white/40 rounded-bl-lg" />
                 <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-white/40 rounded-br-lg" />
-                {showPoseGuide && (
+                {showPoseGuide && !takingInspirationPhoto && (
                   <svg
                     viewBox="0 0 220 260"
                     className="w-44 h-52 sm:w-52 sm:h-60 opacity-45"
@@ -366,7 +393,7 @@ export function HandCameraCaptureModal({
                   </svg>
                 )}
               </div>
-              <HandPhotoGuidance variant="dark" />
+              {!takingInspirationPhoto && <HandPhotoGuidance variant="dark" />}
             </div>
           )}
 
@@ -396,7 +423,7 @@ export function HandCameraCaptureModal({
                 className="w-full h-10 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-medium inline-flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <UploadCloud className="w-4 h-4" />
-                <span>Upload Hand Photo</span>
+                <span>{uploadLabel}</span>
               </button>
             </div>
           )}
@@ -433,7 +460,7 @@ export function HandCameraCaptureModal({
                 type="button"
                 onClick={() => fileFallbackInputRef.current?.click()}
                 className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition cursor-pointer active:scale-95"
-                title="Upload Hand Photo"
+                title={uploadLabel}
               >
                 <UploadCloud className="w-5 h-5" />
               </button>

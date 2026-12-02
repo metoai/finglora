@@ -1,507 +1,243 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
-import {
-  UploadCloud,
-  Camera,
-  ImagePlus,
-  Hand,
-  ArrowRight,
-  Check,
-  Loader2,
-  X,
-} from 'lucide-react';
-import { Finger, NailDesign, ExploreDesignSet } from '@/types/nail';
-import { FINGER_KEYS, FINGER_LABELS, CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
-import { NailCanvasPreview } from '@/components/visuals/NailCanvasPreview';
+import React, { useEffect, useRef, useState } from 'react';
+import { Camera, Hand, ImagePlus, Loader2, UploadCloud } from 'lucide-react';
+import { ExploreDesignSet } from '@/types/nail';
+import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
 
 const CATEGORY_TABS = ['All', 'French', 'Glazed', 'Aura', 'Minimal'];
 
-const ANALYSIS_STEPS = [
-  {
-    step: 1,
-    title: 'Reading your inspo...',
-    detail: 'Finding the aesthetic, colors & vibe',
-  },
-  {
-    step: 2,
-    title: 'Scanning nail shapes...',
-    detail: 'Detecting almond, coffin, or natural tips',
-  },
-  {
-    step: 3,
-    title: 'Matching every finger...',
-    detail: 'Extracting thumb to pinky designs',
-  },
-  {
-    step: 4,
-    title: 'Mixing glaze & gloss...',
-    detail: 'Recreating that exact salon gel sheen',
-  },
-  {
-    step: 5,
-    title: 'Your set is ready',
-    detail: 'Ready to try on your hand live',
-  },
-];
-
 export function UploadInspirationView({
   isAnalyzing,
-  analysisStep,
-  nails,
-  activePhotoUrl,
-  customTryOnHandUrl,
-  exploreDesigns = CURATED_EDITORIAL_DESIGNS,
+  extractionError,
+  exploreDesigns,
   onSelectExploreDesign,
   onImageSelected,
-  onUploadHandPhoto,
-  onSelectHandDataUrl,
   onSampleDemoClick,
   onCancel,
-  onComplete,
 }: {
   isAnalyzing: boolean;
-  analysisStep: number;
-  nails: Record<Finger, NailDesign>;
-  activePhotoUrl?: string;
-  customTryOnHandUrl?: string | null;
+  extractionError?: string | null;
   exploreDesigns?: ExploreDesignSet[];
-  onSelectExploreDesign?: (id: string) => void;
+  onSelectExploreDesign: (id: string) => void;
   onImageSelected: (file: File) => void;
-  onUploadHandPhoto?: (file: File) => void;
-  onSelectHandDataUrl?: (dataUrl: string) => void;
   onSampleDemoClick: () => void;
   onCancel?: () => void;
-  onComplete?: (synthesizedUrl?: string) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
+  const [captureError, setCaptureError] = useState('');
+  const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  const designs = exploreDesigns && exploreDesigns.length > 0 ? exploreDesigns : CURATED_EDITORIAL_DESIGNS;
+  useEffect(() => {
+    if (!isAnalyzing || !selectedPhoto) return;
+    const url = URL.createObjectURL(selectedPhoto);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [isAnalyzing, selectedPhoto]);
 
+  const designs = exploreDesigns?.length ? exploreDesigns : CURATED_EDITORIAL_DESIGNS;
   const filteredDesigns = React.useMemo(() => {
-    if (selectedCategory === 'All') return designs;
+    if (selectedCategory === 'All') return designs.slice(0, 8);
     const target = selectedCategory.toLowerCase();
     return designs.filter(
-      (d) =>
-        d.category?.toLowerCase() === target ||
-        d.title?.toLowerCase().includes(target)
-    );
+      (design) => design.category?.toLowerCase() === target || design.title?.toLowerCase().includes(target)
+    ).slice(0, 8);
   }, [designs, selectedCategory]);
 
-  // Safe index within 1..5 range
-  const currentStepIndex = Math.max(0, Math.min(ANALYSIS_STEPS.length - 1, (analysisStep || 1) - 1));
-  const currentStep = ANALYSIS_STEPS[currentStepIndex];
-
-  // Handle File Input Change
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      onImageSelected(file);
-    }
+  const pickPhoto = (file: File) => {
+    setCaptureError('');
+    setPreviewUrl('');
+    setSelectedPhoto(file);
+    onImageSelected(file);
   };
 
-  // Drag and Drop Handlers
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      onImageSelected(file);
-    }
-  };
-
-  // Convert Camera Capture Data URL to File & Trigger Inspo Analysis
   const handleCameraCapture = async (dataUrl: string) => {
     setIsCameraModalOpen(false);
     try {
-      const res = await fetch(dataUrl);
-      const blob = await res.blob();
-      const file = new File([blob], 'camera-inspo.jpg', { type: 'image/jpeg' });
-      onImageSelected(file);
-    } catch (err) {
-      console.error('Failed to convert captured photo to file:', err);
+      const response = await fetch(dataUrl);
+      const blob = await response.blob();
+      pickPhoto(new File([blob], 'nail-inspiration.jpg', { type: 'image/jpeg' }));
+    } catch {
+      setCaptureError('Could not read the camera photo. Take another photo or choose one from your device.');
     }
   };
 
-  // -------------------------------------------------------------------------
-  // STATE A: ANALYSIS SEQUENCE (CLEAN 5-STEP PROGRESS WITHOUT TACKY BUZZWORDS)
-  // -------------------------------------------------------------------------
   if (isAnalyzing) {
     return (
-      <div className="w-full max-w-4xl mx-auto py-8 sm:py-12 px-4 space-y-8 sm:space-y-10 animate-in fade-in duration-300">
-        {/* Reference Image Thumbnail & Header */}
-        <div className="text-center space-y-4">
-          {activePhotoUrl && (
-            <div className="relative w-24 h-32 sm:w-28 sm:h-36 mx-auto rounded-2xl overflow-hidden shadow-md border border-stone-200/80 bg-stone-100">
-              <img
-                src={activePhotoUrl}
-                alt="Reference Inspo"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-stone-900/10" />
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-semibold tracking-widest text-[#E0246A] uppercase">
-              Step {analysisStep} of 5
-            </span>
-            <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-medium text-stone-900 tracking-tight">
-              {currentStep.title}
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto">
-              {currentStep.detail}
-            </p>
-          </div>
+      <div className="mx-auto w-full max-w-lg space-y-5 px-4 py-8 sm:py-12">
+        <div role="status" className="space-y-2 text-center">
+          <Loader2 aria-hidden="true" className="mx-auto size-5 text-berry motion-safe:animate-spin" />
+          <h1 className="font-serif text-2xl font-medium text-stone-900 sm:text-3xl">
+            Reading your nail photo
+          </h1>
+          <p className="text-sm text-stone-600">We’re looking at the colors and details before opening Try On.</p>
         </div>
 
-        {/* 5-Step Progress Indicators */}
-        <div className="grid grid-cols-5 gap-2 sm:gap-3 max-w-md mx-auto w-full">
-          {ANALYSIS_STEPS.map((s) => {
-            const isCompleted = analysisStep > s.step;
-            const isCurrent = analysisStep === s.step;
-            return (
-              <div key={s.step} className="space-y-1.5 text-center">
-                <div
-                  className={`h-1.5 rounded-full transition-all duration-500 ${
-                    isCompleted
-                      ? 'bg-[#E0246A]'
-                      : isCurrent
-                      ? 'bg-[#E0246A] animate-pulse'
-                      : 'bg-stone-200'
-                  }`}
-                />
-                <span
-                  className={`text-[10px] font-mono block ${
-                    isCurrent
-                      ? 'text-stone-900 font-semibold'
-                      : isCompleted
-                      ? 'text-[#E0246A] font-medium'
-                      : 'text-stone-400'
-                  }`}
-                >
-                  0{s.step}
-                </span>
-              </div>
-            );
-          })}
+        <div aria-hidden="true" className="grid grid-cols-2 gap-3 rounded-3xl border border-stone-200 bg-white p-2.5">
+          <div className="aspect-[3/4] overflow-hidden rounded-2xl bg-stone-100">
+            {previewUrl && <img src={previewUrl} alt="" className="h-full w-full object-cover" />}
+          </div>
+          <div className="aspect-[3/4] rounded-2xl bg-pink-50 motion-safe:animate-pulse" />
         </div>
 
-        {/* Extraction Results: 5 Standalone Finger Nail Preview Cards */}
-        <div className="space-y-3 pt-2">
-          <div className="text-center">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-              Five-Finger Match
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 max-w-4xl mx-auto w-full">
-            {FINGER_KEYS.map((fk, idx) => {
-              const nail = nails[fk];
-              const isFingerReady = analysisStep >= 3;
-
-              return (
-                <div
-                  key={fk}
-                  className="bg-white rounded-2xl p-3 border border-stone-200/80 shadow-2xs transition-all flex flex-col items-center text-center space-y-2"
-                >
-                  <div className="w-full flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-stone-700 uppercase tracking-wider text-[10px]">
-                      {FINGER_LABELS[fk]}
-                    </span>
-                    {isFingerReady ? (
-                      <span className="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center text-[10px] font-semibold">
-                        ✓
-                      </span>
-                    ) : (
-                      <Loader2 className="w-3 h-3 text-[#E0246A] animate-spin" />
-                    )}
-                  </div>
-
-                  <div className="w-full aspect-[3/4] max-h-32 bg-stone-50 rounded-xl flex items-center justify-center overflow-hidden border border-stone-100 p-2 relative">
-                    {nail?.artImageUrl ? (
-                      <img
-                        src={nail.artImageUrl}
-                        alt={nail.title || FINGER_LABELS[fk]}
-                        className="w-full h-full object-cover rounded-lg"
-                      />
-                    ) : (
-                      <NailCanvasPreview
-                        nail={nail}
-                        width={42}
-                        height={68}
-                        showCuticle={false}
-                        interactive={false}
-                      />
-                    )}
-                  </div>
-
-                  <div className="w-full space-y-0.5 text-center">
-                    <p className="text-xs font-medium text-stone-900 truncate">
-                      {nail?.title || 'Calibrating'}
-                    </p>
-                    <div className="flex items-center justify-center gap-1.5 text-[10px] text-stone-500 capitalize">
-                      <span
-                        className="w-2 h-2 rounded-full border border-stone-300 shrink-0"
-                        style={{ backgroundColor: nail?.baseColor || '#FAF0EA' }}
-                      />
-                      <span className="truncate">{nail?.shape || 'almond'}</span>
-                      <span>•</span>
-                      <span className="truncate">{nail?.finish || 'glossy'}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Primary CTA: "Try On on My Hand" */}
-        <div className="pt-2 max-w-sm sm:max-w-md mx-auto w-full space-y-2">
+        {onCancel && (
           <button
             type="button"
-            onClick={() => onComplete?.()}
-            className="w-full h-12 sm:h-13 rounded-2xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-sm sm:text-base font-semibold shadow-lg shadow-[#E0246A]/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+            onClick={onCancel}
+            className="mx-auto block min-h-11 rounded-xl px-4 text-sm font-semibold text-stone-700 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
           >
-            <Hand className="w-4 h-4" />
-            <span>Try On on My Hand</span>
-            <ArrowRight className="w-4 h-4" />
+            Cancel
           </button>
-
-          {onCancel && (
-            <div className="text-center">
-              <button
-                type="button"
-                onClick={onCancel}
-                className="text-xs text-stone-400 hover:text-stone-700 transition-colors cursor-pointer py-1"
-              >
-                Cancel and return
-              </button>
-            </div>
-          )}
-        </div>
+        )}
       </div>
     );
   }
 
-  // -------------------------------------------------------------------------
-  // STATE B: HERO DROPZONE & SYMMETRICAL ACTION BUTTONS
-  // -------------------------------------------------------------------------
   return (
-    <div className="w-full max-w-3xl lg:max-w-4xl mx-auto space-y-8 py-6 sm:py-10 px-4">
-      {/* Hidden File Input */}
+    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:py-10 lg:max-w-4xl">
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
-        onChange={handleFileChange}
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) pickPhoto(file);
+        }}
         className="hidden"
       />
 
-      {/* Editorial Header */}
-      <div className="text-center space-y-2">
-        <span className="text-[11px] font-semibold tracking-widest text-[#E0246A] uppercase">
-          Inspo Match
-        </span>
-        <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-medium text-stone-900 tracking-tight">
-          Upload Inspo
+      <div className="space-y-2 text-center">
+        <h1 className="font-serif text-3xl font-medium tracking-tight text-stone-900 sm:text-4xl">
+          Upload Nail Inspiration
         </h1>
-        <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto leading-relaxed">
-          Drop any Pinterest screenshot, Instagram post, or camera roll photo to see it on your hand.
+        <p className="mx-auto max-w-md text-sm leading-relaxed text-stone-600">
+          Pick a photo or screenshot of nails you like. You can preview the look on your hand next.
         </p>
       </div>
 
-      {/* Hero Dropzone: Clean, Quiet Luxury Card with Dashed Border & Drag-and-Drop */}
       <div
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => fileInputRef.current?.click()}
-        className={`group relative rounded-3xl border-2 border-dashed transition-all cursor-pointer p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 ${
-          isDragging
-            ? 'border-[#E0246A] bg-[#FFF5F8]'
-            : 'border-stone-300 hover:border-stone-400 bg-white/70 hover:bg-stone-50/70 shadow-2xs hover:shadow-xs'
+        onDragOver={(event) => {
+          event.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setIsDragging(false);
+          const file = event.dataTransfer.files[0];
+          if (file) pickPhoto(file);
+        }}
+        className={`flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed p-6 text-center sm:p-10 ${
+          isDragging ? 'border-berry bg-berry-soft' : 'border-stone-300 bg-white'
         }`}
       >
-        {/* Elegant Icon Box */}
-        <div className="w-16 h-16 rounded-2xl bg-stone-100 border border-stone-200/80 flex items-center justify-center text-stone-700 group-hover:scale-105 transition-transform shadow-2xs">
-          <ImagePlus
-            className="w-7 h-7 text-stone-600 group-hover:text-stone-900 transition-colors"
-            strokeWidth={1.5}
-          />
+        <div className="grid size-14 place-items-center rounded-2xl bg-berry-soft text-berry-dark">
+          <ImagePlus aria-hidden="true" className="size-6" strokeWidth={1.5} />
         </div>
-
-        <div className="space-y-1">
-          <p className="text-sm sm:text-base font-medium text-stone-900">
-            Drop your inspo screenshot here
-          </p>
-          <p className="text-xs text-stone-400">
-            Pinterest, Instagram, TikTok, or camera roll
-          </p>
-        </div>
-
-        <div className="pt-1 text-xs text-stone-400 font-mono tracking-wide uppercase">
-          Drag & Drop or choose below
-        </div>
-      </div>
-
-      {/* Symmetrical 2-Column Action Buttons: Option 1 = Upload Photo (#E0246A), Option 2 = Camera (outline) */}
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3 max-w-sm sm:max-w-md mx-auto w-full">
-          {/* Option 1: Upload Photo (#E0246A) */}
+        <p className="text-sm text-stone-600">Use a clear photo that shows the nails and their colors.</p>
+        <div className="grid w-full max-w-sm grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="h-11 px-4 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs sm:text-sm font-semibold shadow-xs flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-berry px-2 text-xs font-semibold text-white hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry sm:text-sm"
           >
-            <UploadCloud className="w-4 h-4" />
-            <span>Upload Photo</span>
+            <UploadCloud aria-hidden="true" className="size-4 shrink-0" />
+            Choose Photo
           </button>
-
-          {/* Option 2: Camera (outline) */}
           <button
             type="button"
             onClick={() => setIsCameraModalOpen(true)}
-            className="h-11 px-4 rounded-xl border border-stone-300 hover:border-stone-400 bg-white hover:bg-stone-50 text-stone-800 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer shadow-2xs"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-2 text-xs font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry sm:text-sm"
           >
-            <Camera className="w-4 h-4 text-stone-700" />
-            <span>Take Photo</span>
-          </button>
-        </div>
-
-        {/* Quick Sample Demo Link */}
-        <div className="text-center pt-1">
-          <button
-            type="button"
-            onClick={onSampleDemoClick}
-            className="text-xs font-medium text-stone-500 hover:text-stone-900 transition-colors inline-flex items-center gap-1.5 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-700 cursor-pointer"
-          >
-            <span>Or try a trending sample set</span>
+            <Camera aria-hidden="true" className="size-4 shrink-0" />
+            Take Photo
           </button>
         </div>
       </div>
 
-      {/* Curated Inspirations ("Inspos"): Exactly 2 Rows Across Breakpoints */}
-      <div className="pt-8 border-t border-stone-200/60 space-y-4 animate-in fade-in duration-300">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="font-serif text-xl sm:text-2xl font-medium text-stone-900">
-              Trending Looks
-            </h3>
-            <p className="text-xs text-stone-500">
-              Tap any look to try it on your hand instantly
-            </p>
-          </div>
+      {(captureError || extractionError) && (
+        <p role="alert" className="mx-auto max-w-md rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          {captureError || extractionError}
+        </p>
+      )}
 
-          {/* Category Filter Pills: All, French, Glazed, Aura, Minimal */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {CATEGORY_TABS.map((cat) => {
-              const active = selectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`h-7.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer active:scale-95 border ${
-                    active
-                      ? 'bg-[#E0246A] text-white border-[#E0246A] shadow-xs'
-                      : 'bg-white text-stone-700 hover:text-stone-900 border-stone-200/80 hover:bg-stone-50'
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
+      <div className="space-y-4 border-t border-stone-200 pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-serif text-xl font-medium text-stone-900 sm:text-2xl">Trending Looks</h2>
+          <button type="button" onClick={onSampleDemoClick} className="min-h-10 px-2 text-sm font-semibold text-berry-dark hover:underline">
+            Try a Sample
+          </button>
         </div>
 
-        {/* 2-Row Responsive Inspiration Grid: 4 on mobile (<sm), 6 on tablet (sm-lg), 8 on desktop (>=lg) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {filteredDesigns.slice(0, 8).map((design, index) => {
-            const primaryFinger = design.nails?.middle || design.nails?.index;
-            const shapeLabel = primaryFinger?.shape || design.category || 'Almond';
+        <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          {CATEGORY_TABS.map((category) => (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={selectedCategory === category}
+              onClick={() => setSelectedCategory(category)}
+              className={`min-h-9 rounded-xl border px-3 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry ${
+                selectedCategory === category ? 'border-berry bg-berry text-white' : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
 
-            const hideClass =
-              index >= 6 ? 'hidden lg:block' : index >= 4 ? 'hidden sm:block' : '';
+        {filteredDesigns.length === 0 && <p className="text-sm text-stone-600">No looks in this category yet.</p>}
 
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {filteredDesigns.map((design, index) => {
+            const hideClass = index >= 6 ? 'hidden lg:block' : index >= 4 ? 'hidden sm:block' : '';
             return (
-              <div
+              <button
                 key={design.id}
-                onClick={() => {
-                  onSelectExploreDesign?.(design.id);
-                  onComplete?.();
-                }}
-                className={`group relative aspect-[3/4] rounded-2xl overflow-hidden bg-stone-100 border border-stone-200/80 shadow-2xs hover:shadow-md transition-all duration-300 text-left cursor-pointer active:scale-[0.98] ${hideClass}`}
+                type="button"
+                onClick={() => onSelectExploreDesign(exploreDesigns?.length ? design.id : design.photoUrl || design.id)}
+                className={`group relative aspect-[3/4] overflow-hidden rounded-2xl border border-stone-200 bg-stone-100 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry ${hideClass}`}
               >
                 <img
-                  src={design.photoUrl || 'https://xwfazcaxniogiyyaovau.supabase.co/storage/v1/object/public/designs/glazed/glazed_pearl_almond_01.jpg'}
-                  alt={design.title || 'Manicure Design'}
+                  src={design.photoUrl || '/assets/tryon_glazed_pearl.webp'}
+                  alt=""
                   loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                  decoding="async"
+                  className="h-full w-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-105"
                 />
-
-                {/* Scrim Gradient */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-                {/* Top Shape Badge */}
-                <div className="absolute top-2.5 left-2.5 z-10">
-                  <span className="px-2.5 py-0.5 rounded-full bg-black/45 text-white text-[10px] font-medium backdrop-blur-xs capitalize tracking-wide">
-                    {shapeLabel}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                <div className="absolute inset-x-2.5 bottom-2.5 space-y-1.5">
+                  <span className="block truncate text-xs font-semibold text-white">{design.title}</span>
+                  <span className="flex h-8 items-center justify-center gap-1.5 rounded-xl bg-white text-xs font-semibold text-stone-900">
+                    <Hand aria-hidden="true" className="size-3.5 text-berry" />
+                    Try On
                   </span>
                 </div>
-
-                {/* Bottom Title & 1-Tap Try On CTA */}
-                <div className="absolute inset-x-2.5 bottom-2.5 space-y-1.5 sm:space-y-2 z-10">
-                  <div className="text-white text-xs font-medium leading-tight truncate drop-shadow-xs">
-                    {design.title}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectExploreDesign?.(design.id);
-                      onComplete?.();
-                    }}
-                    className="w-full h-8 sm:h-8.5 rounded-xl bg-white/95 hover:bg-white text-stone-900 text-xs font-semibold shadow-xs backdrop-blur-xs flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
-                  >
-                    <Hand className="w-3.5 h-3.5 text-[#E0246A]" />
-                    <span>Try On</span>
-                  </button>
-                </div>
-              </div>
+              </button>
             );
           })}
         </div>
       </div>
 
-      {/* Live Hand Camera Capture Modal */}
-      <HandCameraCaptureModal
-        isOpen={isCameraModalOpen}
-        onClose={() => setIsCameraModalOpen(false)}
-        onCaptureHand={handleCameraCapture}
-        onUploadFileFallback={(file) => {
-          setIsCameraModalOpen(false);
-          onImageSelected(file);
-        }}
-      />
+      {isCameraModalOpen && (
+        <HandCameraCaptureModal
+          isOpen
+          purpose="inspiration"
+          onClose={() => setIsCameraModalOpen(false)}
+          onCaptureHand={handleCameraCapture}
+          onUploadFileFallback={(file) => {
+            setIsCameraModalOpen(false);
+            pickPhoto(file);
+          }}
+        />
+      )}
     </div>
   );
 }

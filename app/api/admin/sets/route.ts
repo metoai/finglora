@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminRpcSecret, verifyAdminRequest } from '@/lib/server/admin-auth';
+import { createPassportCode } from '@/utils/passport-code';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cleanPassportCode = passportCode || `FGL-${Math.floor(1000 + Math.random() * 9000)}`;
+    const cleanPassportCode = passportCode || createPassportCode();
     const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_upsert_set`, {
       method: 'POST',
       headers: {

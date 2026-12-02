@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Sparkles } from 'lucide-react';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import type { Finger, NailDesign } from '@/types/nail';
 
 export default async function SharedPassportPage({
   params,
@@ -9,35 +10,37 @@ export default async function SharedPassportPage({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
-  const cleanCode = decodeURIComponent(code || '').trim().toUpperCase();
+  const cleanCode = code.trim().replace(/^#/, '').toUpperCase();
+  const lookupCodes = cleanCode.startsWith('FGL-') ? [cleanCode] : [`FGL-${cleanCode}`, cleanCode];
 
   let matchedSet: {
     id: string;
+    passport_code: string;
     title: string;
     category: string;
     photo_url: string | null;
-    nails_json: Record<string, any> | null;
+    nails: Partial<Record<Finger, NailDesign>> | null;
   } | null = null;
 
-  if (cleanCode) {
+  if (/^[A-Z0-9-]{1,32}$/.test(cleanCode)) {
     try {
       const supabase = await getSupabaseServerClient();
       const { data } = await supabase
         .from('nail_sets')
-        .select('id, title, category, photo_url, nails_json')
-        .ilike('passport_code', cleanCode)
+        .select('id, passport_code, title, category, photo_url, nails')
+        .in('passport_code', lookupCodes)
         .limit(1)
         .maybeSingle();
 
       if (data) {
-        matchedSet = data as any;
+        matchedSet = { ...data, nails: data.nails as Partial<Record<Finger, NailDesign>> | null };
       }
     } catch {
       // fallback cleanly
     }
   }
 
-  const nails = matchedSet?.nails_json || null;
+  const nails = matchedSet?.nails || null;
   const refNail = nails?.middle || nails?.index || nails?.thumb;
   const shape = refNail?.shape || 'almond';
   const length = refNail?.length || 'medium';
@@ -47,7 +50,7 @@ export default async function SharedPassportPage({
     ? Array.from(
         new Set(
           Object.values(nails)
-            .flatMap((n: any) => [n?.baseColor, n?.accentColor])
+            .flatMap((n) => [n?.baseColor, n?.accentColor])
             .filter((c): c is string => typeof c === 'string' && /^#[0-9A-Fa-f]{3,8}$/.test(c))
         )
       ).slice(0, 4)
@@ -64,7 +67,7 @@ export default async function SharedPassportPage({
           <BrandLogo size="sm" />
         </Link>
         <Link
-          href="/tryon"
+          href={matchedSet ? `/tryon?passport=${encodeURIComponent(matchedSet.passport_code)}` : '/tryon'}
           className="h-9 px-3.5 rounded-full bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
         >
           <Sparkles className="w-3.5 h-3.5" />
@@ -132,10 +135,10 @@ export default async function SharedPassportPage({
         ) : (
           <div className="p-8 text-center space-y-3">
             <h1 className="font-serif text-xl font-medium text-stone-900">
-              Try this manicure look in Finglora
+              This design isn’t available
             </h1>
             <p className="text-xs text-stone-500">
-              Preview nail shapes, shades, and finishes directly on your hand.
+              Check the link or explore a new look in Finglora.
             </p>
             <div className="pt-1">
               <Link
@@ -150,7 +153,7 @@ export default async function SharedPassportPage({
       </main>
 
       <footer className="w-full max-w-md mx-auto text-center text-[11px] text-stone-400 py-2">
-        finglora.app
+        finglora.com
       </footer>
     </div>
   );

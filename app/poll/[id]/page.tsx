@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getSupabaseServerClient } from '@/lib/supabase/server';
+import { readPoll } from '@/lib/server/read-poll';
 import PollVoteClient from '@/components/surfaces/PollVoteClient';
 
 export const dynamic = 'force-dynamic';
@@ -21,18 +21,8 @@ export default async function PollPage({
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const resultsOnly = sp?.results === '1';
-  const supabase = await getSupabaseServerClient();
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: poll, error } = await (supabase as any)
-    .from('nail_polls')
-    .select('id, image_a_url, image_b_url, title_a, title_b, votes_a, votes_b')
-    .eq('id', id)
-    .single();
-
-  if (error || !poll) {
-    notFound();
-  }
+  const poll = await readPoll(id, true);
+  if (!poll || !('image_a_url' in poll) || !poll.image_a_url || !poll.image_b_url) notFound();
 
   return (
     <PollVoteClient

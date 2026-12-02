@@ -156,11 +156,15 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Valid userId is required' }, { status: 400 });
     }
 
+    if (credits !== undefined && (!Number.isInteger(credits) || credits < 0 || credits > 2_147_483_647)) {
+      return NextResponse.json({ error: 'Credits must be a nonnegative whole number.' }, { status: 400 });
+    }
+
     const adminSecret = getAdminRpcSecret();
     const basePayload = {
       target_user_id: userId,
       new_is_pro: isPro !== undefined ? Boolean(isPro) : null,
-      new_credits: credits !== undefined ? Math.max(0, Number(credits)) : null,
+      new_credits: credits ?? null,
       new_shape: preferredShape || null,
       new_length: preferredLength || null,
     };

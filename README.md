@@ -74,3 +74,13 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - **Transitions & Physics**: Framer Motion & Anime.js
 - **Icons**: Lucide React
 - **MCP Integration**: Mobbin MCP configured in `.mcp.json`
+
+## Dodo Payments sandbox
+
+Use a separate Supabase staging project. Apply the profile and credit migrations there, including `20261202010000_dodo_test_credit_grants.sql`. Point the test deployment at that project's URL and public key. Leave the Dodo test settings unset in production.
+
+In Dodo **Test Mode**, create USD products using the amounts in `lib/credit-pricing.ts`. Use one-time digital products for the fixed packs, monthly subscriptions with no trial for the monthly plans, and a one-time **Pay What You Want** product with a $3.99 minimum for the custom pack. Set prices before tax and keep adaptive currency disabled for this test. Map the resulting product IDs to the matching `DODO_TEST_PRODUCT_*` settings in `.env.example`.
+
+Configure a test webhook for `payment.succeeded` at `https://<staging-site>/api/billing/dodo-webhook`. Set the Dodo test API key, webhook signing key, and business ID in the test deployment's server environment. Give `DODO_TEST_PURCHASE_SIGNING_KEY` a separate random value and set `DODO_TEST_SUPABASE_SERVICE_ROLE_KEY` to the staging project's service-role key. Set `NEXT_PUBLIC_SITE_URL` to the staging site. Keep all secret values in the server environment.
+
+Sign in to Finglora on the staging site, open **Profile → View plans & credits**, and select **Open Dodo test checkout**. Test a fixed pack, a custom amount, and a monthly purchase and renewal. Each paid payment ID should add its credits once. Use a new test account or reset its starting credit balance before testing.

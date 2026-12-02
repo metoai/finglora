@@ -29,7 +29,7 @@ export function BrandLogoIcon({
 
   return (
     <img
-      src="/assets/finglora-o-icon.png"
+      src="/assets/finglora-o-icon-192.png"
       alt="Finglora emblem"
       className={`object-contain select-none shrink-0 transition-transform duration-200 group-hover:scale-105 ${dimMap} ${className}`}
       loading="eager"
@@ -73,10 +73,10 @@ export function BrandLogo({
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5 leading-none">
             <img
-              src="/assets/finglora-calligraphic-wordmark.png"
+              src="/assets/finglora-wordmark-ui.webp"
               alt="Finglora"
-              width={2172}
-              height={724}
+              width={576}
+              height={192}
               className={`h-auto shrink-0 object-contain ${wordmarkSizes} ${isLight ? 'rounded bg-white' : ''}`}
               decoding="async"
             />
