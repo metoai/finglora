@@ -1,4 +1,5 @@
 import { TRYON_BRAND_JPEG_BASE64, TRYON_BRAND_JPEG_HEADER } from '@/lib/tryon-image-brand';
+import type { SimpleTechSummary } from '@/lib/services/share-look';
 
 /**
  * Editorial Export Service for Finglora
@@ -92,6 +93,96 @@ function drawRoundedRectPath(
   ctx.lineTo(x, y + radius);
   ctx.quadraticCurveTo(x, y, x + radius, y);
   ctx.closePath();
+}
+
+export async function createTechCardFile(imageUrl: string, summary: SimpleTechSummary, note: string): Promise<File> {
+  const [{ img }, { img: logo }] = await Promise.all([
+    loadImageForCanvas(imageUrl),
+    loadImageForCanvas('/assets/finglora-wordmark-ui.webp'),
+  ]);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not create the card');
+
+  const width = 960;
+  const inset = 40;
+  const contentWidth = width - inset * 2;
+  const scale = Math.min(contentWidth / img.naturalWidth, 880 / img.naturalHeight);
+  const photoWidth = Math.round(img.naturalWidth * scale);
+  const photoHeight = Math.round(img.naturalHeight * scale);
+  const photoTop = 135;
+  const specTop = photoTop + photoHeight + 24;
+  const textFont = '26px system-ui, sans-serif';
+  ctx.font = textFont;
+  const lines = note ? note.split('\n').flatMap((paragraph) => {
+    const wrapped: string[] = [];
+    let line = '';
+    for (const word of paragraph.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width <= contentWidth) {
+        line = next;
+        continue;
+      }
+      if (line) wrapped.push(line);
+      line = '';
+      for (const character of word) {
+        if (ctx.measureText(line + character).width > contentWidth) {
+          wrapped.push(line);
+          line = '';
+        }
+        line += character;
+      }
+    }
+    return [...wrapped, line];
+  }) : [];
+  const noteHeight = lines.length ? 54 + lines.length * 38 : 0;
+
+  canvas.width = width;
+  canvas.height = specTop + 102 + noteHeight + 52;
+  ctx.fillStyle = '#FAF7F2';
+  ctx.fillRect(0, 0, width, canvas.height);
+  ctx.drawImage(logo, inset, 32, 184, 184 * logo.naturalHeight / logo.naturalWidth);
+  ctx.fillStyle = '#BE185D';
+  ctx.textAlign = 'right';
+  ctx.font = '600 25px system-ui, sans-serif';
+  ctx.fillText('Nail tech brief', width - inset, 75);
+
+  ctx.save();
+  drawRoundedRectPath(ctx, (width - photoWidth) / 2, photoTop, photoWidth, photoHeight, 22);
+  ctx.clip();
+  ctx.drawImage(img, (width - photoWidth) / 2, photoTop, photoWidth, photoHeight);
+  ctx.restore();
+
+  ctx.fillStyle = '#FDF2F8';
+  drawRoundedRectPath(ctx, inset, specTop, contentWidth, 96, 18);
+  ctx.fill();
+  ctx.textAlign = 'center';
+  [['Shape', summary.shape], ['Length', summary.length], ['Finish', summary.finish]].forEach(([label, value], index) => {
+    const x = inset + contentWidth * (index + 0.5) / 3;
+    ctx.font = '22px system-ui, sans-serif';
+    ctx.fillStyle = '#57534e';
+    ctx.fillText(label, x, specTop + 35);
+    ctx.font = '600 27px system-ui, sans-serif';
+    ctx.fillStyle = '#1c1917';
+    ctx.fillText(value, x, specTop + 70, contentWidth / 3 - 22);
+  });
+
+  if (lines.length) {
+    ctx.textAlign = 'left';
+    ctx.font = '600 25px system-ui, sans-serif';
+    ctx.fillText('Note for your nail tech', inset, specTop + 132);
+    ctx.font = textFont;
+    lines.forEach((line, index) => ctx.fillText(line, inset, specTop + 171 + index * 38, contentWidth));
+  }
+  ctx.textAlign = 'center';
+  ctx.font = '21px system-ui, sans-serif';
+  ctx.fillStyle = '#57534e';
+  ctx.fillText('finglora.com', width / 2, canvas.height - 22);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((file) => file ? resolve(file) : reject(new Error('Could not save the card')), 'image/png');
+  });
+  return new File([blob], 'finglora-nail-tech-card.png', { type: 'image/png' });
 }
 
 /**

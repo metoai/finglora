@@ -6,19 +6,9 @@ import {
 } from '@/lib/server/admin-auth';
 import { checkDistributedRateLimit, getClientIp, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { readBoundedJson } from '@/lib/server/read-json';
-import { POLL_ID_PATTERN, readPoll } from '@/lib/server/read-poll';
+import { POLL_ID_PATTERN } from '@/lib/server/read-poll';
 
 type RouteContext = { params: Promise<{ id: string }> };
-export async function GET(_req: NextRequest, context: RouteContext) {
-  const { id } = await context.params;
-  try {
-    const data = await readPoll(id, false);
-    if (!data) return NextResponse.json({ error: 'Poll not found.' }, { status: 404 });
-    return NextResponse.json({ votesA: data.votes_a, votesB: data.votes_b });
-  } catch {
-    return NextResponse.json({ error: 'Poll results are temporarily unavailable.' }, { status: 503 });
-  }
-}
 
 export async function POST(req: NextRequest, context: RouteContext) {
   if (!isAllowedBrowserOrigin(req, true)) {
@@ -63,7 +53,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       const data = await response.json();
       const row = Array.isArray(data) ? data[0] : data;
       if (!row) return NextResponse.json({ error: 'Poll not found.' }, { status: 404 });
-      return NextResponse.json({ votesA: row.votes_a, votesB: row.votes_b });
+      return NextResponse.json({ ok: true });
     }
   } catch {
     // Keep infrastructure details out of a public response.

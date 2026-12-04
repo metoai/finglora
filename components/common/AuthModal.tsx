@@ -197,12 +197,19 @@ export function AuthModal({
           <div className="inline-block mb-1">
             <BrandLogo size="md" />
           </div>
+          {mode === 'signup' && (
+            <div>
+              <span className="inline-flex items-center rounded-full border border-[#E0246A]/20 bg-[#FDF2F8] px-3 py-1 text-[10px] font-semibold tracking-[0.12em] text-[#B51652] uppercase">
+                10 FREE TRY-ON CREDITS INCLUDED
+              </span>
+            </div>
+          )}
           <h2 className="font-serif text-2xl font-normal text-stone-900 tracking-tight">
             {mode === 'signup' ? 'Create Your Account' : 'Welcome Back'}
           </h2>
-          <p className="text-xs text-stone-500 max-w-xs mx-auto">
+          <p className="text-xs text-stone-500 max-w-sm mx-auto leading-relaxed">
             {mode === 'signup'
-              ? 'Sign up to personalize your silhouette, save custom nail sets, and access AI studio.'
+              ? 'Create your free account to unlock 10 instant try-on credits, keep your saved hand photo, and build salon Design Passports.'
               : 'Sign in to access your saved manicures, studio favorites, and active sets.'}
           </p>
         </div>

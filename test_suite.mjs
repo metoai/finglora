@@ -15,7 +15,7 @@ function post(path, data) {
 }
 
 test('public landing and customer entry points serve the Finglora app', async () => {
-  for (const route of ['/', '/tryon', '/upload', '/history']) {
+  for (const route of ['/', '/tryon', '/upload', '/history', '/ask-friends']) {
     const response = await fetch(new URL(route, baseUrl), { signal: AbortSignal.timeout(45_000) });
     assert.equal(response.status, 200, route);
     assert.match(response.headers.get('content-type') || '', /^text\/html/);

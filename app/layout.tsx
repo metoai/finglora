@@ -4,7 +4,7 @@ import PWAInstallBanner from '@/components/common/PWAInstallBanner';
 
 export const metadata: Metadata = {
   title: 'Finglora — Create your nail moment',
-  description: 'From inspiration on hands to your hands. Customize each nail, try it on, and share your Design Passport.',
+  description: 'Try a manicure on your own hand, design a look in AI Studio, ask friends to vote, and share a card with your nail tech.',
   manifest: '/manifest.json',
   icons: {
     icon: '/assets/finglora-o-icon.png',

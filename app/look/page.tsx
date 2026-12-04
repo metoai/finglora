@@ -147,8 +147,8 @@ export default async function SharedLookPage({
           finglora.com
         </Link>
         <span>·</span>
-        <Link href="/finder" className="hover:text-[#E0246A] transition">
-          Nail Shape &amp; Tone Finder
+        <Link href="/free-tryon" className="hover:text-[#E0246A] transition">
+          Try On Free
         </Link>
       </footer>
     </div>

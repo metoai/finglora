@@ -32,6 +32,18 @@ const FINISH_LABELS: Record<string, string> = {
   glitter: 'Fine Shimmer Gel',
 };
 
+export function buildPhotoTechSummary(title = 'Custom Manicure', note = ''): SimpleTechSummary {
+  return {
+    title,
+    shape: 'Match preview',
+    length: 'Match preview',
+    finish: 'Match preview',
+    technique: note,
+    colors: [],
+    description: 'Match the manicure in the preview',
+  };
+}
+
 function capFirst(val: string): string {
   if (!val) return '';
   return val.charAt(0).toUpperCase() + val.slice(1);

@@ -10,8 +10,8 @@ import { CustomerTopBar } from './CustomerTopBar';
 import { HomeHubView } from './HomeHubView';
 import { getUserCreditStatus, useTryOnCredit } from '@/lib/services/credits';
 import { CreditPricingModal } from '@/components/common/CreditPricingModal';
-import type { CompareLookItem } from '@/components/common/ComparePollModal';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { SignOutConfirmModal } from '@/components/common/SignOutConfirmModal';
+import type { CompareLookItem } from './AskFriendsView';
 
 function CustomerPageSkeleton() {
   return (
@@ -32,14 +32,17 @@ const ExploreGalleryView = dynamic(() => import('./ExploreGalleryView').then((mo
 const UploadInspirationView = dynamic(() => import('./UploadInspirationView').then((module) => module.UploadInspirationView), { loading: CustomerPageSkeleton });
 const TryOnView = dynamic(() => import('./TryOnView').then((module) => module.TryOnView), { loading: CustomerPageSkeleton });
 const AiCreationView = dynamic(() => import('./AiCreationView').then((module) => module.AiCreationView), { loading: CustomerPageSkeleton });
+const AskFriendsView = dynamic(() => import('./AskFriendsView').then((module) => module.AskFriendsView), { loading: CustomerPageSkeleton });
+const AskFriendsResultsView = dynamic(() => import('./AskFriendsResultsView').then((module) => module.AskFriendsResultsView), { loading: CustomerPageSkeleton });
 const CustomerSignupView = dynamic(() => import('./CustomerSignupView').then((module) => module.CustomerSignupView), { loading: CustomerPageSkeleton });
 const ProfileView = dynamic(() => import('./ProfileView').then((module) => module.ProfileView), { loading: CustomerPageSkeleton });
 const PassportView = dynamic(() => import('./PassportView').then((module) => module.PassportView), { loading: CustomerPageSkeleton });
-const ComparePollModal = dynamic(() => import('@/components/common/ComparePollModal'));
 
 export function CustomerApp({
   customerRoute,
   setCustomerRoute,
+  activePollResultId = null,
+  onOpenPollResults,
   mobilePreview,
   userName,
   setUserName,
@@ -121,6 +124,8 @@ export function CustomerApp({
 }: {
   customerRoute: CustomerRoute;
   setCustomerRoute: (route: CustomerRoute) => void;
+  activePollResultId?: string | null;
+  onOpenPollResults?: (pollId: string) => void;
   mobilePreview: boolean;
   userName: string;
   setUserName: (name: string) => void;
@@ -203,11 +208,12 @@ export function CustomerApp({
   const mobileNavMaskId = useId();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
+  const [isDesktopSignOutOpen, setIsDesktopSignOutOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [isGuestFirstTry, setIsGuestFirstTry] = useState(false);
   const [aiCreationBaseImage, setAiCreationBaseImage] = useState<string | null>(null);
   const [autoApplyNonce, setAutoApplyNonce] = useState(0);
-  const [askFriendsOpen, setAskFriendsOpen] = useState(false);
+  const [askFriendsNonce, setAskFriendsNonce] = useState(0);
   const [askFriendsItems, setAskFriendsItems] = useState<CompareLookItem[]>([]);
   const studioShellRef = useRef<HTMLDivElement>(null);
   const [studioKeyboardViewport, setStudioKeyboardViewport] = useState<{ height: number; top: number } | null>(null);
@@ -256,7 +262,10 @@ export function CustomerApp({
 
   const studioViewport = customerRoute === 'ai-create' ? studioKeyboardViewport : null;
 
-  const openAskFriends = async (overrideFirst?: { imageUrl: string; title: string }) => {
+  const openAskFriends = (
+    overrideFirst?: { imageUrl: string; title: string },
+    presetItems?: CompareLookItem[]
+  ) => {
     const items: CompareLookItem[] = [];
     if (overrideFirst?.imageUrl) {
       items.push({
@@ -272,49 +281,16 @@ export function CustomerApp({
       });
     }
 
-    try {
-      const supabase = getSupabaseBrowserClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
-        const { data } = await supabase
-          .from('try_on_history')
-          .select('id, image_url, set_id')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(12);
-        if (data) {
-          for (const row of data) {
-            if (items.some((x) => x.imageUrl === row.image_url)) continue;
-            const matched = row.set_id ? exploreDesigns.find((d) => d.id === row.set_id) : undefined;
-            items.push({
-              id: row.id,
-              imageUrl: row.image_url,
-              title: matched?.title || 'Custom Look',
-            });
-          }
-        }
-      }
-    } catch {
-      // Fallback gracefully to local/curated looks
-    }
-
-    // Ensure at least 2 looks are always available for comparison
-    const fallbacks: CompareLookItem[] = [
-      { id: 'sample-glazed', imageUrl: '/assets/tryon_glazed_pearl.jpg', title: 'Glazed Pearl' },
-      { id: 'sample-velvet', imageUrl: '/assets/tryon_rose_velvet.jpg', title: 'Rose Velvet' },
-      { id: 'sample-french', imageUrl: '/assets/tryon_french_micro.jpg', title: 'Micro French' },
-    ];
-    for (const fb of fallbacks) {
-      if (items.length >= 2) break;
-      if (!items.some((x) => x.imageUrl === fb.imageUrl)) {
-        items.push(fb);
+    if (presetItems?.length) {
+      for (const item of presetItems) {
+        if (!item?.imageUrl || items.some((x) => x.imageUrl === item.imageUrl)) continue;
+        items.push(item);
       }
     }
 
     setAskFriendsItems(items);
-    setAskFriendsOpen(true);
+    setAskFriendsNonce((n) => n + 1);
+    setCustomerRoute('ask-friends');
   };
 
   const favoritesCount = exploreDesigns.filter((d) => d.isSaved).length;
@@ -384,6 +360,8 @@ export function CustomerApp({
           preferredShape={preferredShape}
           onExpandedChange={setIsSidebarExpanded}
           onOpenAskFriends={() => openAskFriends()}
+          onLogout={onLogout || onBrandClick}
+          onSignOutClick={() => setIsDesktopSignOutOpen(true)}
         />
       )}
 
@@ -420,6 +398,10 @@ export function CustomerApp({
               ? 'w-full p-0'
               : customerRoute === 'tryon'
               ? 'w-full max-w-[1700px] mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-4 pb-20 md:pb-8'
+              : customerRoute === 'ask-friends'
+              ? 'w-full max-w-[1700px] mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-4 pb-28 md:pb-6'
+              : customerRoute === 'ask-friends-results'
+              ? 'w-full max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6 pb-28 md:pb-10'
               : mobilePreview
               ? 'pb-20 px-4 pt-4'
               : 'min-h-[calc(100vh-4rem)] pb-20 md:pb-12 px-4 sm:px-6 lg:px-8 max-w-6xl xl:max-w-7xl mx-auto pt-4 sm:pt-6'
@@ -481,6 +463,7 @@ export function CustomerApp({
               }}
               customTryOnHandUrl={customTryOnHandUrl}
               setCustomTryOnHandUrl={setCustomTryOnHandUrl}
+              onSignOutClick={() => setIsDesktopSignOutOpen(true)}
             />
           )}
 
@@ -619,10 +602,15 @@ export function CustomerApp({
                 handlePickExploreDesign(id);
                 setCustomerRoute('tryon');
               }}
+              onSelectSuggestedLook={(id) => {
+                setAutoApplyNonce(0);
+                onSelectExploreDesign(id);
+              }}
               onBackClick={() => setCustomerRoute('home')}
               onNavigateAiStudio={() => setCustomerRoute('ai-create')}
               onNavigateTryOn={() => setCustomerRoute('tryon')}
               onNavigateLookbook={() => setCustomerRoute('explore')}
+              onOpenAskFriends={(items) => openAskFriends(undefined, items)}
               onTuneVibeClick={onTuneVibeClick}
               handOrientation={handOrientation}
               initialView={
@@ -635,6 +623,25 @@ export function CustomerApp({
               customTryOnHandUrl={customTryOnHandUrl}
               setCustomTryOnHandUrl={setCustomTryOnHandUrl}
               onLogout={onLogout || onBrandClick}
+            />
+          )}
+
+          {customerRoute === 'ask-friends' && (
+            <AskFriendsView
+              initialItems={askFriendsItems}
+              selectionNonce={askFriendsNonce}
+              exploreDesigns={exploreDesigns}
+              userId={supabaseUser?.id ?? null}
+              onOpenPollResults={onOpenPollResults}
+            />
+          )}
+
+          {customerRoute === 'ask-friends-results' && (
+            <AskFriendsResultsView
+              pollId={activePollResultId}
+              userId={supabaseUser?.id ?? null}
+              onBackToAskFriends={() => setCustomerRoute('ask-friends')}
+              onSelectPoll={(pollId) => onOpenPollResults?.(pollId)}
             />
           )}
 
@@ -765,10 +772,12 @@ export function CustomerApp({
         onSignUpClick={() => setCustomerRoute('signup')}
       />
 
-      {/* Global Ask Friends Compare Modal */}
-      {askFriendsOpen && (
-        <ComparePollModal isOpen onClose={() => setAskFriendsOpen(false)} items={askFriendsItems} />
-      )}
+      {/* Desktop Dashboard Sign Out Confirmation */}
+      <SignOutConfirmModal
+        isOpen={isDesktopSignOutOpen}
+        onClose={() => setIsDesktopSignOutOpen(false)}
+        onLogout={onLogout || onBrandClick}
+      />
     </div>
   );
 }

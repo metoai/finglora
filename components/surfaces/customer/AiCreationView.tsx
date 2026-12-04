@@ -21,11 +21,12 @@ import {
 } from 'lucide-react';
 import { Finger, NailDesign } from '@/types/nail';
 import { useTryOnCredit, getUserCreditStatus, syncCreditsFromProfile } from '@/lib/services/credits';
+import { ManicureVerificationError, requestManicurePreview } from '@/lib/services/manicure-request';
 import { CreditPricingModal } from '@/components/common/CreditPricingModal';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
 import { SocialShareModal } from '@/components/common/SocialShareModal';
 import { ShowToTechModal } from '@/components/common/ShowToTechModal';
-import { buildSharedLookUrl, buildSimpleTechSummary } from '@/lib/services/share-look';
+import { buildPhotoTechSummary, buildSharedLookUrl, buildSimpleTechSummary } from '@/lib/services/share-look';
 import { downloadEditorialImage, shareToStoryOrSocial } from '@/lib/services/editorial-export';
 import { BrandLogoIcon } from '@/components/common/BrandLogo';
 import { MAX_MANICURE_PROMPT_LENGTH } from '@/lib/manicure-prompt';
@@ -225,11 +226,6 @@ export function AiCreationView({
     if (!trimmed || trimmed.length > MAX_MANICURE_PROMPT_LENGTH || generationRequest.current) return;
 
     const creditStatus = getUserCreditStatus();
-    if (creditStatus.isGuest && creditStatus.credits <= 0) {
-      setIsGuestFirstTry(true);
-      setPaywallOpen(true);
-      return;
-    }
 
     const controller = new AbortController();
     generationRequest.current = controller;
@@ -243,18 +239,13 @@ export function AiCreationView({
 
       if (controller.signal.aborted) return;
       if (!handPayload.imageUrl && !handPayload.imageBase64) throw new Error('Hand photo could not be read');
-      const res = await fetch('/api/generate-nail-art', {
-        signal: controller.signal,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'hand-tryon',
-          handImageBase64: handPayload.imageBase64,
-          handImageUrl: handPayload.imageUrl,
-          prompt: trimmed,
-          studioEdit: !isInitialCreation && baseSource !== originalBareHandPhoto ? 'refine' : 'create',
-        }),
-      });
+      const res = await requestManicurePreview({
+      mode: 'hand-tryon',
+      handImageBase64: handPayload.imageBase64,
+      handImageUrl: handPayload.imageUrl,
+      prompt: trimmed,
+      studioEdit: !isInitialCreation && baseSource !== originalBareHandPhoto ? 'refine' : 'create',
+      }, controller.signal, creditStatus.isGuest);
 
       const data = await res.json().catch(() => ({}));
       if (controller.signal.aborted) return;
@@ -308,12 +299,12 @@ export function AiCreationView({
         text: errorMsg,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
-    } catch {
+    } catch (error) {
       if (controller.signal.aborted) return;
       appendMessage({
         id: (Date.now() + 1).toString(),
         sender: 'gemini',
-        text: 'Could not create the preview. Check your photo or connection and try again.',
+        text: error instanceof ManicureVerificationError ? error.message : 'Could not create the preview. Check your photo or connection and try again.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
     } finally {
@@ -1055,6 +1046,7 @@ export function AiCreationView({
           [...messages].reverse().find((m) => m.sender === 'gemini' && m.appliedDesignTitle)?.appliedDesignTitle ||
           'Custom Manicure';
         const simpleSummary = buildSimpleTechSummary(nails, latestAppliedTitle);
+        const currentPrompt = messages.findLast((message) => message.imageUrl === currentTryOnImage)?.appliedDesignTitle;
         const lookShareUrl = buildSharedLookUrl(shareImg, simpleSummary);
         return (
           <>
@@ -1062,12 +1054,7 @@ export function AiCreationView({
               isOpen={isTechCardOpen}
               onClose={() => setIsTechCardOpen(false)}
               imageUrl={currentTryOnImage}
-              summary={simpleSummary}
-              shareUrl={lookShareUrl}
-              onShareClick={() => {
-                setIsTechCardOpen(false);
-                handleShareToStory(currentTryOnImage, simpleSummary.title);
-              }}
+              summary={buildPhotoTechSummary('Studio Manicure', currentPrompt)}
             />
             <SocialShareModal
               isOpen={isShareModalOpen}

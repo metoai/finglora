@@ -75,6 +75,14 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - **Icons**: Lucide React
 - **MCP Integration**: Mobbin MCP configured in `.mcp.json`
 
+## Free Try On setup
+
+Apply the `reserve_free_guest_tryons` Supabase migration before deploying the guest flow. Configure the server-only `SUPABASE_SERVICE_ROLE_KEY` and a stable `ADMIN_SESSION_SECRET`.
+
+Create a managed Cloudflare Turnstile widget for the site's hostnames. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from that widget. Keep test keys on isolated development or test environments. Production guest generation requires real keys.
+
+`GUEST_TRYON_DAILY_LIMIT` defaults to 100 guest generation starts per UTC day. A failed generation releases the visitor's reservation while still counting against the site's daily AI budget.
+
 ## Dodo Payments sandbox
 
 Use a separate Supabase staging project. Apply the profile and credit migrations there, including `20261202010000_dodo_test_credit_grants.sql`. Point the test deployment at that project's URL and public key. Leave the Dodo test settings unset in production.

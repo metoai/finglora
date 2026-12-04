@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { createPassportCode } from '@/utils/passport-code';
 import {
   Smartphone,
@@ -56,11 +57,13 @@ const CustomerApp = dynamic(() => import('@/components/surfaces/customer/Custome
 });
 
 export default function FingloraApp() {
+  const router = useRouter();
   // Top-level Surface & Viewport State: defaults to Finglora mobile-first landing hero
   const [surface, setSurface] = useState<'landing' | 'onboarding' | 'customer'>('landing');
   const [mobilePreview, setMobilePreview] = useState(false);
   const [switcherMenuOpen, setSwitcherMenuOpen] = useState(false);
   const [customerRoute, setCustomerRoute] = useState<CustomerRoute>('home');
+  const [activePollResultId, setActivePollResultId] = useState<string | null>(null);
   const [supabaseUser, setSupabaseUser] = useState<any>(null);
 
   // Top-level Authentication Modal State
@@ -792,7 +795,8 @@ export default function FingloraApp() {
     if (typeof window === 'undefined') return;
 
     const parsePath = () => {
-      const raw = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+      const rawPath = window.location.pathname.replace(/^\/+|\/+$/g, '');
+      const raw = rawPath.toLowerCase();
       if (raw === 'onboarding') {
         setSurface('onboarding');
       } else if (raw === 'favorites' || raw === 'saved') {
@@ -813,6 +817,15 @@ export default function FingloraApp() {
       } else if (raw === 'studio') {
         setCustomerRoute('ai-create');
         setSurface('customer');
+      } else if (raw === 'ask-friends/results' || raw.startsWith('ask-friends/results/')) {
+        const segments = rawPath.split('/');
+        const idParam = segments[2] || '';
+        setActivePollResultId(/^[a-zA-Z0-9]{8}$/.test(idParam) ? idParam : null);
+        setCustomerRoute('ask-friends-results');
+        setSurface('customer');
+      } else if (raw === 'ask-friends' || raw === 'compare') {
+        setCustomerRoute('ask-friends');
+        setSurface('customer');
       } else if (raw === 'passport') {
         setCustomerRoute('passport');
         setSurface('customer');
@@ -829,10 +842,20 @@ export default function FingloraApp() {
     };
 
     parsePath();
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.searchParams.get('signup') === '1') {
+      setAuthModalMode('signup');
+      setAuthModalOpen(true);
+      currentUrl.searchParams.delete('signup');
+      window.history.replaceState(window.history.state, '', currentUrl);
+    }
 
     const handlePopState = (e: PopStateEvent) => {
       if (e.state?.surface) {
         setSurface(e.state.surface);
+        if (typeof e.state.pollId === 'string' || e.state.pollId === null) {
+          setActivePollResultId(e.state.pollId);
+        }
         if (e.state.route) setCustomerRoute(e.state.route);
       } else {
         parsePath();
@@ -862,9 +885,42 @@ export default function FingloraApp() {
     setSwapFirstFinger(null);
     setSurface('customer');
     if (updateUrl && typeof window !== 'undefined') {
-      const path = route === 'home' ? '/' : `/${route}`;
+      const path =
+        route === 'home'
+          ? '/'
+          : route === 'ask-friends-results'
+            ? activePollResultId
+              ? `/ask-friends/results/${encodeURIComponent(activePollResultId)}`
+              : '/ask-friends/results'
+            : `/${route}`;
       if (window.location.pathname !== path) {
-        window.history.pushState({ surface: 'customer', route }, '', path);
+        window.history.pushState(
+          {
+            surface: 'customer',
+            route,
+            ...(route === 'ask-friends-results' ? { pollId: activePollResultId } : {}),
+          },
+          '',
+          path
+        );
+      }
+    }
+  };
+
+  const openPollResultsPage = (pollId: string, updateUrl = true) => {
+    setActivePollResultId(pollId);
+    setCustomerRoute('ask-friends-results');
+    setSwapMode(false);
+    setSwapFirstFinger(null);
+    setSurface('customer');
+    if (updateUrl && typeof window !== 'undefined') {
+      const path = `/ask-friends/results/${encodeURIComponent(pollId)}`;
+      if (window.location.pathname !== path) {
+        window.history.pushState(
+          { surface: 'customer', route: 'ask-friends-results', pollId },
+          '',
+          path
+        );
       }
     }
   };
@@ -1191,7 +1247,7 @@ export default function FingloraApp() {
                 navigateSurface('onboarding');
               }
             }}
-            onTryOnClick={() => navigateCustomer('tryon')}
+            onTryOnClick={() => router.push('/free-tryon')}
             onSignInClick={() => {
               setAuthModalMode('signin');
               setAuthModalOpen(true);
@@ -1231,6 +1287,8 @@ export default function FingloraApp() {
           <CustomerApp
             customerRoute={customerRoute}
             setCustomerRoute={navigateCustomer}
+            activePollResultId={activePollResultId}
+            onOpenPollResults={openPollResultsPage}
             mobilePreview={mobilePreview}
             userName={userName}
             setUserName={setUserName}

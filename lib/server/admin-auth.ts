@@ -182,3 +182,48 @@ export async function getVerifiedRequestUser() {
     return null;
   }
 }
+
+export const POLL_OWNER_COOKIE_NAME = 'finglora_poll_owner';
+const POLL_ID_RE = /^[a-zA-Z0-9]{8}$/;
+
+export function signPollOwnerCookie(pollIds: string[]): string {
+  const uniqueIds = Array.from(
+    new Set(pollIds.filter((id) => POLL_ID_RE.test(id)))
+  ).slice(0, 20);
+  const payloadB64 = Buffer.from(
+    JSON.stringify({ kind: 'poll_owner', ids: uniqueIds }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSigningSecret())
+    .update(`poll_owner:${payloadB64}`)
+    .digest('base64url');
+  return `${payloadB64}.${sig}`;
+}
+
+export function readPollOwnerIds(req: NextRequest): string[] {
+  const token = req.cookies.get(POLL_OWNER_COOKIE_NAME)?.value;
+  if (!token || typeof token !== 'string') return [];
+
+  const parts = token.split('.');
+  if (parts.length !== 2) return [];
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return [];
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSigningSecret())
+    .update(`poll_owner:${payloadB64}`)
+    .digest('base64url');
+  if (!timingSafeEqualsText(sigB64, expectedSig)) return [];
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+      kind?: unknown;
+      ids?: unknown;
+    };
+    if (parsed?.kind !== 'poll_owner' || !Array.isArray(parsed.ids)) return [];
+    return parsed.ids.filter((id): id is string => typeof id === 'string' && POLL_ID_RE.test(id)).slice(0, 20);
+  } catch {
+    return [];
+  }
+}

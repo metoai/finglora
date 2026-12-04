@@ -31,6 +31,7 @@ export function BrandLogoIcon({
     <img
       src="/assets/finglora-o-icon-192.png"
       alt="Finglora emblem"
+      draggable={false}
       className={`object-contain select-none shrink-0 transition-transform duration-200 group-hover:scale-105 ${dimMap} ${className}`}
       loading="eager"
       decoding="async"

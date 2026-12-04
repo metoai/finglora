@@ -19,6 +19,7 @@ function getGuestSigningSecret(): string {
 interface GuestQuotaPayload {
   used: number;
   iat: number;
+  id?: string;
 }
 
 function timingSafeEqualsText(a: string, b: string): boolean {
@@ -35,7 +36,8 @@ function parseCookieHeader(cookieHeader: string | null, name: string): string | 
     if (idx === -1) continue;
     const k = pair.slice(0, idx).trim();
     if (k === name) {
-      return decodeURIComponent(pair.slice(idx + 1).trim());
+      try { return decodeURIComponent(pair.slice(idx + 1).trim()); }
+      catch { return null; }
     }
   }
   return null;
@@ -45,15 +47,15 @@ function parseCookieHeader(cookieHeader: string | null, name: string): string | 
  * Reads and verifies the HMAC-signed guest try-on quota cookie from a Request.
  * Invalid or tampered cookies are ignored gracefully unless missing (returns used: 0).
  */
-export function readGuestTryOnCount(req: Request): number {
+export function readGuestTryOnSession(req: Request): GuestQuotaPayload | null {
   const raw = parseCookieHeader(req.headers.get('cookie'), GUEST_TRYON_COOKIE_NAME);
-  if (!raw) return 0;
+  if (!raw || raw.length > 1024) return null;
 
   const parts = raw.split('.');
-  if (parts.length !== 2) return 0;
+  if (parts.length !== 2) return null;
 
   const [payloadB64, sigB64] = parts;
-  if (!payloadB64 || !sigB64) return 0;
+  if (!payloadB64 || !sigB64) return null;
 
   const expectedSig = crypto
     .createHmac('sha256', getGuestSigningSecret())
@@ -61,29 +63,49 @@ export function readGuestTryOnCount(req: Request): number {
     .digest('base64url');
 
   if (!timingSafeEqualsText(sigB64, expectedSig)) {
-    return 0;
+    return null;
   }
 
   try {
     const parsed = JSON.parse(
       Buffer.from(payloadB64, 'base64url').toString('utf8')
     ) as GuestQuotaPayload;
-    if (typeof parsed.used === 'number' && parsed.used >= 0) {
-      return Math.floor(parsed.used);
+    if (Number.isInteger(parsed.used) && parsed.used >= 0 && Number.isFinite(parsed.iat)
+        && parsed.iat <= Date.now() && parsed.iat >= Date.now() - GUEST_COOKIE_TTL_SEC * 1000) {
+      return parsed;
     }
   } catch {
     // ignore malformed cookie
   }
-  return 0;
+  return null;
+}
+
+export function canSignGuestTryOn(): boolean {
+  return process.env.NODE_ENV !== 'production' ||
+    Boolean(process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_RPC_SECRET || process.env.ADMIN_SECRET_KEY);
+}
+
+export function isLocalUnlimitedTryOn(request: Request): boolean {
+  if (process.env.NODE_ENV !== 'development' || process.env.FINGLORA_LOCAL_UNLIMITED_TRYON !== '1') return false;
+  const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
+  const origin = request.headers.get('origin');
+  const forwardedHost = request.headers.get('x-forwarded-host');
+  return loopback.test(new URL(request.url).host)
+    && loopback.test(request.headers.get('host') ?? '')
+    && (!origin || loopback.test(new URL(origin).host))
+    && (!forwardedHost || loopback.test(forwardedHost))
+    && !request.headers.get('x-vercel-forwarded-for')
+    && !request.headers.get('cf-connecting-ip');
 }
 
 /**
  * Signs a new guest quota token and attaches it as an HttpOnly cookie on the NextResponse.
  */
-export function attachGuestTryOnCookie(res: NextResponse, usedCount: number): void {
+export function attachGuestTryOnCookie(res: NextResponse, usedCount: number, id: string): void {
   const payload: GuestQuotaPayload = {
     used: Math.max(0, Math.floor(usedCount)),
     iat: Date.now(),
+    id,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto

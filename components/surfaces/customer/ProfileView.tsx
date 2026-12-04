@@ -4,7 +4,7 @@ import { SupportForm } from '@/components/common/SupportForm';
 import { AskFriendsCard } from '@/components/common/AskFriendsCard';
 import { SavedLookCard } from './SavedLookCard';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import ComparePollModal from '@/components/common/ComparePollModal';
+import type { CompareLookItem } from './AskFriendsView';
 import {
   ArrowLeft,
   User,
@@ -44,7 +44,7 @@ import {
   NAIL_SHAPES,
   CURATED_EDITORIAL_DESIGNS,
 } from '@/constants/nail-data';
-import { signOutUser, getCurrentUser } from '@/lib/services/auth';
+import { getCurrentUser } from '@/lib/services/auth';
 import { isAuthorizedAdmin } from '@/lib/services/admin';
 import { toggleSetFavorite } from '@/lib/services/favorites';
 import { updateUserProfile } from '@/lib/services/profile';
@@ -52,13 +52,14 @@ import { downscaleImageForVision, uploadUserAvatar } from '@/lib/services/storag
 import { isVipEmail, getUserCreditStatus } from '@/lib/services/credits';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
+import { SignOutConfirmModal } from '@/components/common/SignOutConfirmModal';
 import { CREDIT_PACKS, formatUsd } from '@/lib/credit-pricing';
 import { CreditPricingModal } from '@/components/common/CreditPricingModal';
 import { SocialShareModal } from '@/components/common/SocialShareModal';
 import { ShowToTechModal } from '@/components/common/ShowToTechModal';
 import { HandPhotoGuidance, validateHandImageFile } from '@/components/common/HandPhotoGuidance';
 import { downloadEditorialImage, shareToStoryOrSocial } from '@/lib/services/editorial-export';
-import { buildSharedLookUrl, buildSimpleTechSummary, SimpleTechSummary } from '@/lib/services/share-look';
+import { buildPhotoTechSummary, buildSharedLookUrl, buildSimpleTechSummary, SimpleTechSummary } from '@/lib/services/share-look';
 
 interface ProfileViewProps {
   userName: string;
@@ -80,10 +81,12 @@ interface ProfileViewProps {
   exploreDesigns?: ExploreDesignSet[];
   setExploreDesigns?: React.Dispatch<React.SetStateAction<ExploreDesignSet[]>>;
   onSelectExploreDesign?: (id: string) => void;
+  onSelectSuggestedLook?: (id: string) => void;
   onBackClick: () => void;
   onNavigateAiStudio?: () => void;
   onNavigateTryOn?: () => void;
   onNavigateLookbook?: () => void;
+  onOpenAskFriends?: (items?: CompareLookItem[]) => void;
   onTuneVibeClick?: () => void;
   handOrientation?: 'left' | 'right';
   initialView?: 'settings' | 'favorites' | 'history';
@@ -106,9 +109,11 @@ export function ProfileView({
   exploreDesigns = [],
   setExploreDesigns,
   onSelectExploreDesign,
+  onSelectSuggestedLook,
   onBackClick,
   onNavigateTryOn,
   onNavigateLookbook,
+  onOpenAskFriends,
   initialView = 'settings',
   customTryOnHandUrl,
   setCustomTryOnHandUrl,
@@ -289,7 +294,6 @@ export function ProfileView({
   const [fullscreenHistoryItem, setFullscreenHistoryItem] = useState<TryOnHistoryRecord | null>(null);
   const [shareHistoryItem, setShareHistoryItem] = useState<TryOnHistoryRecord | null>(null);
   const [techCardItem, setTechCardItem] = useState<TryOnHistoryRecord | null>(null);
-  const [compareOpen, setCompareOpen] = useState(false);
 
   const getMatchedHistoryDesign = (item: TryOnHistoryRecord) =>
     item.set_id
@@ -588,19 +592,16 @@ export function ProfileView({
           <>
             {tryOnHistory.length >= 2 && (
               <AskFriendsCard
-                onCompare={() => setCompareOpen(true)}
+                onCompare={() =>
+                  onOpenAskFriends?.(
+                    tryOnHistory.slice(0, 12).map((h) => ({
+                      id: h.id,
+                      imageUrl: h.image_url,
+                      title: getMatchedHistoryDesign(h)?.title || 'Custom Look',
+                    }))
+                  )
+                }
                 photos={[tryOnHistory[0].image_url, tryOnHistory[1].image_url]}
-              />
-            )}
-            {compareOpen && (
-              <ComparePollModal
-                isOpen
-                onClose={() => setCompareOpen(false)}
-                items={tryOnHistory.map((h) => ({
-                  id: h.id,
-                  imageUrl: h.image_url,
-                  title: getMatchedHistoryDesign(h)?.title || 'Custom Look',
-                }))}
               />
             )}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
@@ -817,20 +818,13 @@ export function ProfileView({
       {/* Show to Tech 1-Tap Fullscreen Salon Card */}
       {techCardItem && (() => {
         const matched = getMatchedHistoryDesign(techCardItem);
-        const techSummary = getHistoryTechSummary(techCardItem);
+        const techSummary = matched ? getHistoryTechSummary(techCardItem) : buildPhotoTechSummary('Applied Manicure');
         return (
           <ShowToTechModal
             isOpen={Boolean(techCardItem)}
             onClose={() => setTechCardItem(null)}
             imageUrl={techCardItem.image_url}
-            inspoImageUrl={matched?.photoUrl}
             summary={techSummary}
-            shareUrl={buildSharedLookUrl(techCardItem.image_url, techSummary)}
-            onShareClick={() => {
-              const target = techCardItem;
-              setTechCardItem(null);
-              handleShareHistoryItem(target);
-            }}
           />
         );
       })()}
@@ -971,15 +965,18 @@ export function ProfileView({
               )}
             </div>
             <div className={gridClass}>
-              {recommendations.map((look, index) => (
-                <SavedLookCard
-                  key={look.id}
-                  look={look}
-                  index={index}
-                  onTryOn={onSelectExploreDesign ? () => onSelectExploreDesign(look.id) : undefined}
-                  onToggleSaved={setExploreDesigns ? () => void handleToggleFavorite(look) : undefined}
-                />
-              ))}
+              {recommendations.map((look, index) => {
+                const handleTrySuggested = onSelectSuggestedLook || onSelectExploreDesign;
+                return (
+                  <SavedLookCard
+                    key={look.id}
+                    look={look}
+                    index={index}
+                    onTryOn={handleTrySuggested ? () => handleTrySuggested(look.id) : undefined}
+                    onToggleSaved={setExploreDesigns ? () => void handleToggleFavorite(look) : undefined}
+                  />
+                );
+              })}
             </div>
           </section>
         )}
@@ -1522,58 +1519,12 @@ export function ProfileView({
         </div>
       )}
 
-      {/* Sign Out Confirmation Modal */}
-      {isSignOutModalOpen && (
-        <div
-          className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => setIsSignOutModalOpen(false)}
-        >
-          <div
-            className="bg-white rounded-2xl w-full max-w-xs p-5 shadow-xl border border-stone-200/80 text-center space-y-3.5 animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-              <LogOut className="w-5 h-5" />
-            </div>
-
-            <div className="space-y-1">
-              <h3 className="font-semibold text-stone-900 text-sm">
-                Sign out?
-              </h3>
-              <p className="text-xs text-stone-500 leading-normal">
-                Your saved manicures and hand photo are safely stored.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setIsSignOutModalOpen(false)}
-                className="h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold cursor-pointer transition active:scale-95"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                onClick={async () => {
-                  setIsSignOutModalOpen(false);
-                  try {
-                    await signOutUser();
-                  } catch (e) {
-                    console.warn('Sign out error:', e);
-                  }
-                  showToast('Signed out successfully');
-                  if (onLogout) onLogout();
-                }}
-                className="h-9 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer transition active:scale-95 shadow-xs"
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <SignOutConfirmModal
+        isOpen={isSignOutModalOpen}
+        onClose={() => setIsSignOutModalOpen(false)}
+        onLogout={onLogout}
+        onAfterSignOut={() => showToast('Signed out successfully')}
+      />
 
       {/* Live Hand Camera Capture Modal */}
       <HandCameraCaptureModal

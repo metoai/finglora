@@ -298,6 +298,42 @@ export type Database = {
           votes_b: number
         }[]
       }
+      get_owner_nail_poll: {
+        Args: { p_admin_secret: string; p_poll_id: string }
+        Returns: {
+          id: string
+          user_id: string | null
+          image_a_url: string
+          image_b_url: string
+          title_a: string
+          title_b: string
+          votes_a: number
+          votes_b: number
+          created_at: string
+        }[]
+      }
+      list_guest_nail_polls_by_ids: {
+        Args: { p_admin_secret: string; p_poll_ids: string[] }
+        Returns: {
+          id: string
+          title_a: string
+          title_b: string
+          votes_a: number
+          votes_b: number
+          created_at: string
+        }[]
+      }
+      list_user_nail_polls: {
+        Args: { p_admin_secret: string; p_user_id: string; p_limit?: number }
+        Returns: {
+          id: string
+          title_a: string
+          title_b: string
+          votes_a: number
+          votes_b: number
+          created_at: string
+        }[]
+      }
       server_vote_nail_poll: {
         Args: { p_poll_id: string; p_choice: string; p_admin_secret: string }
         Returns: { votes_a: number; votes_b: number }[]

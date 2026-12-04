@@ -21,13 +21,14 @@ import {
 import { ExploreDesignSet, Finger, NailDesign, SkinTonePreset } from '@/types/nail';
 import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
 import { downscaleImageForVision, uploadAppliedTryOnResult } from '@/lib/services/storage';
+import { ManicureVerificationError, requestManicurePreview } from '@/lib/services/manicure-request';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
 import { SocialShareModal } from '@/components/common/SocialShareModal';
 import { ShowToTechModal } from '@/components/common/ShowToTechModal';
 import { HandPhotoGuidance, validateHandImageFile } from '@/components/common/HandPhotoGuidance';
 import { downloadEditorialImage, shareToStoryOrSocial } from '@/lib/services/editorial-export';
 import { getUserCreditStatus, syncCreditsFromProfile, useTryOnCredit } from '@/lib/services/credits';
-import { buildSharedLookUrl, buildSimpleTechSummary } from '@/lib/services/share-look';
+import { buildPhotoTechSummary, buildSharedLookUrl, buildSimpleTechSummary } from '@/lib/services/share-look';
 import {
   buildTryOnCacheKey,
   getCachedTryOnResult,
@@ -312,10 +313,6 @@ export function TryOnView({
     const cached = forceRefresh ? null : getCachedTryOnResult(cacheKey);
     const creditStatus = getUserCreditStatus();
     setCreditSnapshot(creditStatus);
-    if (!cached && creditStatus.isGuest && creditStatus.credits <= 0) {
-      onCreditPaywall?.(true);
-      return;
-    }
 
     const controller = new AbortController();
     synthesisRequest.current = controller;
@@ -354,20 +351,15 @@ export function TryOnView({
       }
 
       setApplyStep('applying');
-      const res = await fetch('/api/generate-nail-art', {
-        signal: controller.signal,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'hand-tryon',
-          nailShape: targetShape,
-          handImageBase64: handPayload.imageBase64,
-          handImageUrl: handPayload.imageUrl,
-          referenceImageBase64: refPayload.imageBase64,
-          referenceImageUrl: refPayload.imageUrl,
-          prompt,
-        }),
-      });
+      const res = await requestManicurePreview({
+      mode: 'hand-tryon',
+      nailShape: targetShape,
+      handImageBase64: handPayload.imageBase64,
+      handImageUrl: handPayload.imageUrl,
+      referenceImageBase64: refPayload.imageBase64,
+      referenceImageUrl: refPayload.imageUrl,
+      prompt,
+      }, controller.signal, creditStatus.isGuest);
 
       const data = await res.json().catch(() => ({}));
       if (controller.signal.aborted) return;
@@ -450,9 +442,9 @@ export function TryOnView({
             : rawError
         );
       }
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted) {
-        setSynthesisError('Could not connect. Check your connection and try again.');
+        setSynthesisError(error instanceof ManicureVerificationError ? error.message : 'Could not connect. Check your connection and try again.');
       }
     } finally {
       if (synthesisRequest.current === controller) {
@@ -1562,6 +1554,7 @@ export function TryOnView({
       {/* Show to Tech 1-Tap Fullscreen Salon Card & Social Share Modal */}
       {(() => {
         const techSummary = buildSimpleTechSummary(nails, activeSample?.title);
+        const techCardSummary = activeSample ? techSummary : buildPhotoTechSummary(effectiveInspoTitle || undefined);
         const sharePhoto = uploadedCaptureUrl || (displayedHandImage.startsWith('https://') ? displayedHandImage : effectiveInspoUrl);
         const lookShareUrl = buildSharedLookUrl(sharePhoto, techSummary);
         return (
@@ -1569,14 +1562,9 @@ export function TryOnView({
             <ShowToTechModal
               isOpen={isTechCardOpen}
               onClose={() => setIsTechCardOpen(false)}
-              imageUrl={displayedHandImage}
-              inspoImageUrl={effectiveInspoUrl}
-              summary={techSummary}
-              shareUrl={lookShareUrl}
-              onShareClick={() => {
-                setIsTechCardOpen(false);
-                handleShareToStory();
-              }}
+              imageUrl={synthesizedHandUrl || displayedHandImage}
+              shareImageUrl={uploadedCaptureUrl}
+              summary={techCardSummary}
             />
             <SocialShareModal
               isOpen={isShareModalOpen}

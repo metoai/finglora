@@ -25,6 +25,7 @@ import {
   Gem,
   ChevronLeft,
   ChevronRight,
+  LogOut,
 } from 'lucide-react';
 import { ExploreDesignSet, Finger, NailDesign, NailShape } from '@/types/nail';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
@@ -212,6 +213,7 @@ export function HomeHubView({
   onCreatePromptClick,
   customTryOnHandUrl,
   setCustomTryOnHandUrl,
+  onSignOutClick,
 }: {
   userName?: string;
   preferredShape: NailShape;
@@ -236,6 +238,7 @@ export function HomeHubView({
   onCreatePromptClick?: (prompt: string) => void;
   customTryOnHandUrl?: string | null;
   setCustomTryOnHandUrl?: (url: string | null) => void;
+  onSignOutClick?: () => void;
 }) {
   const [promptText, setPromptText] = useState(aiStudioPrompt || '');
   const [isHandModalOpen, setIsHandModalOpen] = useState(false);
@@ -458,6 +461,19 @@ export function HomeHubView({
               </>
             )}
           </button>
+
+          {onSignOutClick && (
+            <button
+              type="button"
+              onClick={onSignOutClick}
+              data-testid="desktop-home-signout"
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-stone-600 border border-stone-200 hover:border-rose-200 hover:bg-rose-50/70 hover:text-rose-700 text-xs font-semibold transition cursor-pointer active:scale-95"
+              title="Sign Out"
+            >
+              <LogOut className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>Sign Out</span>
+            </button>
+          )}
         </div>
       </div>
 

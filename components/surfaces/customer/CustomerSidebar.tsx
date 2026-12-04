@@ -11,9 +11,11 @@ import {
   Settings,
   GalleryHorizontalEnd,
   Columns2,
+  LogOut,
 } from 'lucide-react';
 import { Finger, NailDesign, NailShape } from '@/types/nail';
 import { BrandLogoIcon } from '@/components/common/BrandLogo';
+import { SignOutConfirmModal } from '@/components/common/SignOutConfirmModal';
 
 export type CustomerRoute =
   | 'home'
@@ -21,6 +23,8 @@ export type CustomerRoute =
   | 'upload'
   | 'tryon'
   | 'ai-create'
+  | 'ask-friends'
+  | 'ask-friends-results'
   | 'passport'
   | 'profile'
   | 'favorites'
@@ -40,6 +44,8 @@ export interface CustomerSidebarProps {
   nails?: Record<Finger, NailDesign>;
   onExpandedChange?: (expanded: boolean) => void;
   onOpenAskFriends?: () => void;
+  onLogout?: () => void;
+  onSignOutClick?: () => void;
 }
 
 export function CustomerSidebar({
@@ -51,11 +57,15 @@ export function CustomerSidebar({
   avatarUrl = null,
   onExpandedChange,
   onOpenAskFriends,
+  onLogout,
+  onSignOutClick,
 }: CustomerSidebarProps) {
   const isHomeActive = currentRoute === 'home';
   const isExploreActive = currentRoute === 'explore';
   const isTryOnActive = currentRoute === 'tryon' || currentRoute === 'upload';
   const isStudioActive = currentRoute === 'ai-create';
+  const isAskFriendsActive =
+    currentRoute === 'ask-friends' || currentRoute === 'ask-friends-results';
   const isFavoritesActive = currentRoute === 'favorites';
   const isHistoryActive = currentRoute === 'history';
   const isProfileActive = currentRoute === 'profile';
@@ -70,6 +80,7 @@ export function CustomerSidebar({
 
   const [avatarLoadError, setAvatarLoadError] = React.useState(false);
   const [isHovered, setIsHovered] = React.useState(false);
+  const [isSignOutModalOpen, setIsSignOutModalOpen] = React.useState(false);
 
   React.useEffect(() => {
     setAvatarLoadError(false);
@@ -80,6 +91,7 @@ export function CustomerSidebar({
   }, [isHovered, onExpandedChange]);
 
   return (
+    <>
     <aside
       className="hidden md:flex w-16 flex-col fixed inset-y-0 left-0 bg-white border-r border-stone-200/60 py-3.5 px-2.5 justify-between items-start z-40 select-none"
       aria-label="Studio Navigation"
@@ -292,16 +304,21 @@ export function CustomerSidebar({
         {/* Ask Friends */}
         <button
           type="button"
-          onClick={() => (onOpenAskFriends ? onOpenAskFriends() : onNavigate('history'))}
+          onClick={() => (onOpenAskFriends ? onOpenAskFriends() : onNavigate('ask-friends'))}
+          aria-current={isAskFriendsActive ? 'page' : undefined}
           className={`w-full h-11 px-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
-            isHovered
+            isAskFriendsActive
+              ? isHovered
+                ? 'text-[#E0246A] font-semibold bg-white shadow-2xs'
+                : 'text-stone-950 font-semibold bg-stone-100'
+              : isHovered
               ? 'text-white/90 hover:text-white hover:bg-white/15'
               : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
           }`}
           title="Ask Friends"
           aria-label="Ask Friends"
         >
-          <Columns2 className="w-5.5 h-5.5 shrink-0" strokeWidth={1.75} />
+          <Columns2 className="w-5.5 h-5.5 shrink-0" strokeWidth={isAskFriendsActive ? 2.25 : 1.75} />
           <span
             className={`text-sm font-semibold whitespace-nowrap transition-opacity duration-150 ${
               isHovered ? 'opacity-100' : 'opacity-0'
@@ -312,44 +329,82 @@ export function CustomerSidebar({
         </button>
       </nav>
 
-      {/* Bottom: Profile & Settings (fixed icons) */}
-      <div className="w-11 flex flex-col items-center gap-2">
+      {/* Bottom: Profile, Settings & Sign Out */}
+      <div className="w-11 flex flex-col items-center gap-1.5">
         {/* User Profile */}
-        <button
-          type="button"
-          onClick={() => onNavigate('profile')}
-          className={`w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-xs font-semibold transition cursor-pointer border ${
-            isProfileActive
-              ? 'border-[#E0246A] ring-2 ring-[#E0246A]/20 bg-[#FDE8EF]'
-              : 'border-stone-200 bg-stone-100 hover:border-stone-300'
-          }`}
-          title="Profile"
-          aria-label="Profile"
-        >
-          {avatarUrl && !avatarLoadError ? (
-            <img
-              src={avatarUrl}
-              alt={userName}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-              onError={() => setAvatarLoadError(true)}
-            />
-          ) : (
-            <span className="text-stone-700">{userInitials}</span>
-          )}
-        </button>
+        <div className="relative group/rail">
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className={`w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-xs font-semibold transition cursor-pointer border ${
+              isProfileActive
+                ? 'border-[#E0246A] ring-2 ring-[#E0246A]/20 bg-[#FDE8EF]'
+                : 'border-stone-200 bg-stone-100 hover:border-stone-300'
+            }`}
+            title="Profile"
+            aria-label="Profile"
+          >
+            {avatarUrl && !avatarLoadError ? (
+              <img
+                src={avatarUrl}
+                alt={userName}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+                onError={() => setAvatarLoadError(true)}
+              />
+            ) : (
+              <span className="text-stone-700">{userInitials}</span>
+            )}
+          </button>
+          <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-2.5 py-1 rounded-lg bg-[#1F1A1C] text-white text-xs font-medium shadow-md whitespace-nowrap opacity-0 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100 transition-opacity duration-150">
+            Profile
+          </span>
+        </div>
 
         {/* Settings */}
-        <button
-          type="button"
-          onClick={() => onNavigate('profile')}
-          className="w-9 h-9 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-950 hover:bg-stone-100 transition cursor-pointer"
-          title="Settings"
-          aria-label="Settings"
-        >
-          <Settings className="w-5 h-5" strokeWidth={1.75} />
-        </button>
+        <div className="relative group/rail">
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className="w-9 h-9 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-950 hover:bg-stone-100 transition cursor-pointer"
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings className="w-5 h-5" strokeWidth={1.75} />
+          </button>
+          <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-2.5 py-1 rounded-lg bg-[#1F1A1C] text-white text-xs font-medium shadow-md whitespace-nowrap opacity-0 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100 transition-opacity duration-150">
+            Settings
+          </span>
+        </div>
+
+        <div className="w-6 h-px bg-stone-200/80 my-0.5" aria-hidden="true" />
+
+        {/* Sign Out */}
+        <div className="relative group/rail">
+          <button
+            type="button"
+            onClick={() => (onSignOutClick ? onSignOutClick() : setIsSignOutModalOpen(true))}
+            data-testid="desktop-sidebar-signout"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-stone-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+            title="Sign Out"
+            aria-label="Sign Out"
+          >
+            <LogOut className="w-[18px] h-[18px]" strokeWidth={1.85} />
+          </button>
+          <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-2.5 py-1 rounded-lg bg-[#1F1A1C] text-white text-xs font-medium shadow-md whitespace-nowrap opacity-0 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100 transition-opacity duration-150">
+            Sign Out
+          </span>
+        </div>
       </div>
     </aside>
+
+    {!onSignOutClick && (
+      <SignOutConfirmModal
+        isOpen={isSignOutModalOpen}
+        onClose={() => setIsSignOutModalOpen(false)}
+        onLogout={onLogout}
+      />
+    )}
+    </>
   );
 }

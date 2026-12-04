@@ -1,0 +1,337 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Camera, Check, Download, ImagePlus, UploadCloud } from 'lucide-react';
+import { BrandLogo } from '@/components/common/BrandLogo';
+import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
+import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
+import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
+import { getUserCreditStatus, syncCreditsFromProfile } from '@/lib/services/credits';
+import { ManicureVerificationError, preloadManicureVerification, requestManicurePreview } from '@/lib/services/manicure-request';
+import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
+
+const LOOKS = CURATED_EDITORIAL_DESIGNS.slice(0, 4);
+const STEPS = ['Nail look', 'Hand photo', 'Apply'];
+const APPLY_MESSAGES = ['Getting your look ready…', 'A little polish in progress…', 'Working on the details…', 'Your preview is still in the works…'];
+const PRIMARY = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-berry px-4 py-2 text-sm font-semibold text-white hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-50';
+const SECONDARY = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-50';
+
+type Photo = { url: string; title: string; prepared: ReturnType<typeof prepareVisionImagePayload> };
+
+function preparePhoto(url: string, title: string): Photo {
+  const prepared = prepareVisionImagePayload(url, 1280, 0.90).catch(() => ({}));
+  return { url, title, prepared };
+}
+
+export function FreeTryOn() {
+  const [step, setStep] = useState(0);
+  const [inspo, setInspo] = useState<Photo | null>(null);
+  const [hand, setHand] = useState<Photo | null>(null);
+  const [savedHand, setSavedHand] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [messageIndex, setMessageIndex] = useState(0);
+  const [error, setError] = useState('');
+  const [used, setUsed] = useState(false);
+  const [result, setResult] = useState<{ url: string; guest: boolean; localUnlimited: boolean } | null>(null);
+  const inspoInput = useRef<HTMLInputElement>(null);
+  const handInput = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const inflight = useRef<AbortController | null>(null);
+  const objectUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const storedHand =
+        localStorage.getItem('finglora_custom_hand_photo') ||
+        localStorage.getItem('finglora_user_hand_photo');
+      const owner = localStorage.getItem('finglora_session_owner_id');
+      if (storedHand && (!owner || owner === 'guest')) {
+        setSavedHand(storedHand);
+        if (window.location.search.includes('hand=ready')) {
+          setHand(preparePhoto(storedHand, 'Your hand'));
+        }
+      }
+    } catch {}
+    const urls = objectUrls.current;
+    return () => {
+      inflight.current?.abort();
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  useEffect(() => {
+    if (step === 2 && getUserCreditStatus().isGuest) preloadManicureVerification();
+  }, [step]);
+
+  useEffect(() => {
+    if (!applying) return;
+    const timer = window.setInterval(() => setMessageIndex((index) => 1 + index % (APPLY_MESSAGES.length - 1)), 3000);
+    return () => window.clearInterval(timer);
+  }, [applying]);
+
+  const goTo = (next: number) => {
+    setStep(next);
+    setError('');
+    requestAnimationFrame(() => heading.current?.focus());
+  };
+
+  const acceptHand = (url: string) => {
+    setHand(preparePhoto(url, 'Your hand'));
+    setCameraOpen(false);
+    setError('');
+  };
+
+  const acceptFile = async (file: File, target: 'inspo' | 'hand') => {
+    setPreparingPhoto(true);
+    setError('');
+    try {
+      const validation = await validateHandImageFile(file);
+      if (!validation.valid) { setError(validation.reason); return; }
+      const url = URL.createObjectURL(file);
+      objectUrls.current.push(url);
+      if (target === 'hand') acceptHand(url);
+      else setInspo(preparePhoto(url, 'Uploaded nail look'));
+    } catch {
+      setError('Couldn’t open that photo. Please choose another.');
+    } finally {
+      setPreparingPhoto(false);
+    }
+  };
+
+  const apply = async () => {
+    if (!hand || !inspo || used || inflight.current) return;
+    const controller = new AbortController();
+    inflight.current = controller;
+    setApplying(true);
+    setError('');
+    setMessageIndex(0);
+    try {
+      const [handPhoto, nailPhoto] = await Promise.all([hand.prepared, inspo.prepared]);
+      if ((!handPhoto.imageBase64 && !handPhoto.imageUrl) || (!nailPhoto.imageBase64 && !nailPhoto.imageUrl)) {
+        setError('Couldn’t prepare one of your photos. Go back and choose it again.');
+        return;
+      }
+      const status = getUserCreditStatus();
+      const response = await requestManicurePreview({
+        mode: 'hand-tryon',
+        nailShape: 'match-reference',
+        handImageBase64: handPhoto.imageBase64,
+        handImageUrl: handPhoto.imageUrl,
+        referenceImageBase64: nailPhoto.imageBase64,
+        referenceImageUrl: nailPhoto.imageUrl,
+        prompt: 'Match the selected nail design as closely as possible, preserving per-finger accents, polish colors, finish, and nail shape.',
+      }, controller.signal, status.isGuest);
+      const data = await response.json().catch(() => ({}));
+      if (controller.signal.aborted) return;
+      if (response.ok && typeof data.imageUrl === 'string' && data.imageUrl) {
+        if (data.creditStatus) syncCreditsFromProfile(Boolean(data.creditStatus.isPro), data.creditStatus.credits, Boolean(data.creditStatus.isGuest));
+        const isGuestResult = data.creditStatus?.isGuest ?? status.isGuest;
+        if (isGuestResult && data.localUnlimited !== true) {
+          try {
+            localStorage.setItem('finglora_session_owner_id', 'guest');
+            const handForMigration = handPhoto.imageBase64 || handPhoto.imageUrl;
+            if (handForMigration) {
+              localStorage.setItem('finglora_user_hand_photo', handForMigration);
+              localStorage.setItem('finglora_custom_hand_photo', handForMigration);
+              localStorage.setItem('finglora_guest_hand_pending', 'true');
+            }
+          } catch {}
+          try {
+            if (data.imageUrl.startsWith('data:image/')) {
+              localStorage.setItem('finglora_synthesized_hand_url', data.imageUrl);
+            }
+          } catch {}
+        }
+        setResult({ url: data.imageUrl, guest: isGuestResult, localUnlimited: data.localUnlimited === true });
+        requestAnimationFrame(() => heading.current?.focus());
+      } else if (response.status === 402 && data.isGuestFirstTry) {
+        setUsed(true);
+        setError('You’ve used your free guest preview. Create a free account to get 10 complimentary try-on credits—no card required.');
+      } else {
+        setError(typeof data.error === 'string' ? data.error : 'Couldn’t apply your look. Please try again.');
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof ManicureVerificationError
+        ? err.message : 'Couldn’t finish your preview. Check your connection and try again.');
+    } finally {
+      if (inflight.current === controller) {
+        inflight.current = null;
+        setApplying(false);
+      }
+    }
+  };
+
+  return (
+    <main className="min-h-dvh bg-[#FAF9F6] px-4 pb-8 pt-4 text-stone-950 sm:px-6">
+      <div className="mx-auto max-w-lg">
+        <header className="mb-5 flex items-center justify-between gap-3">
+          <Link href="/" aria-label="Finglora home" className="inline-flex min-h-11 items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry">
+            <BrandLogo size="sm" />
+          </Link>
+          <span className="text-xs font-semibold text-berry-dark">Free Try On</span>
+        </header>
+        <ol aria-label="Try-on steps" className="mb-5 grid grid-cols-3 gap-2">
+          {STEPS.map((label, index) => (
+            <li key={label} aria-current={step === index ? 'step' : undefined} className="min-w-0 text-xs font-medium text-stone-700">
+              <span aria-hidden="true" className={`mb-1.5 block h-1 rounded-full ${step >= index ? 'bg-berry' : 'bg-stone-200'}`} />
+              {label}
+            </li>
+          ))}
+        </ol>
+        <section className="space-y-4 rounded-3xl border border-stone-200 bg-white p-4 sm:p-6">
+          <h1 ref={heading} tabIndex={-1} className="font-serif text-2xl leading-tight text-stone-950 focus:outline-none sm:text-3xl">
+            {result ? 'Your look is ready' : ['Choose a nail look', 'Add your hand photo', 'Apply your look'][step]}
+          </h1>
+          {result ? (
+            <>
+              <img src={result.url} alt="Your hand with the selected manicure" className="max-h-[62dvh] w-full rounded-2xl bg-stone-50 object-contain" />
+              <div className="grid gap-2.5">
+                {result.guest && !result.localUnlimited ? (
+                  <>
+                    <div className="space-y-2 rounded-2xl border border-berry/25 bg-berry-soft/45 p-3.5">
+                      <Link href="/?signup=1" className={`${PRIMARY} w-full`}>
+                        Save Look &amp; Claim 10 Free Credits <ArrowRight aria-hidden="true" className="size-4" />
+                      </Link>
+                      <p className="text-center text-xs leading-relaxed text-stone-700">
+                        Your hand photo and preview are saved automatically when you create your free account.
+                      </p>
+                    </div>
+                    <a href={result.url} download="finglora-try-on.jpg" className={`${SECONDARY} w-full`}>
+                      <Download aria-hidden="true" className="size-4" /> Save Photo
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <a href={result.url} download="finglora-try-on.jpg" className={`${PRIMARY} w-full`}>
+                      <Download aria-hidden="true" className="size-4" /> Save Photo
+                    </a>
+                    {result.localUnlimited ? (
+                      <button type="button" onClick={() => { setResult(null); goTo(0); }} className={`${SECONDARY} w-full`}>Try Another Look</button>
+                    ) : (
+                      <Link href="/tryon" className={`${SECONDARY} w-full`}>Back to Try On</Link>
+                    )}
+                  </>
+                )}
+              </div>
+            </>
+          ) : step === 0 ? (
+            <>
+              {hand && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-berry/20 bg-berry-soft/60 px-3 py-2 text-xs font-medium text-berry-dark">
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <img src={hand.url} alt="" className="size-8 shrink-0 rounded-md object-cover" />
+                    Bare hand ready from Hero
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goTo(1)}
+                    className="shrink-0 font-semibold underline underline-offset-2"
+                  >
+                    Change
+                  </button>
+                </div>
+              )}
+              <button type="button" onClick={() => inspoInput.current?.click()} disabled={preparingPhoto} className={`${SECONDARY} w-full`}>
+                <ImagePlus aria-hidden="true" className="size-4 text-berry" /> Upload Inspiration
+              </button>
+              {inspo?.title === 'Uploaded nail look' && (
+                <div className="flex items-center gap-2 rounded-xl bg-berry-soft p-2 text-sm font-semibold text-berry-dark">
+                  <img src={inspo.url} alt="" className="size-11 rounded-lg object-cover" /> Uploaded nail look
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2.5" aria-label="Featured inspiration">
+                {LOOKS.map((look) => (
+                  <button key={look.id} type="button" aria-pressed={inspo?.url === look.photoUrl} onClick={() => { setInspo(preparePhoto(look.photoUrl, look.title)); setError(''); }} className="relative min-w-0 overflow-hidden rounded-xl border border-stone-200 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry aria-pressed:border-berry">
+                    <img src={look.photoUrl} alt="" className="aspect-[4/3] w-full object-cover" width={320} height={240} />
+                    <span className="block min-h-10 px-2 py-2 text-xs font-semibold">{look.title}</span>
+                    {inspo?.url === look.photoUrl && <Check aria-hidden="true" className="absolute right-2 top-2 size-6 rounded-full bg-berry p-1 text-white" />}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => goTo(hand ? 2 : 1)} disabled={!inspo || preparingPhoto} className={`${PRIMARY} w-full`}>
+                {hand ? 'Continue to Preview' : 'Next'} <ArrowRight aria-hidden="true" className="size-4" />
+              </button>
+            </>
+          ) : step === 1 ? (
+            <>
+              <p className="text-sm text-stone-600">Use good light and keep all your nails visible.</p>
+              {hand && <img src={hand.url} alt="Your hand photo" className="h-44 w-full rounded-2xl bg-stone-50 object-contain" />}
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setCameraOpen(true)} disabled={preparingPhoto} className={SECONDARY}>
+                  <Camera aria-hidden="true" className="size-4 shrink-0 text-berry" /> Take Photo
+                </button>
+                <button type="button" onClick={() => handInput.current?.click()} disabled={preparingPhoto} className={SECONDARY}>
+                  <UploadCloud aria-hidden="true" className="size-4 shrink-0 text-berry" /> Upload Photo
+                </button>
+              </div>
+              {savedHand && !hand && <button type="button" onClick={() => acceptHand(savedHand)} className={`${SECONDARY} w-full`}>Use Saved Photo</button>}
+              <button type="button" onClick={() => goTo(2)} disabled={!hand || preparingPhoto} className={`${PRIMARY} w-full`}>
+                Next <ArrowRight aria-hidden="true" className="size-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[inspo, hand].map((photo) => photo && (
+                  <figure key={photo.title} className="min-w-0 overflow-hidden rounded-xl bg-stone-50">
+                    <img src={photo.url} alt="" className="aspect-[4/5] w-full object-cover" />
+                    <figcaption className="px-2 py-2 text-xs font-semibold">{photo.title}</figcaption>
+                  </figure>
+                ))}
+              </div>
+              <div className="sticky bottom-0 z-10 space-y-2 rounded-xl bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:static sm:pb-0">
+                {applying && (
+                  <div className="space-y-2" role="status">
+                    <p className="text-sm font-medium text-stone-700">{APPLY_MESSAGES[messageIndex]}</p>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-berry-soft" role="progressbar" aria-label="Applying your manicure">
+                      <div className="free-tryon-progress h-full w-1/3 rounded-full bg-berry" />
+                    </div>
+                  </div>
+                )}
+                {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900">{error}</p>}
+                {used ? <Link href="/?signup=1" className={`${PRIMARY} w-full`}>Create a free account</Link> : (
+                  <button type="button" onClick={() => void apply()} disabled={applying} className={`${PRIMARY} w-full`}>
+                    {applying ? 'Applying…' : error ? 'Try Again' : 'Apply My Look'}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          {step < 2 && error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900">{error}</p>}
+          {preparingPhoto && <p role="status" className="text-sm text-stone-600">Checking your photo…</p>}
+          {step > 0 && !result && (
+            <button type="button" onClick={() => goTo(step - 1)} disabled={applying || preparingPhoto} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-stone-700 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-50">
+              <ArrowLeft aria-hidden="true" className="size-4" /> Back
+            </button>
+          )}
+        </section>
+      </div>
+      <input ref={inspoInput} type="file" accept="image/*" className="hidden" onChange={(event) => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = '';
+        if (file) void acceptFile(file, 'inspo');
+      }} />
+      <input ref={handInput} type="file" accept="image/*" className="hidden" onChange={(event) => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = '';
+        if (file) void acceptFile(file, 'hand');
+      }} />
+      <HandCameraCaptureModal isOpen={cameraOpen} onClose={() => setCameraOpen(false)} onCaptureHand={acceptHand} onUploadFileFallback={(file) => {
+        setCameraOpen(false);
+        void acceptFile(file, 'hand');
+      }} />
+      <style>{`
+        @media (prefers-reduced-motion: no-preference) {
+          .free-tryon-progress { animation: freeTryOnProgress 2.4s ease-in-out infinite; }
+        }
+        @keyframes freeTryOnProgress {
+          from { transform: translateX(-100%); }
+          to { transform: translateX(300%); }
+        }
+      `}</style>
+    </main>
+  );
+}

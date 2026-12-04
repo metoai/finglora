@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import {
   callSupabaseServerRpc,
   getAdminRpcSecret,
@@ -10,14 +11,17 @@ import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { MAX_MANICURE_PROMPT_LENGTH } from '@/lib/manicure-prompt';
 import {
   checkDistributedRateLimit,
+  checkRateLimit,
   getClientIp,
   isAllowedBrowserOrigin,
 } from '@/lib/server/api-guard';
 import {
   attachGuestTryOnCookie,
+  isLocalUnlimitedTryOn,
   MAX_GUEST_FREE_TRYONS,
-  readGuestTryOnCount,
+  readGuestTryOnSession,
 } from '@/lib/server/guest-quota';
+import { finishGuestTryOn, reserveGuestTryOn, verifyGuestChallenge } from '@/lib/server/guest-tryon-protection';
 import {
   coalesceInFlight,
   executeVertexWithFailover,
@@ -35,6 +39,7 @@ interface GenerateRequestBody {
   mode?: '5-nail-set' | 'hand-tryon';
   nailShape?: string;
   studioEdit?: 'create' | 'refine';
+  guestChallengeToken?: string;
 }
 
 export const maxDuration = 60;
@@ -47,6 +52,15 @@ const noCredits = {
 };
 const creditUnavailable = { error: 'We couldn’t check your credits right now. Please try again.' };
 const generationUnavailable = { error: 'We couldn’t finish this manicure. Please try again.' };
+const guestUnavailable = { error: 'Free previews are temporarily unavailable. Please try again soon.' };
+const guestUsedResponse = {
+  error: 'Free guest preview used. Create a free account for 10 complimentary try-on credits.',
+  paywall: true,
+  isGuestFirstTry: true,
+  credits: 0,
+  isPro: false,
+};
+const guestCheckRequired = { error: 'Please complete the security check and try again.', botCheckRequired: true };
 
 async function refundReservedTryOnCredit(userId: string) {
   const adminSecret = getAdminRpcSecret();
@@ -64,14 +78,20 @@ async function refundReservedTryOnCredit(userId: string) {
 }
 
 export async function POST(request: Request) {
+  // Leave time to settle the reservation and encode the result before the platform deadline.
+  const generationDeadline = Date.now() + 51000;
   try {
     if (!isAllowedBrowserOrigin(request)) {
       return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 });
     }
 
-    const user = await getVerifiedRequestUser();
+    const localUnlimited = isLocalUnlimitedTryOn(request);
+    const authenticated = localUnlimited ? null : await getVerifiedRequestUser();
+    const user = authenticated?.is_anonymous ? null : authenticated;
     const clientIp = getClientIp(request);
-    const guestUsed = user ? 0 : readGuestTryOnCount(request);
+    const guestSession = user || localUnlimited ? null : readGuestTryOnSession(request);
+    const guestUsed = guestSession?.used ?? 0;
+    const guestId = guestSession?.id;
 
     const input = await readAiRequest<GenerateRequestBody>(request);
     if (!input.ok) {
@@ -87,6 +107,7 @@ export async function POST(request: Request) {
       mode = 'hand-tryon',
       nailShape = 'almond',
       studioEdit,
+      guestChallengeToken,
     } = input.body;
     const prompt = rawPrompt === undefined && !studioEdit ? 'Apply reference manicure to user hand' : rawPrompt;
     if (
@@ -98,38 +119,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Check your manicure description and try again.' }, { status: 400 });
     }
 
-    if (!user) {
+    if (localUnlimited) {
+      if (!checkRateLimit('gen:local-test', 25, 10 * 60 * 1000).allowed) {
+        return NextResponse.json({ error: 'The local studio is busy. Please try again soon.' }, { status: 429 });
+      }
+    } else if (!user) {
       if (guestUsed >= MAX_GUEST_FREE_TRYONS) {
-        return NextResponse.json(
-          {
-            error:
-              'Free guest preview used. Create a free account for 10 complimentary try-on credits.',
-            paywall: true,
-            isGuestFirstTry: true,
-            credits: 0,
-            isPro: false,
-          },
-          { status: 402 }
-        );
+        return NextResponse.json(guestUsedResponse, { status: 402 });
+      }
+      if (!guestId || typeof guestChallengeToken !== 'string' || !guestChallengeToken || guestChallengeToken.length > 2048) {
+        return NextResponse.json(guestCheckRequired, { status: 403 });
       }
 
       const guestIpRate = await checkDistributedRateLimit(
         `gen:guest:ip:${clientIp}`,
-        2,
-        24 * 60 * 60 * 1000
+        8,
+        15 * 60 * 1000
       );
       if (!guestIpRate.allowed) {
         return NextResponse.json(
-          {
-            error:
-              'Guest preview limit reached. Create a free account for 10 complimentary try-on credits.',
-            paywall: true,
-            isGuestFirstTry: true,
-            credits: 0,
-            isPro: false,
-          },
-          { status: 402, headers: { 'Retry-After': String(guestIpRate.retryAfterSec) } }
+          { error: 'Too many recent attempts. Please wait and try again.' },
+          { status: 429, headers: { 'Retry-After': String(guestIpRate.retryAfterSec) } }
         );
+      }
+      try {
+        if (!(await verifyGuestChallenge(guestChallengeToken, request))) {
+          return NextResponse.json({ error: guestCheckRequired.error }, { status: 403 });
+        }
+      } catch {
+        return NextResponse.json(guestUnavailable, { status: 503 });
       }
     } else {
       const rate = await checkDistributedRateLimit(`gen:user:${user.id}`, 25, 10 * 60 * 1000);
@@ -212,7 +230,7 @@ Apply the manicure to every fingernail actually visible in the target, including
 
     const dedupKey = hashRequestSignature([
       'generation',
-      user?.id || clientIp,
+      user?.id || guestId || clientIp,
       mode,
       studioEdit || '',
       nailShape,
@@ -225,6 +243,22 @@ Apply the manicure to every fingernail actually visible in the target, including
       const supabase = user ? await getSupabaseServerClient() : null;
       let serverCreditStatus: { credits: number; isPro: boolean } | null = null;
       let creditReserved = false;
+      let guestLease: { id: string; leaseId: string } | null = null;
+
+      if (!user && guestId && guestChallengeToken) {
+        const leaseId = randomUUID();
+        try {
+          const reservation = await reserveGuestTryOn(guestId, leaseId, guestChallengeToken);
+          if (reservation === 'used') return { status: 402, body: guestUsedResponse };
+          if (reservation === 'busy') return { status: 409, body: { error: 'A preview is already applying. Please wait a moment.' } };
+          if (reservation === 'daily_limit') return { status: 503, body: { error: 'Today’s free previews are full. Your free preview will be available tomorrow.' } };
+          if (reservation === 'challenge_used') return { status: 403, body: { error: guestCheckRequired.error } };
+          guestLease = { id: guestId, leaseId };
+        } catch (error) {
+          console.error('[Finglora generate-nail-art] Guest reservation unavailable:', error);
+          return { status: 503, body: guestUnavailable };
+        }
+      }
 
       if (supabase && user) {
         const { data: access, error: accessError } = await supabase.rpc('get_tryon_credit_access');
@@ -251,7 +285,7 @@ Apply the manicure to every fingernail actually visible in the target, including
           candidateKeys,
           candidateModels: ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-2.5-flash-image'],
           timeoutMs: 26000,
-          totalTimeoutMs: 49000,
+          totalTimeoutMs: Math.max(1000, Math.min(49000, generationDeadline - Date.now())),
           fallbackReserveMs: 18000,
           body: buildGenerationBody(),
           acceptResult: (json) => Boolean(getVertexImage(json)),
@@ -289,13 +323,24 @@ Apply the manicure to every fingernail actually visible in the target, including
           ? await brandTryOnImage(image.data)
           : await optimizeGeneratedImageOutput(image.data, image.mimeType || 'image/png');
 
+        if (guestLease) {
+          const { id, leaseId } = guestLease;
+          const finished = await finishGuestTryOn(id, leaseId, true)
+            .catch(() => finishGuestTryOn(id, leaseId, true))
+            .catch(() => false);
+          if (!finished) return { status: 503, body: guestUnavailable };
+          guestLease = null;
+        }
         return {
           status: 200,
           body: {
             success: true,
             imageUrl: optimizedImageUrl,
             modelUsed: vertexResult.model,
-            creditStatus: user
+            localUnlimited,
+            creditStatus: localUnlimited
+              ? { credits: MAX_GUEST_FREE_TRYONS, isPro: false, isGuest: true }
+              : user
               ? serverCreditStatus
               : { credits: Math.max(0, MAX_GUEST_FREE_TRYONS - (guestUsed + 1)), isPro: false, isGuest: true },
           },
@@ -306,6 +351,12 @@ Apply the manicure to every fingernail actually visible in the target, including
           await refundReservedTryOnCredit(user.id);
         }
         throw innerError;
+      } finally {
+        if (guestLease) {
+          await finishGuestTryOn(guestLease.id, guestLease.leaseId, false).catch((error) => {
+            console.error('[Finglora generate-nail-art] Guest reservation release failed:', error);
+          });
+        }
       }
     });
 
@@ -313,7 +364,7 @@ Apply the manicure to every fingernail actually visible in the target, including
       status: result.status,
       headers: result.retryAfterSec ? { 'Retry-After': String(result.retryAfterSec) } : undefined,
     });
-    if (!user && result.status === 200) attachGuestTryOnCookie(response, guestUsed + 1);
+    if (guestId && result.status === 200) attachGuestTryOnCookie(response, guestUsed + 1, guestId);
     return response;
   } catch (err: unknown) {
     console.error('[Finglora generate-nail-art] Unhandled route error:', err);

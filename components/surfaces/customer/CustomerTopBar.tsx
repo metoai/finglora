@@ -19,7 +19,7 @@ import {
   Columns2,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
-import { signOutUser } from '@/lib/services/auth';
+import { SignOutConfirmModal } from '@/components/common/SignOutConfirmModal';
 import { NailShape } from '@/types/nail';
 import { CustomerRoute } from './CustomerSidebar';
 
@@ -55,6 +55,8 @@ export function CustomerTopBar({
     explore: 'Explore',
     tryon: 'Try On',
     'ai-create': 'AI Studio',
+    'ask-friends': 'Ask Friends',
+    'ask-friends-results': 'Poll Results',
     passport: 'Passport',
     upload: 'Try On',
     favorites: 'Saved',
@@ -423,11 +425,20 @@ export function CustomerTopBar({
         >
           <button
             type="button"
+            aria-current={
+              currentRoute === 'ask-friends' || currentRoute === 'ask-friends-results'
+                ? 'page'
+                : undefined
+            }
             onClick={() => {
               setMobileMenuOpen(false);
               onOpenAskFriends();
             }}
-            className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[17px] bg-berry-soft px-2.5 text-left text-sm font-semibold text-berry-dark hover:bg-pink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+            className={`flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[17px] px-2.5 text-left text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry ${
+              currentRoute === 'ask-friends' || currentRoute === 'ask-friends-results'
+                ? 'bg-pink-100 text-berry-dark ring-1 ring-berry/25'
+                : 'bg-berry-soft text-berry-dark hover:bg-pink-100'
+            }`}
           >
             <span className="grid size-8 shrink-0 place-items-center rounded-[11px_11px_7px_7px] bg-berry text-white">
               <Columns2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
@@ -610,61 +621,11 @@ export function CustomerTopBar({
       </div>
     )}
 
-    {/* Sign Out Confirmation Modal - Rendered outside header to prevent mobile clipping */}
-    {isSignOutModalOpen && (
-      <div
-        className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-        onClick={() => setIsSignOutModalOpen(false)}
-      >
-        <div
-          className="bg-white rounded-2xl w-full max-w-xs p-5 shadow-xl border border-stone-200/80 text-center space-y-3.5 animate-in zoom-in-95 duration-150"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-            <LogOut className="w-5 h-5" />
-          </div>
-
-          <div className="space-y-1">
-            <h3 className="font-semibold text-stone-900 text-sm">
-              Sign out?
-            </h3>
-            <p className="text-xs text-stone-500 leading-normal">
-              Your saved manicures and hand photo are safely stored.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setIsSignOutModalOpen(false)}
-              className="h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold cursor-pointer transition active:scale-95"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              onClick={async () => {
-                setIsSignOutModalOpen(false);
-                try {
-                  await signOutUser();
-                } catch (e) {
-                  console.warn('Sign out error:', e);
-                }
-                if (onLogout) {
-                  onLogout();
-                } else {
-                  window.location.href = '/';
-                }
-              }}
-              className="h-9 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer transition active:scale-95 shadow-xs"
-            >
-              Sign Out
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
+    <SignOutConfirmModal
+      isOpen={isSignOutModalOpen}
+      onClose={() => setIsSignOutModalOpen(false)}
+      onLogout={onLogout}
+    />
     </>
   );
 }

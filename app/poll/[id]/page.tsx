@@ -14,13 +14,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PollPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ results?: string }>;
 }) {
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const resultsOnly = sp?.results === '1';
+  const { id } = await params;
   const poll = await readPoll(id, true);
   if (!poll || !('image_a_url' in poll) || !poll.image_a_url || !poll.image_b_url) notFound();
 
@@ -31,9 +28,6 @@ export default async function PollPage({
       imageBUrl={poll.image_b_url}
       titleA={poll.title_a}
       titleB={poll.title_b}
-      initialVotesA={poll.votes_a}
-      initialVotesB={poll.votes_b}
-      resultsOnly={resultsOnly}
     />
   );
 }
