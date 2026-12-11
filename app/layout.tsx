@@ -1,10 +1,56 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import PWAInstallBanner from '@/components/common/PWAInstallBanner';
+import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
+
+const DEFAULT_TITLE = 'Finglora — See any nail look on your hand before you book';
+const DEFAULT_DESCRIPTION =
+  'Try any manicure on your own hand, design custom shades and shapes in AI Studio, ask friends to vote, and share a brief with your nail tech.';
 
 export const metadata: Metadata = {
-  title: 'Finglora — Create your nail moment',
-  description: 'Try a manicure on your own hand, design a look in AI Studio, ask friends to vote, and share a card with your nail tech.',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: DEFAULT_TITLE,
+    template: '%s',
+  },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    'virtual nail try on',
+    'AI nail design',
+    'manicure preview',
+    'nail art try on',
+    'salon nail brief',
+    'Finglora',
+  ],
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    locale: 'en_US',
+    type: 'website',
+    images: [DEFAULT_OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
   manifest: '/manifest.json',
   icons: {
     icon: '/assets/finglora-o-icon.png',
