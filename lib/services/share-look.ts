@@ -1,4 +1,5 @@
 import { Finger, NailDesign } from '@/types/nail';
+import { getRuntimeOrigin } from '@/lib/site';
 
 export interface SimpleTechSummary {
   title: string;
@@ -118,10 +119,7 @@ export function buildSharedLookUrl(
   imageUrl: string | null | undefined,
   summary: SimpleTechSummary
 ): string {
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://finglora.app';
+  const origin = getRuntimeOrigin();
 
   const params = new URLSearchParams();
   params.set('t', summary.title);

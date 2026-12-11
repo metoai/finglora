@@ -13,6 +13,15 @@ export function getSiteUrl(): string {
 
 export const SITE_URL = getSiteUrl();
 export const SITE_NAME = 'Finglora';
+export const SITE_DOMAIN = new URL(SITE_URL).host;
+
+/** Returns the live browser origin on the client and falls back to SITE_URL on SSR. */
+export function getRuntimeOrigin(): string {
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin;
+  }
+  return SITE_URL;
+}
 
 export const DEFAULT_OG_IMAGE = {
   url: '/assets/og-finglora.png',

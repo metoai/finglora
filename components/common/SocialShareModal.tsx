@@ -3,6 +3,7 @@ import { X, Check, Copy, Share2 } from 'lucide-react';
 import { SimpleTechSummary } from '@/lib/services/share-look';
 import { SocialBrandIcon } from './SocialBrandIcon';
 import { generateBrandedEditorialImage } from '@/lib/services/editorial-export';
+import { SITE_URL } from '@/lib/site';
 
 export interface SocialShareModalProps {
   isOpen: boolean;
@@ -30,7 +31,7 @@ export function SocialShareModal({
   if (!isOpen) return null;
 
   const resolvedUrl =
-    shareUrl || (typeof window !== 'undefined' ? window.location.href : 'https://finglora.app');
+    shareUrl || (typeof window !== 'undefined' ? window.location.href : SITE_URL);
 
   const handleCopyLink = async () => {
     try {

@@ -45,6 +45,7 @@ import { fetchExploreSets, getCachedExploreSets, getSetByPassportCode, saveUserM
 import { ensureAndFetchUserProfile, updateUserProfile } from '@/lib/services/profile';
 import { uploadTryOnCapture, uploadUserHandPhoto, uploadAppliedTryOnResult, downscaleImageForVision } from '@/lib/services/storage';
 import { grantSignupCreditBonus, syncCreditsFromProfile } from '@/lib/services/credits';
+import { getRuntimeOrigin } from '@/lib/site';
 const CustomerApp = dynamic(() => import('@/components/surfaces/customer/CustomerApp').then((module) => module.CustomerApp), {
   loading: () => (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-8" role="status">
@@ -1398,10 +1399,7 @@ export default function FingloraApp() {
   };
 
   const copyShareLink = () => {
-    const origin =
-      typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : 'https://finglora.app';
+    const origin = getRuntimeOrigin();
     const url = `${origin}/p/${activePassportCode}`;
     navigator.clipboard?.writeText(url).catch(() => {});
     showToast(`Copied shareable link: ${url}`);

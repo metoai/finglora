@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Share2,
   Copy,
@@ -18,6 +18,7 @@ import { NailCanvasPreview } from '@/components/visuals/NailCanvasPreview';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { ShineBorder } from '@/components/magicui/shine-border';
 import { NailMascot } from '@/components/common/NailMascot';
+import { SITE_DOMAIN } from '@/lib/site';
 
 export function PassportView({
   activePassportCode,
@@ -41,9 +42,16 @@ export function PassportView({
   onTryOnClick?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [displayHost, setDisplayHost] = useState(SITE_DOMAIN);
   const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [emailPromptOpen, setEmailPromptOpen] = useState(false);
   const [emailInput, setEmailInput] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location?.host) {
+      setDisplayHost(window.location.host);
+    }
+  }, []);
 
   // Format cleanly to #FGL-XXXX
   const cleanCode = (activePassportCode || '4091')
@@ -280,7 +288,7 @@ export function PassportView({
                     Passport URL
                   </span>
                   <span className="font-mono text-xs font-medium text-white group-hover:text-[#FDE8EF] transition-colors">
-                    finglora.app/p/{cleanCode.toLowerCase()}
+                    {displayHost}/p/{cleanCode.toLowerCase()}
                   </span>
                 </div>
                 <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white/80 group-hover:text-white group-hover:bg-white/20 transition-all">

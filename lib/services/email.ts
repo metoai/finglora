@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import { CREDIT_PACKS, MONTHLY_PLANS, formatUsd } from '@/lib/credit-pricing';
+import { SITE_DOMAIN, SITE_URL } from '@/lib/site';
 
 let _resendClient: Resend | null = null;
 
@@ -72,7 +73,7 @@ function emailLayout(title: string, bodyContent: string): string {
           <tr>
             <td style="padding: 20px 32px; background: #fafafa; border-top: 1px solid #f0f0f0; font-size: 12px; color: #888888; text-align: left;">
               Finglora &bull; Virtual Manicure Studio<br>
-              <a href="https://finglora.vercel.app" style="color: #888888; text-decoration: underline;">finglora.vercel.app</a>
+              <a href="${SITE_URL}" style="color: #888888; text-decoration: underline;">${escapeHtml(SITE_DOMAIN)}</a>
             </td>
           </tr>
 
@@ -125,7 +126,7 @@ export function getWelcomeEmailHtml(name: string = 'there') {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td align="left">
-          <a href="https://finglora.vercel.app" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
+          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
             Open Finglora
           </a>
         </td>
@@ -218,7 +219,7 @@ export function getPassportEmailHtml(params: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
       <tr>
         <td align="left">
-          <a href="https://finglora.vercel.app" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
+          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
             Open in Finglora
           </a>
         </td>
@@ -269,7 +270,7 @@ export function getLowCreditsEmailHtml(params: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
       <tr>
         <td align="left">
-          <a href="https://finglora.com/profile" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
+          <a href="${SITE_URL}/profile" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
             View plans and credits
           </a>
         </td>
@@ -342,7 +343,7 @@ export function getSubscriptionReceiptEmailHtml(params: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
       <tr>
         <td align="left">
-          <a href="https://finglora.vercel.app" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
+          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
             Go to Finglora
           </a>
         </td>
