@@ -11,57 +11,57 @@ export interface TryOnShowcaseLook {
   techNote: string;
 }
 
-export const BARE_HAND_URL = '/assets/bare_hand.webp';
-export const CHERRY_FRENCH_URL = '/assets/designs/french_cherry_wine_04.webp';
+export const BARE_HAND_URL = '/assets/showcase/clean-hand.webp';
+export const CHERRY_FRENCH_URL = '/assets/showcase/tryon-bordeaux.webp';
 
 export const SHOWCASE_LOOKS: TryOnShowcaseLook[] = [
   {
-    id: 'glazed-pearl',
-    name: 'Glazed Pearl Chrome',
-    shortName: 'Glazed Pearl',
+    id: 'velvet-bordeaux',
+    name: 'Velvet Bordeaux Gold',
+    shortName: 'Bordeaux Gold',
+    shape: 'Stiletto',
+    length: 'Long',
+    finish: 'Matte & Gold Rim',
+    tryOnUrl: '/assets/showcase/tryon-bordeaux.webp',
+    inspoUrl: '/assets/showcase/inspo-bordeaux.webp',
+    prompt: 'Deep matte bordeaux stiletto nails outlined with a fine gold hairline tip.',
+    techNote: 'Matte burgundy gel base with delicate metallic gold chrome outline along the free edge.',
+  },
+  {
+    id: 'obsidian-gloss',
+    name: 'Obsidian Gloss Square',
+    shortName: 'Obsidian Gloss',
+    shape: 'Square',
+    length: 'Short',
+    finish: 'Mirror Black',
+    tryOnUrl: '/assets/showcase/tryon-obsidian.webp',
+    inspoUrl: '/assets/showcase/inspo-obsidian.webp',
+    prompt: 'Short crisp square nails finished in liquid high-gloss jet black.',
+    techNote: 'Opaque jet black gel in two thin coats sealed with a glass-shine non-wipe top coat.',
+  },
+  {
+    id: 'onyx-french',
+    name: 'Onyx Graphic French',
+    shortName: 'Onyx French',
     shape: 'Almond',
     length: 'Medium',
-    finish: 'Mirror Glaze',
-    tryOnUrl: '/assets/tryon_glazed_pearl.webp',
-    inspoUrl: '/assets/designs/glazed_pearl_almond_01.webp',
-    prompt: 'Paint medium almond nails with a translucent pearl chrome glaze.',
-    techNote: 'Sheer neutral base with white pearl chrome powder and glossy top coat.',
+    finish: 'Graphic V-Tip',
+    tryOnUrl: '/assets/showcase/tryon-onyx.webp',
+    inspoUrl: '/assets/showcase/inspo-onyx.webp',
+    prompt: 'Milky porcelain almond nails with sharp black graphic V-French tips.',
+    techNote: 'Soft white builder base topped with crisp hand-painted black V-chevron French lines.',
   },
   {
-    id: 'blush-french',
-    name: 'Blush Micro French',
-    shortName: 'Micro French',
+    id: 'garnet-cateye',
+    name: 'Garnet Velvet Cat-Eye',
+    shortName: 'Garnet Cat-Eye',
     shape: 'Almond',
-    length: 'Short',
-    finish: 'Micro French',
-    tryOnUrl: '/assets/tryon_french_micro.webp',
-    inspoUrl: '/assets/designs/french_micro_almond_01.webp',
-    prompt: 'Keep a milky pink builder base with an ultra-thin white French tip.',
-    techNote: 'Ultra-fine bright white free-edge line over one coat of sheer blush builder gel.',
-  },
-  {
-    id: 'rose-velvet',
-    name: 'Rose Gold Velvet',
-    shortName: 'Rose Velvet',
-    shape: 'Oval',
-    length: 'Short',
-    finish: 'Velvet Cat-Eye',
-    tryOnUrl: '/assets/tryon_rose_velvet.webp',
-    inspoUrl: '/assets/designs/glazed_rosegold_square_04.webp',
-    prompt: 'Apply warm rose-gold magnetic velvet polish on short oval nails.',
-    techNote: 'Magnetize rose-gold velvet gel evenly across the center for soft depth.',
-  },
-  {
-    id: 'coquette-ribbon',
-    name: 'Dusty Rose Ribbon',
-    shortName: 'Dusty Ribbon',
-    shape: 'Coffin',
-    length: 'Medium',
-    finish: 'Coquette 3D',
-    tryOnUrl: '/assets/tryon_dusty_ribbon.webp',
-    inspoUrl: '/assets/designs/coquette_pearl_bow_01.webp',
-    prompt: 'Dusty rose coffin nails with miniature white sculpted bow accents.',
-    techNote: 'Opaque dusty rose base with small white 3D bows placed on thumb and ring nails.',
+    length: 'Long',
+    finish: 'Magnetic Velvet',
+    tryOnUrl: '/assets/showcase/tryon-garnet.webp',
+    inspoUrl: '/assets/showcase/inspo-garnet.webp',
+    prompt: 'Deep cherry-espresso magnetic velvet cat-eye glaze on sculpted almond nails.',
+    techNote: 'Magnetic garnet jelly polarized with a diagonal light sweep under high-gloss gel top coat.',
   },
 ];
 
@@ -79,7 +79,7 @@ export interface StudioPromptResult {
 export function interpretStudioPrompt(rawPrompt: string, previousId: string): StudioPromptResult {
   const lower = rawPrompt.toLowerCase();
 
-  if (/\b(bare|natural|clear|remove|reset|naked)\b/.test(lower)) {
+  if (/\b(bare|natural|clear|remove|reset|naked|clean)\b/.test(lower)) {
     return {
       id: 'bare',
       imageUrl: BARE_HAND_URL,
@@ -87,36 +87,11 @@ export function interpretStudioPrompt(rawPrompt: string, previousId: string): St
       shape: 'Natural',
       length: 'Short',
       finish: 'Unpolished',
-      reply: 'Cleared polish back to your bare hand photo.',
+      reply: 'Cleared polish back to your clean bare hand photo.',
     };
   }
 
-  if (/\b(cherry|red|burgundy|wine|crimson|ruby)\b/.test(lower)) {
-    return {
-      id: 'cherry-french',
-      imageUrl: CHERRY_FRENCH_URL,
-      title: 'Deep Cherry French',
-      shape: 'Almond',
-      length: 'Medium',
-      finish: 'Cherry Gloss',
-      reply: 'Painted deep cherry wine French tips with a high-gloss gel finish.',
-    };
-  }
-
-  if (/\b(bow|ribbon|coquette|coffin|3d|charm|pearl bow|pink)\b/.test(lower)) {
-    const look = SHOWCASE_LOOKS[3];
-    return {
-      id: look.id,
-      imageUrl: look.tryOnUrl,
-      title: look.name,
-      shape: look.shape,
-      length: look.length,
-      finish: look.finish,
-      reply: 'Applied dusty rose coffin tips with sculpted white ribbon bow accents.',
-    };
-  }
-
-  if (/\b(french|tip|white|milky|sheer|minimal|clean)\b/.test(lower)) {
+  if (/\b(black|obsidian|noir|dark|square|short|gloss)\b/.test(lower)) {
     const look = SHOWCASE_LOOKS[1];
     return {
       id: look.id,
@@ -125,11 +100,11 @@ export function interpretStudioPrompt(rawPrompt: string, previousId: string): St
       shape: look.shape,
       length: look.length,
       finish: look.finish,
-      reply: 'Refined to a sheer milky base with crisp ultra-thin French tips.',
+      reply: 'Applied high-gloss jet black lacquer on crisp short square nails.',
     };
   }
 
-  if (/\b(velvet|gold|cat|rose|copper|bronze|amber|oval|warm|brown|espresso)\b/.test(lower)) {
+  if (/\b(french|tip|white|milky|onyx|graphic|chevron)\b/.test(lower)) {
     const look = SHOWCASE_LOOKS[2];
     return {
       id: look.id,
@@ -138,11 +113,24 @@ export function interpretStudioPrompt(rawPrompt: string, previousId: string): St
       shape: look.shape,
       length: look.length,
       finish: look.finish,
-      reply: 'Switched to warm rose-gold velvet cat-eye shimmer on short oval nails.',
+      reply: 'Sculpted milky porcelain almond nails with sharp black V-French tips.',
     };
   }
 
-  if (/\b(pearl|glazed|chrome|silver|mirror|hailey|almond|glazed donut)\b/.test(lower)) {
+  if (/\b(velvet|cat|garnet|espresso|amber|shimmer|magnetic)\b/.test(lower)) {
+    const look = SHOWCASE_LOOKS[3];
+    return {
+      id: look.id,
+      imageUrl: look.tryOnUrl,
+      title: look.name,
+      shape: look.shape,
+      length: look.length,
+      finish: look.finish,
+      reply: 'Switched to deep garnet velvet magnetic cat-eye glaze on sculpted almond.',
+    };
+  }
+
+  if (/\b(bordeaux|gold|wine|burgundy|matte|stiletto|cherry|red|rim)\b/.test(lower)) {
     const look = SHOWCASE_LOOKS[0];
     return {
       id: look.id,
@@ -151,7 +139,7 @@ export function interpretStudioPrompt(rawPrompt: string, previousId: string): St
       shape: look.shape,
       length: look.length,
       finish: look.finish,
-      reply: 'Applied mirror glazed pearl chrome on medium almond nails.',
+      reply: 'Painted deep matte bordeaux stiletto nails traced with a metallic gold tip.',
     };
   }
 

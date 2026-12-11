@@ -1162,4 +1162,24 @@ button {
   will-change: top, opacity;
 }
 
+/* Hide native pointer only while desktop BrandLogoCursor is active (yields to inputs & touch) */
+html.finglora-cursor-active,
+html.finglora-cursor-active * {
+  cursor: none !important;
+}
+
+@keyframes fgChatEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fg-chat-enter {
+  animation: fgChatEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 

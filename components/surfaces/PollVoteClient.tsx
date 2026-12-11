@@ -89,17 +89,17 @@ export default function PollVoteClient({
 
             <div className="space-y-2.5 pt-1">
               <Link
-                href="/tryon"
+                href="/free-tryon"
                 className="w-full h-12 rounded-2xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 shadow-sm"
               >
                 <Hand className="w-4 h-4" />
                 Try On Your Own Hand →
               </Link>
               <Link
-                href="/explore"
+                href="/#try-on"
                 className="w-full h-10 rounded-xl bg-stone-100 hover:bg-stone-200/70 text-[#1F1A1C] text-xs font-semibold flex items-center justify-center transition"
               >
-                Explore Trending Nail Sets
+                Explore Nail Looks on Finglora
               </Link>
             </div>
           </div>
@@ -166,7 +166,7 @@ export default function PollVoteClient({
                 Upload any inspo photo and try it on in seconds — free, no app download needed.
               </p>
               <Link
-                href="/tryon"
+                href="/free-tryon"
                 className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-sm font-semibold transition active:scale-95 shadow-xs"
               >
                 <Hand className="w-4 h-4" />

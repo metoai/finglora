@@ -53,9 +53,9 @@ interface StudioTemplateConfig {
 }
 
 const FALLBACK_COMPARE_LOOKS: CompareLookItem[] = [
-  { id: 'sample-glazed', imageUrl: '/assets/tryon_glazed_pearl.jpg', title: 'Glazed Pearl' },
-  { id: 'sample-velvet', imageUrl: '/assets/tryon_rose_velvet.jpg', title: 'Rose Velvet' },
-  { id: 'sample-french', imageUrl: '/assets/tryon_french_micro.jpg', title: 'Micro French' },
+  { id: 'sample-bordeaux', imageUrl: '/assets/showcase/tryon-bordeaux.webp', title: 'Bordeaux Gold' },
+  { id: 'sample-onyx', imageUrl: '/assets/showcase/tryon-onyx.webp', title: 'Onyx French' },
+  { id: 'sample-obsidian', imageUrl: '/assets/showcase/tryon-obsidian.webp', title: 'Obsidian Gloss' },
 ];
 
 const STUDIO_TEMPLATES: Record<'studio' | 'studio_noir' | 'studio_pearl', StudioTemplateConfig> = {

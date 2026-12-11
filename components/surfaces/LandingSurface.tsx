@@ -2,13 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  MotionConfig,
-  motion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from 'framer-motion';
+import { useRouter } from 'next/navigation';
+import gsap from 'gsap';
 import {
   ArrowDown,
   ArrowRight,
@@ -24,8 +19,10 @@ import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureMod
 import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
 import { BARE_HAND_URL, SHOWCASE_LOOKS } from '@/lib/landing/showcase-looks';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
+import { BrandLogoCursor } from '@/components/landing/BrandLogoCursor';
+import { LandingScrollRail } from '@/components/landing/LandingScrollRail';
 import {
-  FINGLORA_EASE,
+  ensureGsapPlugins,
   InkSparkTicks,
   LacquerUnderline,
 } from './EditorialBox';
@@ -40,21 +37,33 @@ const DESKTOP_SECTION_LINKS = [
 ] as const;
 
 export function LandingSurface({
+  isAuthenticated = false,
   onSignInClick,
   onSignUpClick,
+  onOpenStudio,
+  onOpenAskFriends,
+  onOpenPassport,
 }: {
   exploreDesigns?: ExploreDesignSet[];
   mobilePreview?: boolean;
+  isAuthenticated?: boolean;
   onExploreClick?: () => void;
   onSignInClick?: () => void;
   onSignUpClick?: () => void;
   onStudioClick?: () => void;
   onTryOnClick?: () => void;
+  onOpenStudio?: () => void;
+  onOpenAskFriends?: () => void;
+  onOpenPassport?: () => void;
   onSelectNail?: (fingerKey: Finger) => void;
   onSaveAndCustomize?: (setId: string) => void;
   onOnboardingClick?: () => void;
 }) {
+  const router = useRouter();
+  const pageRef = useRef<HTMLDivElement | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const foldArrowIconRef = useRef<HTMLSpanElement | null>(null);
   const handInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
 
@@ -65,13 +74,61 @@ export function LandingSurface({
   const [cameraOpen, setCameraOpen] = useState(false);
   const [activeNavId, setActiveNavId] = useState<string>('top');
 
+  const handleOpenStudio = () => {
+    if (onOpenStudio) {
+      onOpenStudio();
+      return;
+    }
+    router.push('/ai-create');
+  };
+
+  const handleOpenAskFriends = () => {
+    if (onOpenAskFriends) {
+      onOpenAskFriends();
+      return;
+    }
+    router.push('/ask-friends');
+  };
+
+  const handleOpenPassport = () => {
+    if (onOpenPassport) {
+      onOpenPassport();
+      return;
+    }
+    router.push('/passport');
+  };
+
+  const handleSectionNav = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    e.preventDefault();
+    setActiveNavId(id);
+    if (id === 'top') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (window.location.hash) {
+        window.history.replaceState(
+          window.history.state,
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+      return;
+    }
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   useEffect(() => {
     const updateActiveSection = () => {
       if (window.scrollY < 180) {
         setActiveNavId('top');
         return;
       }
-      const triggerY = window.innerHeight * 0.38;
+      if (
+        window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 48
+      ) {
+        setActiveNavId('tech');
+        return;
+      }
+      const triggerY = window.innerHeight * 0.4;
       let current = 'top';
       for (const { id } of DESKTOP_SECTION_LINKS) {
         if (id === 'top') continue;
@@ -92,21 +149,94 @@ export function LandingSurface({
     };
   }, []);
 
-  const { scrollYProgress: pageScrollProgress } = useScroll();
-  const progressScaleX = useSpring(pageScrollProgress, {
-    stiffness: 200,
-    damping: 32,
-    restDelta: 0.001,
-  });
+  useEffect(() => {
+    const page = pageRef.current;
+    const hero = heroRef.current;
+    if (!page || !hero) return;
 
-  const { scrollYProgress: heroScrollProgress } = useScroll({
-    target: heroRef,
-    offset: ['start start', 'end start'],
-  });
-  const heroHeadlineY = useTransform(heroScrollProgress, [0, 1], [0, -24]);
-  const heroStageY = useTransform(heroScrollProgress, [0, 1], [0, -16]);
-  const heroStageScale = useTransform(heroScrollProgress, [0, 1], [1, 0.985]);
-  const foldArrowOpacity = useTransform(heroScrollProgress, [0, 0.28], [1, 0]);
+    ensureGsapPlugins();
+
+    const ctx = gsap.context(() => {
+      if (progressBarRef.current) {
+        gsap.fromTo(
+          progressBarRef.current,
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: document.documentElement,
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: 0.12,
+            },
+          }
+        );
+      }
+
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        if (foldArrowIconRef.current) {
+          gsap.fromTo(
+            foldArrowIconRef.current,
+            { y: -1.5 },
+            {
+              y: 2.5,
+              duration: 1.1,
+              repeat: -1,
+              yoyo: true,
+              ease: 'sine.inOut',
+            }
+          );
+        }
+
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: hero,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.2,
+          },
+        });
+
+        tl.to('[data-hero-headline]', { y: -44, opacity: 0.35, ease: 'none' }, 0)
+          .to('[data-hero-stage]', { y: -26, scale: 0.96, ease: 'none' }, 0)
+          .fromTo(
+            '[data-hero-back]',
+            { rotation: -2, y: 0 },
+            { rotation: -4.8, y: 24, ease: 'none' },
+            0
+          )
+          .to('[data-hero-fold-arrow]', { y: 14, opacity: 0, ease: 'none', duration: 0.25 }, 0);
+
+        const leftFan = hero.querySelector('[data-hero-left-fan]');
+        const rightFan = hero.querySelector('[data-hero-right-fan]');
+        const centerFan = hero.querySelector('[data-hero-center-fan]');
+
+        if (leftFan) {
+          tl.fromTo(
+            leftFan,
+            { rotation: -6, x: 0, y: 0 },
+            { rotation: -15, x: -14, y: -16, ease: 'none' },
+            0
+          );
+        }
+        if (rightFan) {
+          tl.fromTo(
+            rightFan,
+            { rotation: 6, x: 0, y: 0 },
+            { rotation: 15, x: 14, y: -24, ease: 'none' },
+            0
+          );
+        }
+        if (centerFan) {
+          tl.to(centerFan, { y: -10, scale: 0.92, ease: 'none' }, 0);
+        }
+      });
+    }, page);
+
+    return () => ctx.revert();
+  }, [uploadedHandUrl]);
 
   const persistHeroHand = async (sourceUrl: string, ownedObjectUrl?: string) => {
     if (objectUrlRef.current && objectUrlRef.current !== ownedObjectUrl) {
@@ -160,11 +290,18 @@ export function LandingSurface({
   };
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div
-        id="top"
-        className="min-h-screen bg-white text-[#181216] selection:bg-berry/20"
-      >
+    <div
+      ref={pageRef}
+      id="top"
+      className="min-h-screen overflow-x-clip bg-white text-[#181216] selection:bg-berry/20"
+    >
+      <BrandLogoCursor />
+      <LandingScrollRail
+        activeId={activeNavId}
+        sections={DESKTOP_SECTION_LINKS}
+        onNavigate={handleSectionNav}
+      />
+
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:border focus:border-stone-200 focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-stone-900 focus:shadow-md"
@@ -172,12 +309,24 @@ export function LandingSurface({
           Skip to content
         </a>
 
-        {/* Unified Sticky Header: 1-row backgroundless links on mobile, full nav on desktop */}
+        {/* Unified Sticky Header: wordmark + 1-row backgroundless links on mobile, single row on desktop */}
         <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
-          {/* Mobile 1-Row Clean Link Bar (no logo, no Try Free btn, no menu bg) */}
+          {/* Mobile Top Brand Row (mobile only) */}
+          <div className="flex justify-center pt-2.5 pb-0.5 md:hidden">
+            <a
+              href="#top"
+              onClick={(e) => handleSectionNav(e, 'top')}
+              aria-label="Finglora home"
+              className="inline-flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+            >
+              <BrandLogo size="sm" />
+            </a>
+          </div>
+
+          {/* Mobile 1-Row Clean Link Bar */}
           <nav
             aria-label="Mobile sections"
-            className="mx-auto flex h-12 max-w-md items-center justify-around px-4 md:hidden"
+            className="mx-auto flex h-10 max-w-md items-center justify-around px-4 md:hidden"
           >
             {DESKTOP_SECTION_LINKS.map((item) => {
               const isActive = activeNavId === item.id;
@@ -185,7 +334,7 @@ export function LandingSurface({
                 <a
                   key={item.id}
                   href={`#${item.id}`}
-                  onClick={() => setActiveNavId(item.id)}
+                  onClick={(e) => handleSectionNav(e, item.id)}
                   className={`group relative py-1.5 text-xs whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-berry ${
                     isActive
                       ? 'font-semibold text-[#181216]'
@@ -212,6 +361,7 @@ export function LandingSurface({
           <div className="hidden md:flex mx-auto h-[68px] max-w-[1440px] items-center justify-between gap-6 px-5 sm:px-10 lg:px-16">
             <a
               href="#top"
+              onClick={(e) => handleSectionNav(e, 'top')}
               aria-label="Finglora home"
               className="inline-flex min-h-10 items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
             >
@@ -228,7 +378,7 @@ export function LandingSurface({
                   <a
                     key={item.id}
                     href={`#${item.id}`}
-                    onClick={() => setActiveNavId(item.id)}
+                    onClick={(e) => handleSectionNav(e, item.id)}
                     className={`group relative py-1.5 text-[13.5px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-berry ${
                       isActive
                         ? 'font-semibold text-[#181216]'
@@ -258,7 +408,7 @@ export function LandingSurface({
                   onClick={onSignInClick}
                   className="inline-flex min-h-9 items-center px-3 text-[13.5px] font-medium text-stone-700 whitespace-nowrap transition-colors hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                 >
-                  Sign In
+                  {isAuthenticated ? 'Open Studio' : 'Sign In'}
                 </button>
               )}
               <Link
@@ -271,10 +421,10 @@ export function LandingSurface({
             </div>
           </div>
 
-          <motion.div
+          <div
+            ref={progressBarRef}
             aria-hidden="true"
-            style={{ scaleX: progressScaleX }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-berry/80"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] origin-left scale-x-0 bg-berry will-change-transform"
           />
         </header>
 
@@ -283,20 +433,25 @@ export function LandingSurface({
           <section
             ref={heroRef}
             aria-label="Playable Nail Try-On"
-            className="relative flex min-h-[calc(100svh-48px)] flex-col justify-between overflow-hidden bg-white pt-6 pb-5 md:min-h-[calc(100svh-68px)] md:pt-8 md:pb-6"
+            className="relative flex min-h-[calc(100svh-76px)] flex-col justify-between overflow-hidden bg-white pt-3 pb-4 md:min-h-[calc(100svh-68px)] md:pt-8 md:pb-6"
           >
-            <div className="relative z-10 mx-auto my-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 sm:gap-10 px-5 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-16">
-              {/* Left 6 cols: Logo + Headline (Mobile shows Logo + H1 only; Desktop adds description & CTAs) */}
-              <motion.div style={{ y: heroHeadlineY }} className="lg:col-span-6">
-                <div className="space-y-6 text-center lg:text-left">
-                  <div className="space-y-5">
+            <div className="relative z-10 mx-auto my-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-5 sm:gap-8 px-5 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-16">
+              {/* Left 6 cols: O-Emblem (mobile) / Wordmark (desktop) + Headline */}
+              <div
+                data-hero-headline=""
+                className="lg:col-span-6 will-change-transform"
+              >
+                <div className="space-y-5 md:space-y-6 text-center lg:text-left">
+                  <div className="space-y-3 md:space-y-5">
                     <div className="flex justify-center lg:justify-start">
                       <a
                         href="#top"
+                        onClick={(e) => handleSectionNav(e, 'top')}
                         aria-label="Finglora home"
                         className="inline-flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                       >
-                        <BrandLogo size="md" />
+                        <BrandLogoIcon size="lg" className="md:hidden" />
+                        <BrandLogo size="md" className="hidden md:inline-flex" />
                       </a>
                     </div>
 
@@ -328,43 +483,44 @@ export function LandingSurface({
                       Try On My Hand Free
                       <ArrowRight className="size-4" strokeWidth={1.85} />
                     </Link>
-                    <Link
-                      href="/ai-create"
-                      className="inline-flex min-h-[52px] w-full sm:w-auto items-center justify-center rounded-full border border-stone-200 bg-white px-7 text-[15px] font-semibold text-stone-800 shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                    <button
+                      type="button"
+                      onClick={handleOpenStudio}
+                      className="inline-flex min-h-[52px] w-full sm:w-auto items-center justify-center rounded-full border border-stone-200 bg-white px-7 text-[15px] font-semibold text-stone-800 shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                     >
                       Open AI Studio
-                    </Link>
+                    </button>
                   </div>
                 </div>
-              </motion.div>
+              </div>
 
               {/* Right 6 cols: Minimal Creative Bare-Hand Studio Frame */}
               <div className="lg:col-span-6">
-                <motion.div
-                  style={{ y: heroStageY, scale: heroStageScale }}
-                  className="relative mx-auto w-full max-w-[500px] lg:ml-auto lg:mr-0"
+                <div
+                  data-hero-stage=""
+                  data-cursor="stage"
+                  className="relative mx-auto w-full max-w-[500px] lg:ml-auto lg:mr-0 will-change-transform"
                 >
-                  {/* Rotated stone-porcelain studio mat for clean depth on pure white */}
+                  {/* Sculpted rotated stone-porcelain studio backing */}
                   <div
+                    data-hero-back=""
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 -rotate-2 rounded-[28px] border border-stone-200/80 bg-[#F7F5F2]"
+                    className="pointer-events-none absolute inset-0 -rotate-2 rounded-[36px] border border-stone-200/80 bg-[#F4EFE9] will-change-transform"
                   />
 
                   {/* Expressive ink spark ticks outside top-right edge */}
-                  <motion.div
+                  <div
                     aria-hidden="true"
-                    animate={
+                    className={`pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-30 transition-transform duration-300 ease-out ${
                       uploadedHandUrl || isDraggingFile
-                        ? { scale: 1.12, rotate: 4 }
-                        : { scale: 1, rotate: 0 }
-                    }
-                    transition={{ duration: 0.25, ease: FINGLORA_EASE }}
-                    className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-30"
+                        ? 'scale-110 rotate-6'
+                        : 'scale-100 rotate-0'
+                    }`}
                   >
                     <InkSparkTicks className="size-7 sm:size-9" />
-                  </motion.div>
+                  </div>
 
-                  <div className="relative z-10 rounded-[26px] border border-stone-200/90 bg-white p-3.5 sm:p-4 shadow-[0_22px_52px_-16px_rgba(24,18,22,0.1)]">
+                  <div className="relative z-10 rounded-[34px] border border-stone-200/90 bg-white/95 p-3.5 sm:p-4 shadow-[0_24px_56px_-18px_rgba(24,18,22,0.12)]">
                     {uploadedHandUrl ? (
                       <div className="space-y-3.5">
                         <div className="flex items-center justify-between gap-3 px-1">
@@ -385,11 +541,11 @@ export function LandingSurface({
                           </button>
                         </div>
 
-                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#F5F1ED]">
+                        <div className="relative mx-auto aspect-[4/4.2] max-h-[300px] w-full max-w-[270px] overflow-hidden rounded-t-full rounded-b-[28px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F4EDE6_78%,#ECE3D9_100%)] p-3">
                           <img
                             src={uploadedHandUrl}
                             alt="Uploaded bare hand preview"
-                            className="size-full object-contain"
+                            className="size-full object-contain object-bottom drop-shadow-[0_14px_24px_rgba(24,18,22,0.18)]"
                           />
                         </div>
 
@@ -401,12 +557,13 @@ export function LandingSurface({
                             Choose Nail Look
                             <ArrowRight className="size-4" strokeWidth={1.75} />
                           </Link>
-                          <Link
-                            href="/ai-create"
-                            className="inline-flex min-h-11 items-center justify-center rounded-full border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-800 transition-colors hover:border-berry/40 hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                          <button
+                            type="button"
+                            onClick={handleOpenStudio}
+                            className="inline-flex min-h-11 items-center justify-center rounded-full border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-800 transition-colors hover:border-berry/40 hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                           >
                             AI Studio
-                          </Link>
+                          </button>
                         </div>
                       </div>
                     ) : (
@@ -425,35 +582,48 @@ export function LandingSurface({
                           const file = e.dataTransfer.files?.[0];
                           if (file) void handleHandFile(file);
                         }}
-                        className={`relative flex min-h-[246px] sm:min-h-[296px] flex-col items-center justify-center rounded-2xl border border-dashed p-5 sm:p-7 text-center transition-all duration-200 ${
+                        className={`relative flex min-h-[258px] sm:min-h-[304px] flex-col items-center justify-center rounded-[26px] border border-dashed p-5 sm:p-7 text-center transition-all duration-200 ${
                           isDraggingFile
                             ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
-                            : 'border-stone-300/90 bg-[#FCFAF8] hover:border-berry/50'
+                            : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
                         }`}
                       >
-                        {/* Camera viewfinder corner framing marks */}
-                        <span aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 size-3 border-l-2 border-t-2 border-stone-300/80 rounded-tl-sm" />
-                        <span aria-hidden="true" className="pointer-events-none absolute right-3.5 top-3.5 size-3 border-r-2 border-t-2 border-stone-300/80 rounded-tr-sm" />
-                        <span aria-hidden="true" className="pointer-events-none absolute bottom-3.5 left-3.5 size-3 border-b-2 border-l-2 border-stone-300/80 rounded-bl-sm" />
-                        <span aria-hidden="true" className="pointer-events-none absolute bottom-3.5 right-3.5 size-3 border-b-2 border-r-2 border-stone-300/80 rounded-br-sm" />
+                        {/* Fine viewfinder brackets */}
+                        <span aria-hidden="true" className="pointer-events-none absolute left-4 top-4 size-3 border-l-2 border-t-2 border-stone-300/80 rounded-tl-md" />
+                        <span aria-hidden="true" className="pointer-events-none absolute right-4 top-4 size-3 border-r-2 border-t-2 border-stone-300/80 rounded-tr-md" />
+                        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 size-3 border-b-2 border-l-2 border-stone-300/80 rounded-bl-md" />
+                        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 right-4 size-3 border-b-2 border-r-2 border-stone-300/80 rounded-br-md" />
 
-                        {/* Fanned Bare -> Glazed Nail Visual Transformation Pair */}
-                        <div className="relative mb-5 flex items-center justify-center">
-                          <img
-                            src={BARE_HAND_URL}
-                            alt="Bare hand reference"
-                            draggable={false}
-                            className="h-20 w-24 sm:h-24 sm:w-28 -rotate-6 rounded-xl border-2 border-white object-cover shadow-md select-none"
-                          />
-                          <div className="relative z-10 -mx-3 grid size-11 sm:size-12 place-items-center rounded-full bg-berry text-white shadow-lg ring-4 ring-white">
+                        {/* Fanned Arched Cameo Plinths with Background-Free Floating Hands */}
+                        <div className="relative mb-5 flex items-end justify-center pt-1">
+                          <div
+                            data-hero-left-fan=""
+                            className="relative h-28 w-24 sm:h-32 sm:w-28 -rotate-6 overflow-hidden rounded-t-full rounded-b-2xl border border-stone-200/90 bg-[radial-gradient(circle_at_50%_38%,#FFFFFF_0%,#F1EAE2_88%)] pt-2 shadow-[0_12px_26px_-10px_rgba(24,18,22,0.2)] will-change-transform"
+                          >
+                            <img
+                              src={BARE_HAND_URL}
+                              alt="Clean bare hand reference"
+                              draggable={false}
+                              className="size-full object-contain object-bottom px-1 drop-shadow-[0_8px_12px_rgba(24,18,22,0.18)] select-none"
+                            />
+                          </div>
+                          <div
+                            data-hero-center-fan=""
+                            className="relative z-10 -mx-3 mb-7 grid size-11 sm:size-12 place-items-center rounded-full bg-berry text-white shadow-lg ring-4 ring-white will-change-transform"
+                          >
                             <UploadCloud className="size-5" strokeWidth={1.85} />
                           </div>
-                          <img
-                            src={SHOWCASE_LOOKS[0].tryOnUrl}
-                            alt="Manicure preview result"
-                            draggable={false}
-                            className="h-20 w-24 sm:h-24 sm:w-28 rotate-6 rounded-xl border-2 border-white object-cover shadow-md select-none"
-                          />
+                          <div
+                            data-hero-right-fan=""
+                            className="relative h-28 w-24 sm:h-32 sm:w-28 rotate-6 overflow-hidden rounded-t-full rounded-b-2xl border border-stone-200/90 bg-[radial-gradient(circle_at_50%_38%,#FFFFFF_0%,#F1EAE2_88%)] pt-2 shadow-[0_12px_26px_-10px_rgba(24,18,22,0.2)] will-change-transform"
+                          >
+                            <img
+                              src={SHOWCASE_LOOKS[0].tryOnUrl}
+                              alt="Manicure preview result"
+                              draggable={false}
+                              className="size-full object-contain object-bottom px-1 drop-shadow-[0_8px_12px_rgba(24,18,22,0.18)] select-none"
+                            />
+                          </div>
                         </div>
 
                         <p className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#181216]">
@@ -492,84 +662,92 @@ export function LandingSurface({
                       </div>
                     )}
                   </div>
-                </motion.div>
+                </div>
               </div>
             </div>
 
             {/* Minimalist Icon-Only Scroll Down Button */}
-            <motion.div
-              style={{ opacity: foldArrowOpacity }}
-              className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-center px-5 pt-4 sm:px-10 lg:px-16 lg:pt-2"
+            <div
+              data-hero-fold-arrow=""
+              className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-center px-5 pt-4 sm:px-10 lg:px-16 lg:pt-2 will-change-transform"
             >
-              <motion.a
+              <a
                 href="#try-on"
+                onClick={(e) => handleSectionNav(e, 'try-on')}
                 aria-label="Scroll to Virtual Try-On"
-                whileHover={{ y: 2 }}
-                whileTap={{ scale: 0.94 }}
-                className="group grid size-10 place-items-center rounded-full border border-stone-200/90 bg-white text-stone-700 shadow-sm transition-colors hover:border-berry/40 hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                className="group grid size-10 place-items-center rounded-full border border-stone-200/90 bg-white text-stone-700 shadow-sm transition-all duration-200 hover:translate-y-0.5 hover:border-berry/40 hover:text-berry active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
               >
-                <motion.span
+                <span
+                  ref={foldArrowIconRef}
                   aria-hidden="true"
-                  animate={{ y: [-1.5, 2, -1.5] }}
-                  transition={{
-                    duration: 2.2,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }}
-                  className="inline-flex items-center justify-center"
+                  className="inline-flex items-center justify-center will-change-transform"
                 >
                   <ArrowDown className="size-4" strokeWidth={1.65} />
-                </motion.span>
-              </motion.a>
-            </motion.div>
+                </span>
+              </a>
+            </div>
           </section>
 
           <LandingProductSections
             onSignInClick={onSignInClick}
             onSignUpClick={onSignUpClick}
+            onOpenStudio={handleOpenStudio}
+            onOpenAskFriends={handleOpenAskFriends}
+            onOpenPassport={handleOpenPassport}
           />
         </main>
 
         <footer className="border-t border-stone-200/80 bg-white text-xs text-stone-600">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-7 sm:px-10 lg:px-16">
-            <div className="flex items-center gap-3">
-              <BrandLogo size="sm" />
-              <span className="text-stone-300">·</span>
-              <small className="text-xs text-stone-500">
+          <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-4 px-5 pt-8 pb-6 text-center sm:px-10 md:flex-row md:items-center md:justify-between md:gap-6 md:py-7 md:text-left lg:px-16">
+            <div className="contents md:flex md:items-center md:gap-3">
+              <div className="order-1 md:order-none">
+                <BrandLogo size="sm" />
+              </div>
+              <span aria-hidden="true" className="hidden md:inline text-stone-300">
+                ·
+              </span>
+              <small className="order-4 mt-1 w-full border-t border-stone-200/70 pt-4 text-[11px] text-stone-400 md:order-none md:mt-0 md:w-auto md:border-t-0 md:pt-0 md:text-xs md:text-stone-500">
                 © {new Date().getFullYear()} Finglora
               </small>
             </div>
-            <div className="flex flex-wrap items-center gap-5 sm:gap-6 font-medium">
-              {onSignInClick && (
+
+            <div className="contents md:flex md:items-center md:gap-6">
+              <div className="order-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 font-medium md:order-none md:justify-end md:gap-6 md:pt-0">
+                <Link
+                  href="/free-tryon"
+                  className="text-[12.5px] md:text-xs text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                >
+                  Free Try On
+                </Link>
                 <button
                   type="button"
-                  onClick={onSignInClick}
-                  className="md:hidden text-stone-700 transition-colors hover:text-berry cursor-pointer"
+                  onClick={handleOpenStudio}
+                  className="text-[12.5px] md:text-xs text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                 >
-                  Sign In
+                  AI Studio
                 </button>
-              )}
-              <Link
-                href="/ai-create"
-                className="text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-              >
-                AI Studio
-              </Link>
-              <Link
-                href="/ask-friends"
-                className="text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-              >
-                Ask Friends
-              </Link>
-              <Link
-                href="/free-tryon"
-                className="text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-              >
-                Free Try On
-              </Link>
+                <button
+                  type="button"
+                  onClick={handleOpenAskFriends}
+                  className="text-[12.5px] md:text-xs text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+                >
+                  Ask Friends
+                </button>
+                {onSignInClick && (
+                  <button
+                    type="button"
+                    onClick={onSignInClick}
+                    className="md:hidden text-[12.5px] text-stone-700 transition-colors hover:text-berry cursor-pointer"
+                  >
+                    {isAuthenticated ? 'Open Studio' : 'Sign In'}
+                  </button>
+                )}
+              </div>
+
               <a
                 href="#top"
-                className="inline-flex items-center gap-1.5 text-stone-700 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                onClick={(e) => handleSectionNav(e, 'top')}
+                className="order-3 inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry md:order-none md:text-stone-700"
               >
                 Back to top <ArrowUp className="size-3.5" strokeWidth={1.75} />
               </a>
@@ -599,7 +777,6 @@ export function LandingSurface({
             void handleHandFile(file);
           }}
         />
-      </div>
-    </MotionConfig>
+    </div>
   );
 }

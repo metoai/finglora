@@ -56,6 +56,52 @@ const CustomerApp = dynamic(() => import('@/components/surfaces/customer/Custome
   ),
 });
 
+const STUDIO_ROUTE_MAP: Record<string, CustomerRoute> = {
+  favorites: 'favorites',
+  saved: 'favorites',
+  tryon: 'tryon',
+  'try-on': 'tryon',
+  explore: 'explore',
+  gallery: 'explore',
+  upload: 'upload',
+  'ai-create': 'ai-create',
+  create: 'ai-create',
+  studio: 'ai-create',
+  'ask-friends': 'ask-friends',
+  compare: 'ask-friends',
+  passport: 'passport',
+  history: 'history',
+  profile: 'profile',
+  account: 'profile',
+  home: 'home',
+};
+
+function parseCustomerRouteFromPath(pathname: string): {
+  isOnboarding: boolean;
+  customerRoute: CustomerRoute | null;
+  pollResultId: string | null;
+} {
+  const rawPath = pathname.replace(/^\/+|\/+$/g, '');
+  const raw = rawPath.toLowerCase();
+  if (raw === 'onboarding') {
+    return { isOnboarding: true, customerRoute: null, pollResultId: null };
+  }
+  if (raw === 'ask-friends/results' || raw.startsWith('ask-friends/results/')) {
+    const segments = rawPath.split('/');
+    const idParam = segments[2] || '';
+    return {
+      isOnboarding: false,
+      customerRoute: 'ask-friends-results',
+      pollResultId: /^[a-zA-Z0-9]{8}$/.test(idParam) ? idParam : null,
+    };
+  }
+  return {
+    isOnboarding: false,
+    customerRoute: STUDIO_ROUTE_MAP[raw] || null,
+    pollResultId: null,
+  };
+}
+
 export default function FingloraApp() {
   const router = useRouter();
   // Top-level Surface & Viewport State: defaults to Finglora mobile-first landing hero
@@ -65,6 +111,8 @@ export default function FingloraApp() {
   const [customerRoute, setCustomerRoute] = useState<CustomerRoute>('home');
   const [activePollResultId, setActivePollResultId] = useState<string | null>(null);
   const [supabaseUser, setSupabaseUser] = useState<any>(null);
+  const [isPendingStudioGate, setIsPendingStudioGate] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
 
   // Top-level Authentication Modal State
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -219,9 +267,13 @@ export default function FingloraApp() {
 
   const authSeqRef = useRef(0);
   const hydratedUserIdRef = useRef<string | null>(null);
+  const supabaseUserRef = useRef<any>(null);
+  const pendingCustomerRouteRef = useRef<CustomerRoute | null>(null);
+  const pendingPollResultIdRef = useRef<string | null>(null);
 
   const resetReactUserState = (reloadPublicSets = false) => {
     hydratedUserIdRef.current = null;
+    supabaseUserRef.current = null;
     clearUserLocalSessionData(false);
     setSupabaseUser(null);
     setUserEmail('');
@@ -310,6 +362,7 @@ export default function FingloraApp() {
       }
     }
 
+    supabaseUserRef.current = authUser;
     setSupabaseUser(authUser);
     hydratedUserIdRef.current = authUser.id;
     hasCustomSetEditsRef.current = false;
@@ -473,7 +526,7 @@ export default function FingloraApp() {
     }
   };
 
-  // Hydrate Design Session from localStorage (guest-only) and verified Supabase Auth on Mount
+  // Hydrate Design Session from localStorage (landing/onboarding hand only) and verified Supabase Auth on Mount
   useEffect(() => {
     let active = true;
     let authEventVersion = 0;
@@ -487,6 +540,29 @@ export default function FingloraApp() {
 
     const urlParams =
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const initialParsed =
+      typeof window !== 'undefined'
+        ? parseCustomerRouteFromPath(window.location.pathname)
+        : { isOnboarding: false, customerRoute: null, pollResultId: null };
+
+    if (typeof window !== 'undefined' && urlParams?.get('signup') === '1') {
+      setAuthModalMode('signup');
+      setAuthModalOpen(true);
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('signup');
+        window.history.replaceState(window.history.state, '', cleanUrl);
+      } catch {}
+    }
+
+    if (initialParsed.isOnboarding) {
+      setSurface('onboarding');
+    } else if (initialParsed.customerRoute) {
+      pendingCustomerRouteRef.current = initialParsed.customerRoute;
+      pendingPollResultIdRef.current = initialParsed.pollResultId;
+      setIsPendingStudioGate(true);
+    }
+
     const urlSetId = urlParams?.get('set') || null;
     const urlTitleRaw = urlParams?.get('title')?.trim().slice(0, 100) || null;
     const urlInspoImgRaw = urlParams?.get('inspo_img')?.trim().slice(0, 2048) || null;
@@ -510,14 +586,132 @@ export default function FingloraApp() {
         ? (urlShapeRaw as NailShape)
         : null;
 
+    const preloadSharedLook = () => {
+      if (urlShape) {
+        setPreferredShape(urlShape);
+      }
+      const matchedSet = urlSetId
+        ? INITIAL_EXPLORE_DESIGNS.find((s) => s.id === urlSetId) ||
+          getCachedExploreSets()?.find((s) => s.id === urlSetId)
+        : undefined;
+      if (matchedSet) {
+        hasCustomSetEditsRef.current = false;
+        setActiveSetId(matchedSet.id);
+        setActivePassportCode(matchedSet.passportCode);
+        setActiveSetName(matchedSet.title);
+        setActivePhotoUrl(matchedSet.photoUrl);
+        const nextNails = JSON.parse(JSON.stringify(matchedSet.nails)) as Record<Finger, NailDesign>;
+        if (urlShape) {
+          FINGER_KEYS.forEach((f) => {
+            if (nextNails[f]) nextNails[f].shape = urlShape;
+          });
+        }
+        setNails(nextNails);
+        showToast(`Loaded ${matchedSet.title}${urlShape ? ` (${urlShape})` : ''}`);
+      } else if (urlInspoImg) {
+        hasCustomSetEditsRef.current = false;
+        setActiveSetId('');
+        setActivePhotoUrl(urlInspoImg);
+        setActiveSetName(urlTitleRaw || 'Shared Look');
+        setSynthesizedHandUrl(null);
+        setTryOnView('before');
+        if (urlShape) {
+          setNails((prev) => {
+            const nextNails = JSON.parse(JSON.stringify(prev)) as Record<Finger, NailDesign>;
+            FINGER_KEYS.forEach((f) => {
+              if (nextNails[f]) nextNails[f].shape = urlShape;
+            });
+            return nextNails;
+          });
+        }
+        showToast(`Loaded ${urlTitleRaw || 'Shared Look'}`);
+      }
+    };
+
     const bootstrapSession = async () => {
       const version = authEventVersion;
       const verifiedUser = await getCurrentUser().catch(() => null);
       if (!active || version !== authEventVersion) return;
 
+      const passportCode = urlParams?.get('passport') || urlParams?.get('code');
+
       if (verifiedUser) {
         await hydrateAuthenticatedUser(verifiedUser);
+        if (!active || version !== authEventVersion) return;
+
+        if (passportCode) {
+          const foundSet = await getSetByPassportCode(passportCode).catch(() => null);
+          if (!active || version !== authEventVersion) return;
+          if (foundSet) {
+            hasCustomSetEditsRef.current = false;
+            setActiveSetId(foundSet.id);
+            setActivePassportCode(foundSet.passportCode);
+            setActiveSetName(foundSet.title);
+            setActivePhotoUrl(foundSet.photoUrl);
+            setNails(foundSet.nails);
+            showToast(`Loaded Design Passport #${foundSet.passportCode}`);
+            setCustomerRoute('tryon');
+            setSurface('customer');
+            try {
+              window.history.replaceState({ surface: 'customer', route: 'tryon' }, '', '/tryon');
+            } catch {}
+            setIsPendingStudioGate(false);
+            return;
+          }
+        }
+
+        if (urlSetId || urlInspoImg || urlShape) {
+          preloadSharedLook();
+          setCustomerRoute('tryon');
+          setSurface('customer');
+          try {
+            window.history.replaceState({ surface: 'customer', route: 'tryon' }, '', '/tryon');
+          } catch {}
+          setIsPendingStudioGate(false);
+          return;
+        }
+
+        if (pendingCustomerRouteRef.current) {
+          const targetRoute = pendingCustomerRouteRef.current;
+          const targetPollId = pendingPollResultIdRef.current;
+          pendingCustomerRouteRef.current = null;
+          pendingPollResultIdRef.current = null;
+          if (targetPollId) setActivePollResultId(targetPollId);
+          setCustomerRoute(targetRoute);
+          setSurface('customer');
+        }
+        setIsPendingStudioGate(false);
+        setAuthChecked(true);
         return;
+      }
+
+      // Unauthenticated visitor: never open guest Customer Studio dashboard
+      setIsPendingStudioGate(false);
+      setAuthChecked(true);
+
+      if (passportCode) {
+        router.replace(`/p/${encodeURIComponent(passportCode)}`);
+        return;
+      }
+
+      if (urlSetId || urlInspoImg || urlShape) {
+        preloadSharedLook();
+        pendingCustomerRouteRef.current = 'tryon';
+        try {
+          window.history.replaceState({ surface: 'landing' }, '', '/');
+        } catch {}
+        setSurface('landing');
+        setAuthModalMode('signup');
+        setAuthModalOpen(true);
+      } else if (initialParsed.customerRoute) {
+        pendingCustomerRouteRef.current = initialParsed.customerRoute;
+        pendingPollResultIdRef.current = initialParsed.pollResultId;
+        try {
+          window.history.replaceState({ surface: 'landing' }, '', '/');
+        } catch {}
+        setSurface('landing');
+        setAuthModalMode('signup');
+        setAuthModalOpen(true);
       }
 
       // Unauthenticated visitor: restore local workspace ONLY if it belongs to guest
@@ -549,7 +743,7 @@ export default function FingloraApp() {
         // Ignore storage errors
       }
 
-      // Fetch public curated explore sets for guest
+      // Fetch public curated explore sets
       fetchExploreSets().then((sets) => {
         if (active && version === authEventVersion && sets.length > 0) {
           setExploreDesigns(sets);
@@ -557,7 +751,13 @@ export default function FingloraApp() {
       }).catch(() => {});
     };
 
-    void bootstrapSession().catch((error) => console.warn('Could not restore the session:', error));
+    void bootstrapSession().catch((error) => {
+      if (active) {
+        setIsPendingStudioGate(false);
+        setAuthChecked(true);
+      }
+      console.warn('Could not restore the session:', error);
+    });
 
     const subscription = subscribeToAuthChanges((event, session) => {
       if (!active || event === 'INITIAL_SESSION') return;
@@ -568,7 +768,10 @@ export default function FingloraApp() {
 
       if (event === 'SIGNED_OUT' || !session?.user) {
         authSeqRef.current++;
+        pendingCustomerRouteRef.current = null;
+        pendingPollResultIdRef.current = null;
         resetReactUserState(true);
+        setSurface('landing');
         return;
       }
 
@@ -582,77 +785,39 @@ export default function FingloraApp() {
             resetReactUserState(true);
             return;
           }
-          if (event === 'SIGNED_IN') setSurface('customer');
           await hydrateAuthenticatedUser(verifiedUser);
+          if (!active || version !== authEventVersion) return;
+          if (event === 'SIGNED_IN') {
+            const targetRoute = pendingCustomerRouteRef.current || 'home';
+            const targetPollId = pendingPollResultIdRef.current;
+            pendingCustomerRouteRef.current = null;
+            pendingPollResultIdRef.current = null;
+            if (targetPollId) setActivePollResultId(targetPollId);
+            setCustomerRoute(targetRoute);
+            setSurface('customer');
+            if (typeof window !== 'undefined') {
+              const targetPath =
+                targetRoute === 'home'
+                  ? '/'
+                  : targetRoute === 'ask-friends-results'
+                    ? targetPollId
+                      ? `/ask-friends/results/${encodeURIComponent(targetPollId)}`
+                      : '/ask-friends/results'
+                    : `/${targetRoute}`;
+              if (window.location.pathname !== targetPath) {
+                window.history.replaceState(
+                  { surface: 'customer', route: targetRoute },
+                  '',
+                  targetPath
+                );
+              }
+            }
+          }
         } catch (error) {
           console.warn('Could not update the session:', error);
         }
       }, 0);
     });
-
-    // Check for passport code or finder match (?set=...&shape=...) in URL query
-    if (typeof window !== 'undefined' && urlParams) {
-      const code = urlParams.get('passport') || urlParams.get('code');
-      if (code) {
-        getSetByPassportCode(code).then((foundSet) => {
-          if (active && foundSet) {
-            hasCustomSetEditsRef.current = false;
-            setActiveSetId(foundSet.id);
-            setActivePassportCode(foundSet.passportCode);
-            setActiveSetName(foundSet.title);
-            setActivePhotoUrl(foundSet.photoUrl);
-            setNails(foundSet.nails);
-            showToast(`Loaded Design Passport #${foundSet.passportCode}`);
-            navigateCustomer('tryon');
-          }
-        });
-      } else if (urlSetId || urlInspoImg || urlShape) {
-        if (urlShape) {
-          setPreferredShape(urlShape);
-        }
-        const matchedSet = urlSetId
-          ? INITIAL_EXPLORE_DESIGNS.find((s) => s.id === urlSetId) ||
-            getCachedExploreSets()?.find((s) => s.id === urlSetId)
-          : undefined;
-        if (matchedSet) {
-          hasCustomSetEditsRef.current = false;
-          setActiveSetId(matchedSet.id);
-          setActivePassportCode(matchedSet.passportCode);
-          setActiveSetName(matchedSet.title);
-          setActivePhotoUrl(matchedSet.photoUrl);
-          const nextNails = JSON.parse(JSON.stringify(matchedSet.nails)) as Record<Finger, NailDesign>;
-          if (urlShape) {
-            FINGER_KEYS.forEach((f) => {
-              if (nextNails[f]) nextNails[f].shape = urlShape;
-            });
-          }
-          setNails(nextNails);
-          showToast(`Loaded ${matchedSet.title}${urlShape ? ` (${urlShape})` : ''}`);
-        } else if (urlInspoImg) {
-          hasCustomSetEditsRef.current = false;
-          setActiveSetId('');
-          setActivePhotoUrl(urlInspoImg);
-          setActiveSetName(urlTitleRaw || 'Shared Look');
-          setSynthesizedHandUrl(null);
-          setTryOnView('before');
-          if (urlShape) {
-            setNails((prev) => {
-              const nextNails = JSON.parse(JSON.stringify(prev)) as Record<Finger, NailDesign>;
-              FINGER_KEYS.forEach((f) => {
-                if (nextNails[f]) nextNails[f].shape = urlShape;
-              });
-              return nextNails;
-            });
-          }
-          showToast(`Loaded ${urlTitleRaw || 'Shared Look'}`);
-        }
-        setSurface('customer');
-        setCustomerRoute('tryon');
-        try {
-          window.history.replaceState({ surface: 'customer', route: 'tryon' }, '', '/tryon');
-        } catch {}
-      }
-    }
 
     return () => {
       active = false;
@@ -790,76 +955,46 @@ export default function FingloraApp() {
   const activeSkinTone: SkinTonePreset =
     HAND_SKIN_TONES.find((t) => t.id === skinToneId) || HAND_SKIN_TONES[1];
 
-  // Sync URL route on initial page load and on browser Back/Forward (popstate)
+  // Handle browser Back/Forward navigation without allowing unauthenticated Customer Studio access
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const parsePath = () => {
-      const rawPath = window.location.pathname.replace(/^\/+|\/+$/g, '');
-      const raw = rawPath.toLowerCase();
-      if (raw === 'onboarding') {
-        setSurface('onboarding');
-      } else if (raw === 'favorites' || raw === 'saved') {
-        setCustomerRoute('favorites');
-        setSurface('customer');
-      } else if (raw === 'tryon' || raw === 'try-on') {
-        setCustomerRoute('tryon');
-        setSurface('customer');
-      } else if (raw === 'explore' || raw === 'gallery') {
-        setCustomerRoute('explore');
-        setSurface('customer');
-      } else if (raw === 'upload') {
-        setCustomerRoute('upload');
-        setSurface('customer');
-      } else if (raw === 'ai-create' || raw === 'create') {
-        setCustomerRoute('ai-create');
-        setSurface('customer');
-      } else if (raw === 'studio') {
-        setCustomerRoute('ai-create');
-        setSurface('customer');
-      } else if (raw === 'ask-friends/results' || raw.startsWith('ask-friends/results/')) {
-        const segments = rawPath.split('/');
-        const idParam = segments[2] || '';
-        setActivePollResultId(/^[a-zA-Z0-9]{8}$/.test(idParam) ? idParam : null);
-        setCustomerRoute('ask-friends-results');
-        setSurface('customer');
-      } else if (raw === 'ask-friends' || raw === 'compare') {
-        setCustomerRoute('ask-friends');
-        setSurface('customer');
-      } else if (raw === 'passport') {
-        setCustomerRoute('passport');
-        setSurface('customer');
-      } else if (raw === 'history') {
-        setCustomerRoute('history');
-        setSurface('customer');
-      } else if (raw === 'profile' || raw === 'account') {
-        setCustomerRoute('profile');
-        setSurface('customer');
-      } else if (raw === 'home') {
-        setCustomerRoute('home');
-        setSurface('customer');
-      }
-    };
-
-    parsePath();
-    const currentUrl = new URL(window.location.href);
-    if (currentUrl.searchParams.get('signup') === '1') {
-      setAuthModalMode('signup');
-      setAuthModalOpen(true);
-      currentUrl.searchParams.delete('signup');
-      window.history.replaceState(window.history.state, '', currentUrl);
-    }
-
     const handlePopState = (e: PopStateEvent) => {
-      if (e.state?.surface) {
-        setSurface(e.state.surface);
-        if (typeof e.state.pollId === 'string' || e.state.pollId === null) {
-          setActivePollResultId(e.state.pollId);
+      const parsed = parseCustomerRouteFromPath(window.location.pathname);
+
+      if (e.state?.surface === 'customer' || parsed.customerRoute) {
+        const targetRoute = (e.state?.route as CustomerRoute | undefined) || parsed.customerRoute || 'home';
+        const targetPollId =
+          typeof e.state?.pollId === 'string'
+            ? e.state.pollId
+            : parsed.pollResultId;
+
+        if (!supabaseUserRef.current) {
+          pendingCustomerRouteRef.current = targetRoute;
+          pendingPollResultIdRef.current = targetPollId || null;
+          try {
+            window.history.replaceState({ surface: 'landing' }, '', '/');
+          } catch {}
+          setSurface('landing');
+          setAuthModalMode('signup');
+          setAuthModalOpen(true);
+          return;
         }
-        if (e.state.route) setCustomerRoute(e.state.route);
-      } else {
-        parsePath();
+
+        if (typeof targetPollId === 'string' || targetPollId === null) {
+          setActivePollResultId(targetPollId);
+        }
+        setCustomerRoute(targetRoute);
+        setSurface('customer');
+        return;
       }
+
+      if (e.state?.surface === 'onboarding' || parsed.isOnboarding) {
+        setSurface('onboarding');
+        return;
+      }
+
+      setSurface('landing');
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -867,7 +1002,28 @@ export default function FingloraApp() {
   }, []);
 
   // Action Helpers
+  const openCustomerRouteOrAuth = (
+    route: CustomerRoute,
+    mode: 'signup' | 'signin' = 'signup',
+    pollResultId: string | null = null
+  ) => {
+    if (supabaseUserRef.current) {
+      if (pollResultId) setActivePollResultId(pollResultId);
+      navigateCustomer(route);
+      return;
+    }
+    pendingCustomerRouteRef.current = route;
+    pendingPollResultIdRef.current = pollResultId;
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  };
+
   const navigateCustomer = (route: CustomerRoute, updateUrl = true) => {
+    if (!supabaseUserRef.current) {
+      openCustomerRouteOrAuth(route);
+      return;
+    }
+
     if (customerRoute === 'tryon' && route !== 'tryon') {
       stopCameraStream();
       setSynthesizedHandUrl(null);
@@ -908,6 +1064,11 @@ export default function FingloraApp() {
   };
 
   const openPollResultsPage = (pollId: string, updateUrl = true) => {
+    if (!supabaseUserRef.current) {
+      openCustomerRouteOrAuth('ask-friends-results', 'signup', pollId);
+      return;
+    }
+
     setActivePollResultId(pollId);
     setCustomerRoute('ask-friends-results');
     setSwapMode(false);
@@ -938,6 +1099,11 @@ export default function FingloraApp() {
   };
 
   const navigateSurface = (nextSurface: 'landing' | 'onboarding' | 'customer', nextRoute?: CustomerRoute, updateUrl = true) => {
+    if (nextSurface === 'customer' && !supabaseUserRef.current) {
+      openCustomerRouteOrAuth(nextRoute || 'home');
+      return;
+    }
+
     if (nextSurface !== 'customer' || (customerRoute === 'tryon' && nextRoute && nextRoute !== 'tryon')) {
       stopCameraStream();
       setSynthesizedHandUrl(null);
@@ -962,6 +1128,23 @@ export default function FingloraApp() {
     }
   };
 
+  const completeAuthenticatedNavigation = async () => {
+    const verifiedUser = supabaseUserRef.current || (await getCurrentUser().catch(() => null));
+    if (verifiedUser) {
+      await hydrateAuthenticatedUser(verifiedUser);
+    }
+    if (!supabaseUserRef.current) {
+      showToast('Please verify your session and sign in again.');
+      return;
+    }
+    const targetRoute = pendingCustomerRouteRef.current || 'home';
+    const targetPollId = pendingPollResultIdRef.current;
+    pendingCustomerRouteRef.current = null;
+    pendingPollResultIdRef.current = null;
+    if (targetPollId) setActivePollResultId(targetPollId);
+    navigateCustomer(targetRoute);
+  };
+
   const handleAuthSignUpSuccess = ({ name, email }: { name: string; email: string }) => {
     const chosenName = (name || '').trim() || (email ? email.split('@')[0] : 'Elena');
     setUserName(chosenName);
@@ -973,7 +1156,7 @@ export default function FingloraApp() {
     }
     grantSignupCreditBonus();
     showToast(`Account created, ${chosenName}! 10 Free Try-On Credits added.`);
-    navigateCustomer('home');
+    void completeAuthenticatedNavigation();
   };
 
   const handleAuthSignInSuccess = (user?: { email?: string }) => {
@@ -984,7 +1167,7 @@ export default function FingloraApp() {
       } catch {}
     }
     showToast('Welcome back! Loading your profile...');
-    navigateCustomer('home');
+    void completeAuthenticatedNavigation();
   };
 
   const handleSignOutReset = async () => {
@@ -994,6 +1177,8 @@ export default function FingloraApp() {
       // ignore signOut network errors, still reset local state
     }
     authSeqRef.current++;
+    pendingCustomerRouteRef.current = null;
+    pendingPollResultIdRef.current = null;
     resetReactUserState(true);
     navigateSurface('landing');
     showToast('Signed out cleanly.');
@@ -1095,6 +1280,10 @@ export default function FingloraApp() {
   };
 
   const handleOnboardingTryOnCamera = () => {
+    if (!supabaseUserRef.current) {
+      openCustomerRouteOrAuth('tryon');
+      return;
+    }
     setSurface('customer');
     setCustomerRoute('tryon');
     startLiveCamera();
@@ -1102,10 +1291,14 @@ export default function FingloraApp() {
   };
 
   const handleOnboardingTryOnHandPhoto = (customUrl?: string) => {
+    if (customUrl) setCustomTryOnHandUrl(customUrl);
+    if (!supabaseUserRef.current) {
+      openCustomerRouteOrAuth('tryon');
+      return;
+    }
     setSurface('customer');
     setCustomerRoute('tryon');
     setTryOnMode(customUrl ? 'upload' : 'sample');
-    if (customUrl) setCustomTryOnHandUrl(customUrl);
     showToast('Virtual Try-On ready! Previewing on hand.');
   };
 
@@ -1217,6 +1410,7 @@ export default function FingloraApp() {
 
   return (
     <div
+      data-auth-checked={authChecked ? 'true' : 'false'}
       className={`min-h-screen ${
         surface === 'landing' ? 'bg-white' : 'bg-[#FFFAF8]'
       } text-[#281720] font-sans selection:bg-[#E0246A]/20`}
@@ -1231,32 +1425,47 @@ export default function FingloraApp() {
             : 'min-h-screen bg-[#FFFAF8]'
         }
       >
-        {surface === 'landing' && (
+        {isPendingStudioGate && (
+          <div className="min-h-screen flex items-center justify-center bg-white px-4" role="status">
+            <div className="text-center space-y-3">
+              <div className="w-8 h-8 mx-auto rounded-full border-2 border-stone-200 border-t-[#E0246A] animate-spin" />
+              <p className="text-xs font-medium text-stone-500">Opening Finglora…</p>
+            </div>
+          </div>
+        )}
+
+        {!isPendingStudioGate && surface === 'landing' && (
           <LandingSurface
             exploreDesigns={exploreDesigns}
             mobilePreview={mobilePreview}
+            isAuthenticated={Boolean(supabaseUser)}
             onOnboardingClick={() => navigateSurface('onboarding')}
-            onExploreClick={() => {
-              const hasHand = Boolean(
-                customTryOnHandUrl ||
-                (typeof window !== 'undefined' && localStorage.getItem('finglora_user_hand_photo'))
-              );
-              if (supabaseUser || hasHand) {
-                navigateCustomer('home');
-              } else {
-                navigateSurface('onboarding');
-              }
-            }}
+            onExploreClick={() => openCustomerRouteOrAuth('home')}
             onTryOnClick={() => router.push('/free-tryon')}
+            onOpenStudio={() => openCustomerRouteOrAuth('ai-create')}
+            onOpenAskFriends={() => openCustomerRouteOrAuth('ask-friends')}
+            onOpenPassport={() => openCustomerRouteOrAuth('passport')}
             onSignInClick={() => {
+              if (supabaseUserRef.current) {
+                navigateCustomer('home');
+                return;
+              }
+              pendingCustomerRouteRef.current = null;
+              pendingPollResultIdRef.current = null;
               setAuthModalMode('signin');
               setAuthModalOpen(true);
             }}
             onSignUpClick={() => {
+              if (supabaseUserRef.current) {
+                navigateCustomer('home');
+                return;
+              }
+              pendingCustomerRouteRef.current = null;
+              pendingPollResultIdRef.current = null;
               setAuthModalMode('signup');
               setAuthModalOpen(true);
             }}
-            onStudioClick={() => navigateCustomer('tryon')}
+            onStudioClick={() => openCustomerRouteOrAuth('tryon')}
             onSelectNail={(fk) => {
               setSelectedFinger(fk);
               navigateSurface('onboarding');
@@ -1268,7 +1477,7 @@ export default function FingloraApp() {
           />
         )}
 
-        {surface === 'onboarding' && (
+        {!isPendingStudioGate && surface === 'onboarding' && (
           <OnboardingSurface
             userName={userName}
             preferredShape={preferredShape}
@@ -1276,14 +1485,14 @@ export default function FingloraApp() {
             exploreDesigns={exploreDesigns}
             mobilePreview={mobilePreview}
             onSelectInspoSet={handleOnboardingSelectSet}
-            onSkipToAtelier={() => navigateCustomer('home')}
-            onContinueToStudio={() => navigateCustomer('tryon')}
+            onSkipToAtelier={() => openCustomerRouteOrAuth('home')}
+            onContinueToStudio={() => openCustomerRouteOrAuth('tryon')}
             onBrandClick={() => navigateSurface('landing')}
             onSaveHandPhoto={handleUpdateCustomHandPhoto}
           />
         )}
 
-        {surface === 'customer' && (
+        {!isPendingStudioGate && surface === 'customer' && Boolean(supabaseUser) && (
           <CustomerApp
             customerRoute={customerRoute}
             setCustomerRoute={navigateCustomer}

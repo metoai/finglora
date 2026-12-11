@@ -194,7 +194,7 @@ export function TryOnView({
   const effectiveInspoTitle = !isLocallyCleared ? (activeSample?.title || (activePhotoUrl ? activeSetName || 'Custom Inspo Look' : '')) : '';
   const effectiveInspoCategory = !isLocallyCleared ? (activeSample?.category || 'Manicure') : '';
   const hasActiveInspo = Boolean(effectiveInspoUrl);
-  const handSourceImageUrl = customTryOnHandUrl || capturedFrameUrl || '/assets/bare_hand.webp';
+  const handSourceImageUrl = customTryOnHandUrl || capturedFrameUrl || '/assets/showcase/clean-hand.webp';
 
   useEffect(() => {
     if (!effectiveInspoUrl || synthesizedHandUrl || synthesisRequest.current) return;

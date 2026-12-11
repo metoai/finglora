@@ -15,7 +15,6 @@ export interface CustomerSignupViewProps {
   userName: string;
   setUserName: (name: string) => void;
   onSubmit: () => void;
-  onContinueAsGuest?: () => void;
   onSignInSuccess?: () => void;
   /** @deprecated Technician flows removed from customer view */
   onTechSignUpClick?: () => void;
@@ -25,7 +24,6 @@ export function CustomerSignupView({
   userName,
   setUserName,
   onSubmit,
-  onContinueAsGuest,
   onSignInSuccess,
 }: CustomerSignupViewProps) {
   const [mode, setMode] = useState<'signup' | 'signin'>('signup');
@@ -36,14 +34,6 @@ export function CustomerSignupView({
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
   const [canResendConfirm, setCanResendConfirm] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
-
-  const handleGuestContinue = () => {
-    if (onContinueAsGuest) {
-      onContinueAsGuest();
-    } else {
-      onSubmit();
-    }
-  };
 
   const handleGoogleAuth = async () => {
     setIsSubmitting(true);
@@ -344,14 +334,6 @@ export function CustomerSignupView({
                   : 'Sign In to Dashboard'}
               </span>
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleGuestContinue}
-              className="w-full h-11 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 hover:text-stone-900 font-sans text-xs sm:text-sm font-medium shadow-2xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
-            >
-              <span>Continue as Guest</span>
             </button>
           </div>
         </form>

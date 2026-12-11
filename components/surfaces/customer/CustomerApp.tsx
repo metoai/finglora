@@ -419,7 +419,6 @@ export function CustomerApp({
               userName={userName}
               setUserName={setUserName}
               onSubmit={onCustomerSignUpSubmit}
-              onContinueAsGuest={() => setCustomerRoute('home')}
               onSignInSuccess={() => setCustomerRoute('home')}
             />
           )}

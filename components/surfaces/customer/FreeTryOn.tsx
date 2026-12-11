@@ -211,7 +211,7 @@ export function FreeTryOn() {
                     {result.localUnlimited ? (
                       <button type="button" onClick={() => { setResult(null); goTo(0); }} className={`${SECONDARY} w-full`}>Try Another Look</button>
                     ) : (
-                      <Link href="/tryon" className={`${SECONDARY} w-full`}>Back to Try On</Link>
+                      <Link href="/" className={`${SECONDARY} w-full`}>Back to Home</Link>
                     )}
                   </>
                 )}

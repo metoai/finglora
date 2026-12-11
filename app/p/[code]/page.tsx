@@ -142,7 +142,7 @@ export default async function SharedPassportPage({
             </p>
             <div className="pt-1">
               <Link
-                href="/tryon"
+                href="/free-tryon"
                 className="h-10 px-5 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
               >
                 <span>Open Virtual Try-On</span>

@@ -96,11 +96,11 @@ export default function NotFound() {
           </Link>
 
           <Link
-            href="/explore"
+            href="/free-tryon"
             className="w-full sm:w-auto flex-1 h-11 px-5 rounded-xl border border-[#F0DFE4] hover:bg-white text-[#1F1A1C] text-xs font-medium transition flex items-center justify-center gap-2 active:scale-95"
           >
             <Compass className="w-4 h-4 text-[#E0246A]" />
-            <span>Explore Designs</span>
+            <span>Try On a Look</span>
           </Link>
         </div>
       </main>

@@ -132,7 +132,7 @@ export function AiCreationView({
       ? localStorage.getItem('finglora_custom_hand_photo') ||
         localStorage.getItem('finglora_user_hand_photo')
       : null) ||
-    '/assets/bare_hand.webp';
+    '/assets/showcase/clean-hand.webp';
   const originalBareHandPhoto = savedBareHand ?? currentBareHandPhoto;
   const [selectedImage, setCurrentTryOnImage] = useState<string | null>(initialHandDesignUrl ?? null);
   const currentTryOnImage = selectedImage ?? originalBareHandPhoto;

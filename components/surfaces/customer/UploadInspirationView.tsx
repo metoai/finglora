@@ -206,7 +206,7 @@ export function UploadInspirationView({
                 className={`group relative aspect-[3/4] overflow-hidden rounded-2xl border border-stone-200 bg-stone-100 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry ${hideClass}`}
               >
                 <img
-                  src={design.photoUrl || '/assets/tryon_glazed_pearl.webp'}
+                  src={design.photoUrl || '/assets/showcase/inspo-bordeaux.webp'}
                   alt=""
                   loading="lazy"
                   decoding="async"

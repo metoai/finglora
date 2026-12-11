@@ -2,13 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  AnimatePresence,
-  MotionConfig,
-  motion,
-  useScroll,
-  useTransform,
-} from 'framer-motion';
+import { useRouter } from 'next/navigation';
+import gsap from 'gsap';
 import {
   ArrowRight,
   Check,
@@ -21,7 +16,7 @@ import {
 import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
 import { BARE_HAND_URL, SHOWCASE_LOOKS } from '@/lib/landing/showcase-looks';
 import {
-  FINGLORA_EASE,
+  ensureGsapPlugins,
   InkSparkTicks,
   LacquerUnderline,
 } from './EditorialBox';
@@ -50,7 +45,6 @@ interface DemoChatMessage {
   role: 'user' | 'studio';
   text: string;
   thumbUrl?: string;
-  specLabel?: string;
 }
 
 interface AutonomousStudioTurn {
@@ -66,14 +60,14 @@ interface AutonomousStudioTurn {
 
 const AI_STUDIO_TURNS: AutonomousStudioTurn[] = [
   {
-    id: SHOWCASE_LOOKS[2].id,
-    name: SHOWCASE_LOOKS[2].name,
-    imageUrl: SHOWCASE_LOOKS[2].tryOnUrl,
-    shape: SHOWCASE_LOOKS[2].shape,
-    length: SHOWCASE_LOOKS[2].length,
-    finish: SHOWCASE_LOOKS[2].finish,
-    prompt: 'Warm rose-gold velvet shimmer on short oval.',
-    reply: 'Applied warm rose-gold velvet shimmer on short oval nails.',
+    id: SHOWCASE_LOOKS[3].id,
+    name: SHOWCASE_LOOKS[3].name,
+    imageUrl: SHOWCASE_LOOKS[3].tryOnUrl,
+    shape: SHOWCASE_LOOKS[3].shape,
+    length: SHOWCASE_LOOKS[3].length,
+    finish: SHOWCASE_LOOKS[3].finish,
+    prompt: 'Garnet velvet cat-eye glaze on sculpted almond.',
+    reply: 'Magnetized deep garnet velvet shimmer on long almond nails.',
   },
   {
     id: SHOWCASE_LOOKS[0].id,
@@ -82,8 +76,8 @@ const AI_STUDIO_TURNS: AutonomousStudioTurn[] = [
     shape: SHOWCASE_LOOKS[0].shape,
     length: SHOWCASE_LOOKS[0].length,
     finish: SHOWCASE_LOOKS[0].finish,
-    prompt: 'Switch to milky glazed pearl chrome on medium almond.',
-    reply: 'Sculpted medium almond nails with mirror pearl glaze.',
+    prompt: 'Switch to matte bordeaux stiletto with fine gold tip outline.',
+    reply: 'Finished matte wine stiletto nails with 24k gold hairline rims.',
   },
   {
     id: SHOWCASE_LOOKS[1].id,
@@ -92,36 +86,151 @@ const AI_STUDIO_TURNS: AutonomousStudioTurn[] = [
     shape: SHOWCASE_LOOKS[1].shape,
     length: SHOWCASE_LOOKS[1].length,
     finish: SHOWCASE_LOOKS[1].finish,
-    prompt: 'Sheer blush base with ultra-thin white French tips.',
-    reply: 'Added crisp micro-French tips over sheer blush almond.',
+    prompt: 'Make them short square obsidian jet black gloss.',
+    reply: 'Sculpted short crisp square nails in mirror jet black.',
   },
   {
-    id: SHOWCASE_LOOKS[3].id,
-    name: SHOWCASE_LOOKS[3].name,
-    imageUrl: SHOWCASE_LOOKS[3].tryOnUrl,
-    shape: SHOWCASE_LOOKS[3].shape,
-    length: SHOWCASE_LOOKS[3].length,
-    finish: SHOWCASE_LOOKS[3].finish,
-    prompt: 'Make them dusty rose coffin with tiny cream bows.',
-    reply: 'Finished medium coffin nails with dusty rose polish and 3D bows.',
+    id: SHOWCASE_LOOKS[2].id,
+    name: SHOWCASE_LOOKS[2].name,
+    imageUrl: SHOWCASE_LOOKS[2].tryOnUrl,
+    shape: SHOWCASE_LOOKS[2].shape,
+    length: SHOWCASE_LOOKS[2].length,
+    finish: SHOWCASE_LOOKS[2].finish,
+    prompt: 'Milky white almond with razor-sharp black V-French tips.',
+    reply: 'Added graphic black V-French contour over milky almond.',
   },
 ];
 
 function VirtualTryOnShowcase() {
   const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
-  const copyY = useTransform(scrollYProgress, [0, 0.36, 0.68, 1], [18, 0, 0, -12]);
-  const cardY = useTransform(scrollYProgress, [0, 0.36, 0.68, 1], [44, 0, 0, -24]);
-  const cardScale = useTransform(scrollYProgress, [0, 0.34, 0.7, 1], [0.978, 1, 1, 0.992]);
+  const sweepRef = useRef<HTMLDivElement>(null);
+  const sparkRef = useRef<HTMLDivElement>(null);
 
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [viewMode, setViewMode] = useState<'after' | 'before'>('after');
   const [sweepNonce, setSweepNonce] = useState(0);
 
-  const activeLook = SHOWCASE_LOOKS[selectedIdx];
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    ensureGsapPlugins();
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const enterTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 90%',
+            end: 'top 30%',
+            scrub: 0.2,
+          },
+        });
+
+        enterTl
+          .fromTo(
+            '[data-tryon-card]',
+            { y: 46, scale: 0.96 },
+            { y: 0, scale: 1, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-tryon-back]',
+            { rotation: -3.8, y: 26 },
+            { rotation: -1.5, y: 0, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-tryon-arch]',
+            { clipPath: 'inset(14% 0% 0% 0% round 999px 999px 28px 28px)' },
+            { clipPath: 'inset(0% 0% 0% 0% round 999px 999px 28px 28px)', ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-tryon-copy]',
+            { y: 24 },
+            { y: 0, ease: 'none' },
+            0
+          );
+
+        gsap.fromTo(
+          '[data-tryon-hand]',
+          { y: 20 },
+          {
+            y: -16,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.2,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          '[data-tryon-cameo]',
+          { y: 18, scale: 0.95 },
+          {
+            y: 0,
+            scale: 1,
+            stagger: 0.05,
+            duration: 0.45,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: '[data-tryon-cameos]',
+              start: 'top 92%',
+              once: true,
+            },
+          }
+        );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
+
+  useEffect(() => {
+    if (sweepNonce === 0) return;
+    const sweep = sweepRef.current;
+    const spark = sparkRef.current;
+
+    if (sweep) {
+      gsap.fromTo(
+        sweep,
+        { yPercent: -25, opacity: 0 },
+        {
+          yPercent: 520,
+          opacity: 0.9,
+          duration: 0.65,
+          ease: 'power2.inOut',
+          overwrite: 'auto',
+          onComplete: () => {
+            gsap.set(sweep, { opacity: 0 });
+          },
+        }
+      );
+    }
+
+    if (spark) {
+      gsap.fromTo(
+        spark,
+        { scale: 1, rotation: 0 },
+        {
+          scale: 1.14,
+          rotation: 5,
+          duration: 0.18,
+          yoyo: true,
+          repeat: 1,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        }
+      );
+    }
+  }, [sweepNonce]);
 
   const handleSelectLook = (idx: number) => {
     setSelectedIdx(idx);
@@ -136,33 +245,34 @@ function VirtualTryOnShowcase() {
   };
 
   return (
-    <motion.section
+    <section
       ref={sectionRef}
       id="try-on"
       aria-label="Virtual Try-On"
-      className="scroll-mt-20 border-t border-stone-200/80 bg-white py-10 sm:py-16"
+      className="scroll-mt-20 overflow-x-clip border-t border-stone-200/80 bg-white py-10 sm:py-16"
     >
       <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-7 sm:gap-10 px-5 sm:px-10 md:grid-cols-12 lg:gap-16 lg:px-16">
-        {/* Show Card: Second on mobile (below heading), Left 7 cols on desktop */}
-        <motion.div
-          style={{ y: cardY, scale: cardScale }}
-          className="order-2 md:order-1 relative mx-auto w-full max-w-[540px] md:col-span-7 md:ml-0 md:mr-auto"
+        {/* Show Card: Sculpted Arch Studio Plinth */}
+        <div
+          data-tryon-card=""
+          data-cursor="stage"
+          className="order-2 md:order-1 relative mx-auto w-full max-w-[540px] md:col-span-7 md:ml-0 md:mr-auto will-change-transform"
         >
           <div
+            data-tryon-back=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -rotate-2 rounded-[26px] border border-stone-200/80 bg-[#F7F5F2]"
+            className="pointer-events-none absolute inset-0 -rotate-1.5 rounded-[36px] border border-stone-200/80 bg-[#F4EFE9] will-change-transform"
           />
 
-          <motion.div
+          <div
+            ref={sparkRef}
             aria-hidden="true"
-            animate={sweepNonce > 0 ? { scale: [1, 1.12, 1], rotate: [0, 4, 0] } : undefined}
-            transition={{ duration: 0.35, ease: FINGLORA_EASE }}
-            className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-20"
+            className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-20 will-change-transform"
           >
             <InkSparkTicks className="size-7 sm:size-9" />
-          </motion.div>
+          </div>
 
-          <div className="relative overflow-hidden rounded-3xl border border-stone-200/90 bg-white p-3.5 sm:p-4 shadow-[0_18px_46px_-12px_rgba(24,18,22,0.09)]">
+          <div className="relative overflow-hidden rounded-[34px] border border-stone-200/90 bg-white p-4 sm:p-5 shadow-[0_22px_54px_-16px_rgba(24,18,22,0.11)]">
             {/* Top Bar */}
             <div className="mb-3 flex items-center justify-between gap-2 px-0.5">
               <div className="flex min-w-0 items-center gap-2">
@@ -204,110 +314,78 @@ function VirtualTryOnShowcase() {
               </div>
             </div>
 
-            {/* Live Before/After Hand Stage */}
-            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-stone-200/75 bg-[#F5F1ED]">
-              <motion.img
-                src={BARE_HAND_URL}
-                alt="Bare hand before try-on"
-                initial={false}
-                animate={{ opacity: viewMode === 'before' ? 1 : 0 }}
-                transition={{ duration: 0.4, ease: FINGLORA_EASE }}
-                className="absolute inset-0 size-full object-cover select-none"
-              />
-
-              {SHOWCASE_LOOKS.map((look, idx) => (
-                <motion.img
-                  key={look.id}
-                  src={look.tryOnUrl}
-                  alt={
-                    viewMode === 'after' && idx === selectedIdx
-                      ? `${look.name} previewed on bare hand`
-                      : ''
-                  }
-                  aria-hidden={viewMode !== 'after' || idx !== selectedIdx}
-                  initial={false}
-                  animate={{ opacity: viewMode === 'after' && idx === selectedIdx ? 1 : 0 }}
-                  transition={{ duration: 0.45, ease: FINGLORA_EASE }}
-                  className="absolute inset-0 size-full object-cover select-none"
-                />
-              ))}
-
-              <AnimatePresence>
-                {sweepNonce > 0 && (
-                  <motion.div
-                    key={`tryon-sweep-${sweepNonce}`}
-                    aria-hidden="true"
-                    initial={{ y: '-22%', opacity: 0 }}
-                    animate={{ y: '120%', opacity: [0, 0.9, 0.9, 0] }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.68, ease: FINGLORA_EASE }}
-                    className="pointer-events-none absolute inset-x-0 h-16 border-b-2 border-berry/70 bg-gradient-to-b from-transparent via-berry/20 to-transparent"
-                  />
-                )}
-              </AnimatePresence>
-
-              {/* Floating Saved Inspo Reference Polaroid */}
-              {viewMode === 'after' && (
-                <motion.div
-                  key={activeLook.id}
-                  initial={{ opacity: 0, scale: 0.94, y: 6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{ duration: 0.25, ease: FINGLORA_EASE }}
-                  className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-2 rounded-xl border border-stone-200/90 bg-white/95 p-1.5 pr-2.5 shadow-md backdrop-blur-sm"
-                >
+            {/* Live Before/After Cathedral Arch Stage with Floating Background-Free Hand */}
+            <div className="relative flex justify-center rounded-[28px] bg-[#FAF7F4]/70 px-3 pt-4 pb-3 border border-stone-200/55">
+              <div
+                data-tryon-arch=""
+                className="relative aspect-[4/4.2] max-h-[340px] w-full max-w-[300px] overflow-hidden rounded-t-full rounded-b-[28px] border border-stone-200/75 bg-[radial-gradient(circle_at_50%_38%,#FFFFFF_0%,#F4EDE6_74%,#ECE2D8_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] will-change-transform"
+              >
+                <div data-tryon-hand="" className="absolute inset-0 will-change-transform">
                   <img
-                    src={activeLook.inspoUrl}
-                    alt=""
-                    className="size-10 rounded-lg object-cover"
+                    src={BARE_HAND_URL}
+                    alt="Bare hand before try-on"
+                    className={`absolute inset-0 size-full object-contain object-bottom px-4 pt-5 drop-shadow-[0_18px_28px_rgba(24,18,22,0.2)] transition-opacity duration-350 ease-out select-none ${
+                      viewMode === 'before' ? 'opacity-100' : 'opacity-0'
+                    }`}
                   />
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-berry">
-                      Inspo
-                    </p>
-                    <p className="truncate text-[11px] font-semibold text-[#181216]">
-                      {activeLook.shortName}
-                    </p>
-                  </div>
-                </motion.div>
-              )}
 
-              <span className="pointer-events-none absolute bottom-2.5 right-2.5 rounded-lg border border-stone-200/80 bg-white/95 px-2.5 py-1 text-[10px] font-medium text-stone-700 shadow-sm backdrop-blur-sm">
-                {viewMode === 'before'
-                  ? 'Bare hand'
-                  : `${activeLook.shape} · ${activeLook.finish}`}
-              </span>
+                  {SHOWCASE_LOOKS.map((look, idx) => (
+                    <img
+                      key={look.id}
+                      src={look.tryOnUrl}
+                      alt={
+                        viewMode === 'after' && idx === selectedIdx
+                          ? `${look.name} previewed on bare hand`
+                          : ''
+                      }
+                      aria-hidden={viewMode !== 'after' || idx !== selectedIdx}
+                      className={`absolute inset-0 size-full object-contain object-bottom px-4 pt-5 drop-shadow-[0_18px_28px_rgba(24,18,22,0.2)] transition-opacity duration-450 ease-out select-none ${
+                        viewMode === 'after' && idx === selectedIdx ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <div
+                  ref={sweepRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-16 opacity-0 border-b-2 border-berry/70 bg-gradient-to-b from-transparent via-berry/20 to-transparent will-change-transform"
+                />
+              </div>
             </div>
 
-            {/* Interactive Inspo Look Selector Pills */}
+            {/* Interactive Arched Cameo Look Selector Medallions */}
             <div
+              data-tryon-cameos=""
               role="group"
               aria-label="Choose an inspiration set to preview"
-              className="mt-3 grid grid-cols-4 gap-2"
+              className="mt-3.5 grid grid-cols-4 gap-2 sm:gap-2.5"
             >
               {SHOWCASE_LOOKS.map((look, idx) => {
                 const selected = viewMode === 'after' && selectedIdx === idx;
                 return (
                   <button
                     key={look.id}
+                    data-tryon-cameo=""
                     type="button"
                     aria-pressed={selected}
                     onClick={() => handleSelectLook(idx)}
-                    className={`group flex flex-col items-center gap-1 rounded-xl border p-1 transition-all cursor-pointer ${
+                    className={`group flex flex-col items-center gap-1.5 rounded-t-[40px] rounded-b-2xl border p-1.5 pt-2 transition-all active:scale-[0.97] cursor-pointer ${
                       selected
-                        ? 'border-berry bg-[#FDF2F6] ring-1 ring-berry/25'
-                        : 'border-stone-200/80 bg-white hover:border-stone-300'
+                        ? 'border-berry bg-[#FDF2F6] ring-1 ring-berry/25 shadow-sm'
+                        : 'border-stone-200/85 bg-white hover:border-stone-300'
                     }`}
                   >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-stone-100">
+                    <div className="relative aspect-[4/4.4] w-full overflow-hidden rounded-t-full rounded-b-xl bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F2EAE2_86%)] pt-1.5">
                       <img
                         src={look.inspoUrl}
                         alt={look.name}
                         loading="lazy"
-                        className="size-full object-cover"
+                        className="size-full object-contain object-bottom px-1 drop-shadow-[0_6px_10px_rgba(24,18,22,0.16)] transition-transform duration-200 group-hover:scale-105"
                       />
                     </div>
                     <span
-                      className={`w-full truncate px-0.5 text-center text-[10px] font-semibold ${
+                      className={`w-full truncate px-0.5 pb-0.5 text-center text-[10px] font-semibold ${
                         selected ? 'text-berry' : 'text-stone-700'
                       }`}
                     >
@@ -318,12 +396,12 @@ function VirtualTryOnShowcase() {
               })}
             </div>
           </div>
-        </motion.div>
+        </div>
 
         {/* Copy: First on mobile (Headline only), Right 5 cols on desktop (with eyebrow, description & CTA) */}
-        <motion.div
-          style={{ y: copyY }}
-          className="order-1 md:order-2 space-y-6 text-center md:col-span-5 md:text-left"
+        <div
+          data-tryon-copy=""
+          className="order-1 md:order-2 space-y-6 text-center md:col-span-5 md:text-left will-change-transform"
         >
           <div className="space-y-3">
             <SectionEyebrow icon={Hand} label="Virtual Try-On" />
@@ -331,7 +409,7 @@ function VirtualTryOnShowcase() {
               <h2 className="font-display font-semibold text-2xl sm:text-3xl lg:text-[36px] leading-[1.12] tracking-[-0.025em] text-[#181216]">
                 See any inspo look on your own hand.
               </h2>
-              <LacquerUnderline className="mt-1.5 w-36 sm:w-44" />
+              <LacquerUnderline drawOnScroll className="mt-1.5 w-36 sm:w-44" />
             </div>
             <p className="hidden md:block text-sm sm:text-base leading-relaxed text-stone-600">
               Pick any saved nail inspiration photo and preview the exact shade, length, and finish on real hands in seconds—before committing at the salon.
@@ -347,21 +425,17 @@ function VirtualTryOnShowcase() {
               <ArrowRight className="size-4" strokeWidth={1.75} />
             </Link>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
 
-function AiStudioShowcase() {
+function AiStudioShowcase({ onOpenStudio }: { onOpenStudio?: () => void }) {
+  const router = useRouter();
   const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
-  const copyY = useTransform(scrollYProgress, [0, 0.36, 0.68, 1], [20, 0, 0, -14]);
-  const studioY = useTransform(scrollYProgress, [0, 0.36, 0.68, 1], [46, 0, 0, -26]);
-  const studioScale = useTransform(scrollYProgress, [0, 0.34, 0.7, 1], [0.975, 1, 1, 0.99]);
+  const scanSweepRef = useRef<HTMLDivElement>(null);
+  const sparkRef = useRef<HTMLDivElement>(null);
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [phase, setPhase] = useState<'hold' | 'typing' | 'applying'>('hold');
@@ -378,11 +452,105 @@ function AiStudioShowcase() {
       role: 'studio',
       text: AI_STUDIO_TURNS[0].reply,
       thumbUrl: AI_STUDIO_TURNS[0].imageUrl,
-      specLabel: `${AI_STUDIO_TURNS[0].shape} · ${AI_STUDIO_TURNS[0].finish}`,
     },
   ]);
 
   const activeTurn = AI_STUDIO_TURNS[activeIdx];
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    ensureGsapPlugins();
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const enterTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 90%',
+            end: 'top 30%',
+            scrub: 0.2,
+          },
+        });
+
+        enterTl
+          .fromTo(
+            '[data-studio-card]',
+            { y: 48, scale: 0.96, rotation: 1.2 },
+            { y: 0, scale: 1, rotation: 0, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-studio-arch]',
+            { clipPath: 'inset(12% 0% 0% 0% round 999px 999px 28px 28px)' },
+            { clipPath: 'inset(0% 0% 0% 0% round 999px 999px 28px 28px)', ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-studio-copy]',
+            { y: 24 },
+            { y: 0, ease: 'none' },
+            0
+          );
+
+        gsap.fromTo(
+          '[data-studio-hand]',
+          { y: 24 },
+          {
+            y: -18,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.2,
+            },
+          }
+        );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
+
+  useEffect(() => {
+    if (scanNonce === 0) return;
+    if (scanSweepRef.current) {
+      gsap.fromTo(
+        scanSweepRef.current,
+        { yPercent: -25, opacity: 0 },
+        {
+          yPercent: 480,
+          opacity: 0.95,
+          duration: 0.72,
+          ease: 'power2.inOut',
+          overwrite: 'auto',
+          onComplete: () => {
+            gsap.set(scanSweepRef.current, { opacity: 0 });
+          },
+        }
+      );
+    }
+    if (sparkRef.current) {
+      gsap.fromTo(
+        sparkRef.current,
+        { scale: 1, rotation: 0 },
+        {
+          scale: 1.14,
+          rotation: 5,
+          duration: 0.18,
+          yoyo: true,
+          repeat: 1,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        }
+      );
+    }
+  }, [scanNonce]);
 
   useEffect(() => {
     let cancelled = false;
@@ -405,7 +573,6 @@ function AiStudioShowcase() {
       stepCount += 1;
       const nonce = stepCount;
 
-      // Phase 1: Self-typing natural language edit prompt in composer
       setPhase('typing');
       let charPos = 0;
       const typeTimer = setInterval(() => {
@@ -423,7 +590,6 @@ function AiStudioShowcase() {
 
       const typingDuration = Math.max(950, nextTurn.prompt.length * 24 + 260);
 
-      // Phase 2: Submit prompt + trigger smooth scan reveal across nails
       wait(typingDuration, () => {
         setDraftText('');
         setPhase('applying');
@@ -433,13 +599,11 @@ function AiStudioShowcase() {
           { id: `auto-u-${nonce}`, role: 'user', text: nextTurn.prompt },
         ]);
 
-        // Swap hand manicure smoothly under active light sweep
         wait(340, () => {
           currentIdx = nextIdx;
           setActiveIdx(nextIdx);
         });
 
-        // Phase 3: Studio confirmation bubble glides in, then rest calmly
         wait(880, () => {
           setPhase('hold');
           setMessages((prev) => [
@@ -449,16 +613,16 @@ function AiStudioShowcase() {
               role: 'studio',
               text: nextTurn.reply,
               thumbUrl: nextTurn.imageUrl,
-              specLabel: `${nextTurn.shape} · ${nextTurn.finish}`,
             },
           ]);
 
-          wait(2500, runCycle);
+          wait(2600, runCycle);
         });
       });
     };
 
-    wait(1350, runCycle);
+    const startTimeout = setTimeout(runCycle, 1400);
+    timeouts.push(startTimeout);
 
     return () => {
       cancelled = true;
@@ -468,22 +632,25 @@ function AiStudioShowcase() {
   }, []);
 
   return (
-    <motion.section
+    <section
       ref={sectionRef}
       id="ai-studio"
       aria-label="AI Studio"
-      className="scroll-mt-20 border-t border-stone-200/80 bg-white py-10 sm:py-16"
+      className="scroll-mt-20 overflow-x-clip border-t border-stone-200/80 bg-white py-10 sm:py-16"
     >
       <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-7 sm:gap-10 px-5 sm:px-10 lg:grid-cols-12 lg:gap-14 lg:px-16">
         {/* Left 4 cols: Mobile shows Headline only; Desktop includes eyebrow, description & CTA */}
-        <motion.div style={{ y: copyY }} className="space-y-6 text-center md:text-left lg:col-span-4">
+        <div
+          data-studio-copy=""
+          className="space-y-6 text-center md:text-left lg:col-span-4 will-change-transform"
+        >
           <div className="space-y-3">
             <SectionEyebrow icon={Paintbrush} label="AI Studio" />
             <div className="flex flex-col items-center md:items-start">
               <h2 className="font-display font-semibold text-2xl sm:text-3xl lg:text-[34px] leading-[1.12] tracking-[-0.025em] text-[#181216]">
                 Tweak every detail until it&apos;s your exact vibe.
               </h2>
-              <LacquerUnderline className="mt-1.5 w-36 sm:w-40" />
+              <LacquerUnderline drawOnScroll className="mt-1.5 w-36 sm:w-40" />
             </div>
             <p className="hidden md:block text-sm sm:text-base leading-relaxed text-stone-600">
               Love the inspo photo, but want shorter almond tips, a sheerer base, or chrome glaze? Type what you want in plain words and watch your hand update in seconds.
@@ -491,29 +658,33 @@ function AiStudioShowcase() {
           </div>
 
           <div className="hidden md:block">
-            <Link
-              href="/ai-create"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-berry px-5 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+            <button
+              type="button"
+              onClick={() => (onOpenStudio ? onOpenStudio() : router.push('/ai-create'))}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-berry px-5 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
             >
               Customize a Look in AI Studio
               <ArrowRight className="size-4" strokeWidth={1.75} />
-            </Link>
+            </button>
           </div>
-        </motion.div>
+        </div>
 
         {/* Right 8 cols: Autonomous Live Two-Pane Studio Show Card */}
-        <motion.div style={{ y: studioY, scale: studioScale }} className="relative lg:col-span-8">
-          <motion.div
+        <div
+          data-studio-card=""
+          data-cursor="stage"
+          className="relative lg:col-span-8 will-change-transform"
+        >
+          <div
+            ref={sparkRef}
             aria-hidden="true"
-            animate={phase === 'applying' ? { scale: 1.12, rotate: 4 } : { scale: 1, rotate: 0 }}
-            transition={{ duration: 0.28, ease: FINGLORA_EASE }}
-            className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-20"
+            className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-20 will-change-transform"
           >
             <InkSparkTicks className="size-7 sm:size-9" />
-          </motion.div>
+          </div>
 
-          <div className="overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-[0_18px_46px_-12px_rgba(24,18,22,0.09)]">
-            <div className="flex items-center justify-between gap-3 border-b border-stone-200/75 bg-[#FAF9F7] px-4 py-2.5 sm:py-3">
+          <div className="overflow-hidden rounded-[34px] border border-stone-200/90 bg-white shadow-[0_22px_54px_-16px_rgba(24,18,22,0.11)]">
+            <div className="flex items-center justify-between gap-3 border-b border-stone-200/75 bg-[#FAF8F5] px-4 py-2.5 sm:py-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <BrandLogoIcon size="sm" />
                 <div className="min-w-0">
@@ -523,64 +694,51 @@ function AiStudioShowcase() {
                   <p className="hidden truncate text-[11px] text-stone-500 md:block">
                     {phase === 'applying'
                       ? 'Refining manicure on hand…'
-                      : `${activeTurn.name} · ${activeTurn.shape} · ${activeTurn.finish}`}
+                      : activeTurn.name}
                   </p>
                 </div>
               </div>
 
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-200/80 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-600">
-                <motion.span
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-stone-500">
+                <span
                   aria-hidden="true"
-                  animate={phase === 'applying' ? { scale: [1, 1.4, 1] } : { scale: 1 }}
-                  transition={{ duration: 0.7, repeat: phase === 'applying' ? Infinity : 0 }}
-                  className="size-1.5 rounded-full bg-berry"
+                  className={`size-1.5 rounded-full bg-berry ${
+                    phase === 'applying' ? 'animate-pulse scale-125' : ''
+                  }`}
                 />
-                <span>{phase === 'applying' ? 'Updating' : 'Live preview'}</span>
+                <span>{phase === 'applying' ? 'Updating' : 'Live'}</span>
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12">
-              <div className="border-b border-stone-200/75 p-3 sm:p-3.5 md:col-span-7 md:border-b-0 md:border-r">
-                <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-stone-200/75 bg-[#F5F1ED]">
-                  {AI_STUDIO_TURNS.map((turn, idx) => (
-                    <motion.img
-                      key={turn.id}
-                      src={turn.imageUrl}
-                      alt={
-                        idx === activeIdx
-                          ? `${turn.name} previewed live in AI Studio`
-                          : ''
-                      }
-                      aria-hidden={idx !== activeIdx}
-                      initial={false}
-                      animate={{ opacity: idx === activeIdx ? 1 : 0 }}
-                      transition={{ duration: 0.65, ease: FINGLORA_EASE }}
-                      className="absolute inset-0 size-full object-cover select-none"
-                    />
-                  ))}
-
-                  <AnimatePresence>
-                    {phase === 'applying' && (
-                      <motion.div
-                        key={`scan-${scanNonce}`}
-                        aria-hidden="true"
-                        initial={{ y: '-22%', opacity: 0 }}
-                        animate={{ y: '120%', opacity: [0, 1, 1, 0] }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.78, ease: FINGLORA_EASE }}
-                        className="pointer-events-none absolute inset-x-0 h-20 border-b-2 border-berry/75 bg-gradient-to-b from-transparent via-berry/25 to-transparent"
+              <div className="relative flex flex-col items-center justify-center border-b border-stone-200/75 bg-[#FAF7F3]/75 px-3 py-4 md:col-span-7 md:border-b-0 md:border-r">
+                <div
+                  data-studio-arch=""
+                  className="relative aspect-[4/4.2] max-h-[320px] w-full max-w-[290px] overflow-hidden rounded-t-full rounded-b-[28px] border border-stone-200/75 bg-[radial-gradient(circle_at_50%_38%,#FFFFFF_0%,#F4EDE6_76%,#ECE2D8_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] will-change-transform"
+                >
+                  <div data-studio-hand="" className="absolute inset-0 will-change-transform">
+                    {AI_STUDIO_TURNS.map((turn, idx) => (
+                      <img
+                        key={turn.id}
+                        src={turn.imageUrl}
+                        alt={
+                          idx === activeIdx
+                            ? `${turn.name} previewed live in AI Studio`
+                            : ''
+                        }
+                        aria-hidden={idx !== activeIdx}
+                        className={`absolute inset-0 size-full object-contain object-bottom px-4 pt-5 drop-shadow-[0_18px_28px_rgba(24,18,22,0.2)] transition-opacity duration-500 ease-out select-none ${
+                          idx === activeIdx ? 'opacity-100' : 'opacity-0'
+                        }`}
                       />
-                    )}
-                  </AnimatePresence>
-
-                  <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2">
-                    <span className="rounded-lg border border-stone-200/80 bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-stone-900 shadow-sm backdrop-blur-sm transition-colors duration-200">
-                      {phase === 'applying' ? 'Blending finish…' : activeTurn.name}
-                    </span>
-                    <span className="rounded-lg border border-stone-200/80 bg-white/95 px-2 py-1 text-[10px] font-medium text-stone-600 shadow-sm backdrop-blur-sm">
-                      {activeTurn.shape} · {activeTurn.length}
-                    </span>
+                    ))}
                   </div>
+
+                  <div
+                    ref={scanSweepRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-20 opacity-0 border-b-2 border-berry/75 bg-gradient-to-b from-transparent via-berry/25 to-transparent will-change-transform"
+                  />
                 </div>
               </div>
 
@@ -594,67 +752,33 @@ function AiStudioShowcase() {
                     className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 sm:h-8 bg-gradient-to-b from-[#FCFAF8] to-transparent"
                   />
                   <div className="space-y-2.5">
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      {messages.map((msg) =>
-                        msg.role === 'user' ? (
-                          <motion.div
-                            layout
-                            key={msg.id}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -8 }}
-                            transition={{ duration: 0.34, ease: FINGLORA_EASE }}
-                            className="ml-6 rounded-2xl rounded-br-sm bg-[#181216] px-3 py-2 text-xs leading-relaxed text-white"
-                          >
-                            {msg.text}
-                          </motion.div>
-                        ) : (
-                          <motion.div
-                            layout
-                            key={msg.id}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -8 }}
-                            transition={{ duration: 0.36, ease: FINGLORA_EASE }}
-                            className="mr-4 space-y-2 rounded-2xl rounded-bl-sm border border-stone-200/80 bg-white p-2.5 text-xs leading-relaxed text-stone-800 shadow-sm"
-                          >
-                            <p>{msg.text}</p>
-                            {msg.thumbUrl && (
-                              <div className="flex items-center gap-2 rounded-xl border border-stone-200/75 bg-[#FAF9F6] p-1.5">
-                                <img
-                                  src={msg.thumbUrl}
-                                  alt=""
-                                  className="size-8 shrink-0 rounded-lg object-cover"
-                                />
-                                <span className="truncate text-[10px] font-semibold text-[#B51652]">
-                                  {msg.specLabel}
-                                </span>
-                              </div>
-                            )}
-                          </motion.div>
-                        )
-                      )}
-
-                      {phase === 'applying' && (
-                        <motion.div
-                          layout
-                          key="auto-typing-bubble"
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          transition={{ duration: 0.24, ease: FINGLORA_EASE }}
-                          className="mr-8 inline-flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-stone-200/80 bg-white px-3 py-2 text-xs text-stone-500 shadow-sm"
+                    {messages.map((msg) =>
+                      msg.role === 'user' ? (
+                        <div
+                          key={msg.id}
+                          className="fg-chat-enter ml-6 rounded-2xl rounded-br-sm bg-[#181216] px-3 py-2 text-xs leading-relaxed text-white"
                         >
-                          <motion.span
-                            aria-hidden="true"
-                            animate={{ opacity: [0.35, 1, 0.35] }}
-                            transition={{ duration: 0.85, repeat: Infinity }}
-                            className="size-1.5 rounded-full bg-berry"
-                          />
-                          <span>Applying to nails…</span>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                          {msg.text}
+                        </div>
+                      ) : (
+                        <div
+                          key={msg.id}
+                          className="fg-chat-enter mr-4 space-y-2 rounded-2xl rounded-bl-sm border border-stone-200/80 bg-white p-2.5 text-xs leading-relaxed text-stone-800 shadow-sm"
+                        >
+                          <p>{msg.text}</p>
+                        </div>
+                      )
+                    )}
+
+                    {phase === 'applying' && (
+                      <div className="fg-chat-enter mr-8 inline-flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-stone-200/80 bg-white px-3 py-2 text-xs text-stone-500 shadow-sm">
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 animate-pulse rounded-full bg-berry"
+                        />
+                        <span>Applying to nails…</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -676,11 +800,7 @@ function AiStudioShowcase() {
                         : 'Describe any shade, shape, or accent…'}
                     </span>
                     {phase === 'typing' && (
-                      <motion.span
-                        animate={{ opacity: [1, 0, 1] }}
-                        transition={{ duration: 0.65, repeat: Infinity }}
-                        className="ml-0.5 inline-block h-3.5 w-0.5 shrink-0 bg-berry"
-                      />
+                      <span className="ml-0.5 inline-block h-3.5 w-0.5 shrink-0 animate-pulse bg-berry" />
                     )}
                   </div>
                   <div
@@ -696,26 +816,21 @@ function AiStudioShowcase() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
 
-function AskFriendsShowcase() {
+function AskFriendsShowcase({ onOpenAskFriends }: { onOpenAskFriends?: () => void }) {
+  const router = useRouter();
   const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
-  const headerY = useTransform(scrollYProgress, [0, 0.35, 0.68, 1], [18, 0, 0, -10]);
-  const leftCardY = useTransform(scrollYProgress, [0, 0.36, 0.68, 1], [34, 0, 0, -20]);
-  const rightCardY = useTransform(scrollYProgress, [0, 0.36, 0.68, 1], [44, 0, 0, -26]);
+  const sparkRef = useRef<HTMLDivElement>(null);
 
   const [userVote, setUserVote] = useState<'A' | 'B' | null>(null);
 
   const lookA = SHOWCASE_LOOKS[0];
-  const lookB = SHOWCASE_LOOKS[3];
+  const lookB = SHOWCASE_LOOKS[2];
 
   const baseVotesA = 4;
   const baseVotesB = 2;
@@ -745,15 +860,93 @@ function AskFriendsShowcase() {
     },
   ];
 
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    ensureGsapPlugins();
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 90%',
+            end: 'top 32%',
+            scrub: 0.2,
+          },
+        });
+
+        tl.fromTo('[data-friends-header]', { y: 24 }, { y: 0, ease: 'none' }, 0)
+          .fromTo(
+            '[data-friends-card]',
+            { y: 44, scale: 0.96 },
+            { y: 0, scale: 1, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-friends-back]',
+            { rotation: -3.6, y: 24 },
+            { rotation: -1.5, y: 0, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-friends-set-a]',
+            { x: -18, y: 22, rotation: -6 },
+            { x: 0, y: 0, rotation: 0, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-friends-set-b]',
+            { x: 18, y: 34, rotation: 6 },
+            { x: 0, y: 0, rotation: 0, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-friends-vs]',
+            { rotation: -45, scale: 0.72 },
+            { rotation: 0, scale: 1, ease: 'none' },
+            0
+          )
+          .fromTo('[data-friends-tally]', { y: 56 }, { y: 0, ease: 'none' }, 0);
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
+
+  useEffect(() => {
+    if (!userVote || !sparkRef.current) return;
+    gsap.fromTo(
+      sparkRef.current,
+      { scale: 1, rotation: 0 },
+      {
+        scale: 1.14,
+        rotation: 5,
+        duration: 0.18,
+        yoyo: true,
+        repeat: 1,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      }
+    );
+  }, [userVote]);
+
   return (
-    <motion.section
+    <section
       ref={sectionRef}
       id="friends"
       aria-label="Ask Friends"
-      className="scroll-mt-20 border-t border-stone-200/80 bg-white py-10 sm:py-16"
+      className="scroll-mt-20 overflow-x-clip border-t border-stone-200/80 bg-white py-10 sm:py-16"
     >
       <div className="mx-auto max-w-[1440px] space-y-7 md:space-y-10 px-5 sm:px-10 lg:px-16">
-        <motion.div style={{ y: headerY }} className="mx-auto max-w-2xl space-y-2 text-center">
+        <div
+          data-friends-header=""
+          className="mx-auto max-w-2xl space-y-2 text-center will-change-transform"
+        >
           <div className="flex justify-center">
             <SectionEyebrow icon={Columns2} label="Ask Friends" />
           </div>
@@ -761,35 +954,36 @@ function AskFriendsShowcase() {
             <h2 className="font-display font-semibold text-2xl sm:text-3xl lg:text-[38px] leading-[1.12] tracking-[-0.025em] text-[#181216]">
               Torn between two sets? Ask your group chat.
             </h2>
-            <LacquerUnderline className="mt-1.5 w-40 sm:w-48" />
+            <LacquerUnderline drawOnScroll className="mt-1.5 w-40 sm:w-48" />
           </div>
           <p className="hidden md:block mx-auto max-w-xl pt-2 text-sm sm:text-base leading-relaxed text-stone-600">
             Send a 1-tap A/B link to friends or post a Compare Card to your Story. Friends vote anonymously without signing up—only you see the live tally.
           </p>
-        </motion.div>
+        </div>
 
         <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-12 md:gap-10 lg:gap-14">
           {/* Show Card: Left 6 cols on desktop, centered full-width on mobile */}
-          <motion.div
-            style={{ y: leftCardY }}
-            className="mx-auto w-full max-w-[500px] md:col-span-6"
+          <div
+            data-friends-card=""
+            data-cursor="stage"
+            className="mx-auto w-full max-w-[500px] md:col-span-6 will-change-transform"
           >
             <div className="relative">
               <div
+                data-friends-back=""
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -rotate-2 rounded-[26px] border border-stone-200/80 bg-[#F7F5F2]"
+                className="pointer-events-none absolute inset-0 -rotate-1.5 rounded-[36px] border border-stone-200/80 bg-[#F4EFE9] will-change-transform"
               />
 
-              <motion.div
+              <div
+                ref={sparkRef}
                 aria-hidden="true"
-                animate={userVote ? { scale: 1.12, rotate: 4 } : { scale: 1, rotate: 0 }}
-                transition={{ duration: 0.25, ease: FINGLORA_EASE }}
-                className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-20"
+                className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-20 will-change-transform"
               >
                 <InkSparkTicks className="size-7 sm:size-8" />
-              </motion.div>
+              </div>
 
-              <div className="relative rounded-2xl border border-stone-200/90 bg-white p-4 sm:p-5 shadow-[0_18px_46px_-12px_rgba(24,18,22,0.09)]">
+              <div className="relative rounded-[34px] border border-stone-200/90 bg-white p-4 sm:p-5 shadow-[0_22px_54px_-16px_rgba(24,18,22,0.11)]">
                 <div className="flex items-center justify-between gap-3 pb-3.5 sm:pb-4">
                   <BrandLogo size="sm" />
                   <p className="font-sans text-xs sm:text-sm font-semibold text-[#181216]">
@@ -809,53 +1003,60 @@ function AskFriendsShowcase() {
                   ].map(({ key, look, tiltClass }) => {
                     const picked = userVote === key;
                     return (
-                      <motion.button
+                      <div
                         key={key}
-                        type="button"
-                        whileHover={{ y: -2 }}
-                        whileTap={{ scale: 0.98 }}
-                        aria-pressed={picked}
-                        onClick={() => setUserVote(key)}
-                        className={`group relative rounded-xl border bg-white p-1.5 pb-2.5 text-left transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer ${
-                          picked
-                            ? 'border-berry ring-2 ring-berry/25 shadow-md rotate-0'
-                            : `border-stone-200/90 shadow-sm hover:border-stone-300 ${tiltClass}`
-                        }`}
+                        data-friends-set-a={key === 'A' ? '' : undefined}
+                        data-friends-set-b={key === 'B' ? '' : undefined}
+                        className="will-change-transform"
                       >
-                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-stone-100">
-                          <img
-                            src={look.tryOnUrl}
-                            alt={`Set ${key}: ${look.name}`}
-                            loading="lazy"
-                            className="size-full object-cover"
-                          />
-                          <span
-                            className={`absolute left-2 top-2 grid size-5 place-items-center rounded-full text-[10px] font-semibold shadow-sm ${
-                              picked
-                                ? 'bg-berry text-white'
-                                : 'bg-white/95 text-[#181216] backdrop-blur-sm'
-                            }`}
-                          >
-                            {picked ? <Check className="size-3" strokeWidth={2.5} /> : key}
-                          </span>
-                        </div>
+                        <button
+                          type="button"
+                          aria-pressed={picked}
+                          onClick={() => setUserVote(key)}
+                          className={`group relative w-full rounded-t-[120px] rounded-b-[22px] border bg-white p-2 pb-3 text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer ${
+                            picked
+                              ? 'border-berry ring-2 ring-berry/25 shadow-md rotate-0'
+                              : `border-stone-200/90 shadow-sm hover:border-stone-300 ${tiltClass}`
+                          }`}
+                        >
+                          <div className="relative aspect-[4/4.6] w-full overflow-hidden rounded-t-full rounded-b-2xl bg-[radial-gradient(circle_at_50%_38%,#FFFFFF_0%,#F3ECE4_82%)] pt-3">
+                            <img
+                              src={look.tryOnUrl}
+                              alt={`Set ${key}: ${look.name}`}
+                              loading="lazy"
+                              className="size-full object-contain object-bottom px-2 drop-shadow-[0_14px_22px_rgba(24,18,22,0.2)] transition-transform duration-200 group-hover:scale-[1.03]"
+                            />
+                          </div>
 
-                        <p className="truncate px-1 pt-2 font-sans text-xs font-semibold text-[#181216]">
-                          {look.shortName}
-                        </p>
-                      </motion.button>
+                          <div className="flex items-center gap-1.5 px-1.5 pt-2.5">
+                            <span
+                              className={`grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
+                                picked
+                                  ? 'bg-berry text-white'
+                                  : 'border border-stone-200 bg-[#F7F4F0] text-[#181216]'
+                              }`}
+                            >
+                              {picked ? <Check className="size-3" strokeWidth={2.5} /> : key}
+                            </span>
+                            <p className="truncate font-sans text-xs font-semibold text-[#181216]">
+                              {look.shortName}
+                            </p>
+                          </div>
+                        </button>
+                      </div>
                     );
                   })}
 
                   <div
+                    data-friends-vs=""
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-1/2 top-[44%] z-10 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-stone-200/90 bg-white font-sans text-[11px] font-semibold text-stone-600 shadow-sm"
+                    className="pointer-events-none absolute left-1/2 top-[44%] z-10 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-stone-200/90 bg-white font-sans text-[11px] font-semibold text-stone-700 shadow-md will-change-transform"
                   >
                     vs
                   </div>
                 </div>
 
-                {/* Desktop simple footer inside card; mobile keeps live tally right inside card */}
+                {/* Desktop footer inside card; mobile keeps live tally right inside card */}
                 <div className="hidden md:flex mt-4 items-center justify-between border-t border-stone-200/75 pt-3 text-[11px] text-stone-500">
                   <span aria-live="polite">
                     {userVote ? `Set ${userVote}` : 'Tap A or B'}
@@ -882,22 +1083,20 @@ function AskFriendsShowcase() {
                     </div>
                   </div>
                   <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-stone-200/80">
-                    <motion.div
-                      className="h-full bg-berry"
-                      initial={false}
-                      animate={{ width: `${pctA}%` }}
-                      transition={{ duration: 0.35, ease: FINGLORA_EASE }}
+                    <div
+                      className="h-full bg-berry transition-[width] duration-300 ease-out"
+                      style={{ width: `${pctA}%` }}
                     />
                   </div>
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Desktop Only Right 6 cols: Private Dashboard Tally + CTA */}
-          <motion.div
-            style={{ y: rightCardY }}
-            className="hidden md:block mx-auto w-full max-w-md space-y-5 md:col-span-6 lg:mx-0"
+          <div
+            data-friends-tally=""
+            className="hidden md:block mx-auto w-full max-w-md space-y-5 md:col-span-6 lg:mx-0 will-change-transform"
           >
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
@@ -924,11 +1123,11 @@ function AskFriendsShowcase() {
                     </span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200/75">
-                    <motion.div
-                      className={`h-full rounded-full ${row.isLeader ? 'bg-berry' : 'bg-stone-400'}`}
-                      initial={false}
-                      animate={{ width: `${row.pct}%` }}
-                      transition={{ duration: 0.42, ease: FINGLORA_EASE }}
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-400 ease-out ${
+                        row.isLeader ? 'bg-berry' : 'bg-stone-400'
+                      }`}
+                      style={{ width: `${row.pct}%` }}
                     />
                   </div>
                 </div>
@@ -936,13 +1135,14 @@ function AskFriendsShowcase() {
             </div>
 
             <div className="flex items-center gap-4">
-              <Link
-                href="/ask-friends"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-berry px-5 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+              <button
+                type="button"
+                onClick={() => (onOpenAskFriends ? onOpenAskFriends() : router.push('/ask-friends'))}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-berry px-5 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
               >
                 Create a Free Poll Link
                 <ArrowRight className="size-4" strokeWidth={1.75} />
-              </Link>
+              </button>
               {userVote && (
                 <button
                   type="button"
@@ -953,22 +1153,17 @@ function AskFriendsShowcase() {
                 </button>
               )}
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
 
-function NailTechBriefShowcase() {
+function NailTechBriefShowcase({ onOpenPassport }: { onOpenPassport?: () => void }) {
+  const router = useRouter();
   const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
-  const briefY = useTransform(scrollYProgress, [0, 0.36, 0.68, 1], [44, 0, 0, -24]);
-  const briefScale = useTransform(scrollYProgress, [0, 0.34, 0.7, 1], [0.978, 1, 1, 0.992]);
-  const copyY = useTransform(scrollYProgress, [0, 0.36, 0.68, 1], [18, 0, 0, -12]);
+  const sparkRef = useRef<HTMLDivElement>(null);
 
   const briefPresets = [SHOWCASE_LOOKS[0], SHOWCASE_LOOKS[1], SHOWCASE_LOOKS[2]];
   const [presetIdx, setPresetIdx] = useState(1);
@@ -976,62 +1171,164 @@ function NailTechBriefShowcase() {
 
   const brief = briefPresets[presetIdx];
 
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    ensureGsapPlugins();
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 90%',
+            end: 'top 32%',
+            scrub: 0.2,
+          },
+        });
+
+        tl.fromTo(
+          '[data-tech-card]',
+          { y: 46, scale: 0.96 },
+          { y: 0, scale: 1, ease: 'none' },
+          0
+        )
+          .fromTo(
+            '[data-tech-back]',
+            { rotation: -3.5, y: 24 },
+            { rotation: -1.5, y: 0, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-tech-arch]',
+            { clipPath: 'inset(12% 0% 0% 0% round 999px 999px 28px 28px)' },
+            { clipPath: 'inset(0% 0% 0% 0% round 999px 999px 28px 28px)', ease: 'none' },
+            0
+          )
+          .fromTo('[data-tech-copy]', { y: 24 }, { y: 0, ease: 'none' }, 0);
+
+        gsap.fromTo(
+          '[data-tech-hand]',
+          { y: 18 },
+          {
+            y: -14,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.2,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          '[data-tech-spec]',
+          { y: 12 },
+          {
+            y: 0,
+            stagger: 0.08,
+            duration: 0.45,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: '[data-tech-specs]',
+              start: 'top 92%',
+              once: true,
+            },
+          }
+        );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
+
+  useEffect(() => {
+    if (!copiedBrief || !sparkRef.current) return;
+    gsap.fromTo(
+      sparkRef.current,
+      { scale: 1, rotation: 0 },
+      {
+        scale: 1.14,
+        rotation: 5,
+        duration: 0.18,
+        yoyo: true,
+        repeat: 1,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      }
+    );
+  }, [copiedBrief]);
+
   const handleCopyBrief = async () => {
     const text = `${brief.name}\nShape: ${brief.shape}\nLength: ${brief.length}\nFinish: ${brief.finish}\nNote: ${brief.techNote}`;
-    await navigator.clipboard?.writeText(text).catch(() => {});
+    try {
+      await navigator.clipboard?.writeText(text);
+    } catch {}
     setCopiedBrief(true);
     setTimeout(() => setCopiedBrief(false), 1800);
   };
 
   return (
-    <motion.section
+    <section
       ref={sectionRef}
       id="tech"
       aria-label="For your nail tech"
-      className="scroll-mt-20 border-t border-stone-200/80 bg-white py-10 sm:py-16"
+      className="scroll-mt-20 overflow-x-clip border-t border-stone-200/80 bg-white py-10 sm:py-16"
     >
       <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-7 md:gap-10 px-5 sm:px-10 md:grid-cols-12 lg:gap-16 lg:px-16">
-        {/* Salon Brief Card: Second on mobile (below heading), Left 6 cols on desktop */}
-        <motion.div
-          style={{ y: briefY, scale: briefScale }}
-          className="order-2 md:order-1 mx-auto w-full max-w-[460px] md:col-span-6"
+        {/* Salon Brief Card: Second on mobile (below heading), Right 6 cols on desktop */}
+        <div
+          data-tech-card=""
+          data-cursor="stage"
+          className="order-2 md:order-2 mx-auto w-full max-w-[460px] md:col-span-6 will-change-transform"
         >
           <div className="relative">
             <div
+              data-tech-back=""
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -rotate-2 rounded-[26px] border border-stone-200/80 bg-[#F7F5F2]"
+              className="pointer-events-none absolute inset-0 -rotate-1.5 rounded-[36px] border border-stone-200/80 bg-[#F4EFE9] will-change-transform"
             />
 
-            <motion.div
+            <div
+              ref={sparkRef}
               aria-hidden="true"
-              animate={copiedBrief ? { scale: 1.12, rotate: 4 } : { scale: 1, rotate: 0 }}
-              transition={{ duration: 0.25, ease: FINGLORA_EASE }}
-              className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-20"
+              className="pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-20 will-change-transform"
             >
               <InkSparkTicks className="size-7 sm:size-8" />
-            </motion.div>
+            </div>
 
-            <div className="relative space-y-3 sm:space-y-3.5 rounded-2xl border border-stone-200/90 bg-white p-4 sm:p-5 shadow-[0_18px_46px_-12px_rgba(24,18,22,0.09)]">
+            <div className="relative space-y-3 sm:space-y-3.5 rounded-[34px] border border-stone-200/90 bg-white p-4 sm:p-5 shadow-[0_22px_54px_-16px_rgba(24,18,22,0.11)]">
               <div className="flex items-center justify-between gap-3">
                 <BrandLogo size="sm" />
-                <span className="font-sans text-xs font-semibold text-[#B51652]">
+                <span className="font-sans text-[11px] font-semibold text-[#B51652]">
                   Salon brief
                 </span>
               </div>
 
-              <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-stone-200/80 bg-[#F5F1ED]">
-                {briefPresets.map((item, idx) => (
-                  <motion.img
-                    key={item.id}
-                    src={item.tryOnUrl}
-                    alt={idx === presetIdx ? `${item.name} reference preview for nail technician` : ''}
-                    aria-hidden={idx !== presetIdx}
-                    initial={false}
-                    animate={{ opacity: idx === presetIdx ? 1 : 0 }}
-                    transition={{ duration: 0.35, ease: FINGLORA_EASE }}
-                    className="absolute inset-0 size-full object-cover"
-                  />
-                ))}
+              <div className="relative flex justify-center rounded-[26px] border border-stone-200/60 bg-[#FAF7F3]/75 px-3 py-3.5">
+                <div
+                  data-tech-arch=""
+                  className="relative aspect-[4/4.3] max-h-[250px] w-full max-w-[235px] overflow-hidden rounded-t-full rounded-b-[24px] border border-stone-200/75 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F4EDE6_78%,#ECE2D8_100%)] will-change-transform"
+                >
+                  <div data-tech-hand="" className="absolute inset-0 will-change-transform">
+                    {briefPresets.map((item, idx) => (
+                      <img
+                        key={item.id}
+                        src={item.tryOnUrl}
+                        alt={idx === presetIdx ? `${item.name} reference preview for nail technician` : ''}
+                        aria-hidden={idx !== presetIdx}
+                        className={`absolute inset-0 size-full object-contain object-bottom px-3 pt-4 drop-shadow-[0_14px_22px_rgba(24,18,22,0.2)] transition-opacity duration-350 ease-out ${
+                          idx === presetIdx ? 'opacity-100' : 'opacity-0'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
 
               {/* Mobile-only compact preset tabs inside card (desktop uses right column) */}
@@ -1056,13 +1353,16 @@ function NailTechBriefShowcase() {
                 })}
               </div>
 
-              <div className="grid grid-cols-3 divide-x divide-stone-200/80 border-y border-stone-200/80 py-2 sm:py-2.5 text-center">
+              <div
+                data-tech-specs=""
+                className="grid grid-cols-3 divide-x divide-stone-200/80 border-y border-stone-200/80 py-2 sm:py-2.5 text-center"
+              >
                 {[
                   ['Shape', brief.shape],
                   ['Length', brief.length],
                   ['Finish', brief.finish],
                 ].map(([label, value]) => (
-                  <div key={label} className="px-2">
+                  <div key={label} data-tech-spec="" className="px-2">
                     <p className="text-[10px] uppercase tracking-wider text-stone-500">{label}</p>
                     <p className="mt-0.5 font-sans text-xs sm:text-sm font-semibold text-[#181216]">
                       {value}
@@ -1076,11 +1376,10 @@ function NailTechBriefShowcase() {
                   <span className="font-semibold text-[#181216]">Prep note:</span>{' '}
                   {brief.techNote}
                 </p>
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.96 }}
                   onClick={() => void handleCopyBrief()}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-800 transition-colors hover:border-stone-300 hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry cursor-pointer"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-800 transition-all hover:border-stone-300 hover:text-berry active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry cursor-pointer"
                 >
                   {copiedBrief ? (
                     <>
@@ -1093,16 +1392,16 @@ function NailTechBriefShowcase() {
                       Copy
                     </>
                   )}
-                </motion.button>
+                </button>
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
 
-        {/* Heading First on Mobile (headline only); Right 6 cols on Desktop with description, presets & CTA */}
-        <motion.div
-          style={{ y: copyY }}
-          className="order-1 md:order-2 space-y-6 text-center md:col-span-6 md:text-left"
+        {/* Heading First on Mobile (headline only); Left 6 cols on Desktop with description, presets & CTA */}
+        <div
+          data-tech-copy=""
+          className="order-1 md:order-1 space-y-6 text-center md:col-span-6 md:text-left will-change-transform"
         >
           <div className="space-y-3">
             <SectionEyebrow label="Show to Nail Tech" />
@@ -1111,7 +1410,7 @@ function NailTechBriefShowcase() {
                 <span className="md:hidden">Walk into the salon with zero guesswork.</span>
                 <span className="hidden md:inline">Walk into the salon with zero miscommunication.</span>
               </h2>
-              <LacquerUnderline className="mt-1.5 w-40 sm:w-44" />
+              <LacquerUnderline drawOnScroll className="mt-1.5 w-40 sm:w-44" />
             </div>
             <p className="hidden md:block text-sm sm:text-base leading-relaxed text-stone-600">
               Turn your preview into a shareable Design Passport (#FGL) with your hand mockup, exact shape, length, finish, and step-by-step tech prep notes.
@@ -1140,17 +1439,18 @@ function NailTechBriefShowcase() {
           </div>
 
           <div className="hidden md:block">
-            <Link
-              href="/passport"
-              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-stone-900 underline decoration-stone-300 underline-offset-4 transition-colors hover:text-berry hover:decoration-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+            <button
+              type="button"
+              onClick={() => (onOpenPassport ? onOpenPassport() : router.push('/passport'))}
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-stone-900 underline decoration-stone-300 underline-offset-4 transition-colors hover:text-berry hover:decoration-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
             >
               Create your shareable Design Passport
               <ArrowRight className="size-4" strokeWidth={1.75} />
-            </Link>
+            </button>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
 
@@ -1162,102 +1462,146 @@ function ClosingBrandCta({
   onSignUpClick?: () => void;
 }) {
   const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end end'],
-  });
-  const cardY = useTransform(scrollYProgress, [0, 0.75, 1], [18, 0, 0]);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    ensureGsapPlugins();
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 92%',
+            end: 'bottom bottom',
+            scrub: 0.2,
+          },
+        });
+
+        tl.fromTo(
+          '[data-closing-card]',
+          { y: 38, scale: 0.96 },
+          { y: 0, scale: 1, ease: 'none' },
+          0
+        )
+          .fromTo(
+            '[data-closing-back]',
+            { rotation: -2.4 },
+            { rotation: -0.6, ease: 'none' },
+            0
+          )
+          .fromTo(
+            '[data-closing-emblem]',
+            { rotation: -26, scale: 0.85 },
+            { rotation: 0, scale: 1, ease: 'none' },
+            0
+          );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
 
   return (
-    <motion.section
+    <section
       ref={sectionRef}
       aria-label="Start free preview"
-      className="hidden md:block border-t border-stone-200/80 bg-white py-10 sm:py-14"
+      className="overflow-x-clip border-t border-stone-200/80 bg-white py-10 sm:py-16"
     >
-      <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-16">
-        <motion.div style={{ y: cardY }} className="relative">
+      <div className="mx-auto max-w-4xl px-5 sm:px-10">
+        <div
+          data-closing-card=""
+          data-cursor="stage"
+          className="relative will-change-transform"
+        >
           <div
+            data-closing-back=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -rotate-[0.5deg] rounded-[26px] border border-stone-200/80 bg-[#F7F5F2]"
+            className="pointer-events-none absolute inset-0 -rotate-[0.6deg] rounded-[26px] border border-stone-200/80 bg-[#F7F5F2] will-change-transform"
           />
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-2.5 -top-5 z-30"
+            className="pointer-events-none absolute -right-1 -top-4 sm:-right-2.5 sm:-top-5 z-30"
           >
-            <InkSparkTicks className="size-8" />
+            <InkSparkTicks className="size-7 sm:size-8" />
           </div>
 
-          <div className="relative grid grid-cols-1 divide-y divide-stone-200/80 overflow-hidden rounded-[22px] border border-stone-200/90 bg-white shadow-[0_14px_38px_-14px_rgba(24,18,22,0.07)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-            {/* Left 7 cols: Editorial Closing Pitch */}
-            <div className="flex flex-col justify-center space-y-4 p-7 sm:p-10 lg:col-span-7 lg:px-12 lg:py-11">
-              <div className="inline-flex items-center gap-2">
+          <div className="relative flex flex-col items-center space-y-4 sm:space-y-5 overflow-hidden rounded-[22px] border border-stone-200/90 bg-white px-5 py-8 text-center shadow-[0_14px_38px_-14px_rgba(24,18,22,0.07)] sm:px-14 sm:py-12">
+            <div className="inline-flex items-center gap-2">
+              <span data-closing-emblem="" className="inline-flex will-change-transform">
                 <BrandLogoIcon size="sm" className="w-4 h-4 sm:w-4 sm:h-4" />
-                <span className="text-xs font-semibold text-[#B51652]">
-                  Studio try-on
-                </span>
-              </div>
-
-              <div>
-                <h2 className="font-display font-semibold text-2xl sm:text-3xl lg:text-[34px] leading-[1.12] tracking-[-0.025em] text-[#181216]">
-                  Test your next set before you sit in the chair.
-                </h2>
-                <LacquerUnderline className="mt-2 w-40" />
-              </div>
-
-              <p className="max-w-lg text-sm leading-relaxed text-stone-600">
-                Start with 1 instant guest preview—then unlock 10 free try-on credits and save your hand profile when you create a free account.
-              </p>
+              </span>
+              <span className="text-xs font-semibold text-[#B51652]">
+                Studio try-on
+              </span>
             </div>
 
-            {/* Right 5 cols: Minimal Action Column */}
-            <div className="flex flex-col justify-center gap-5 p-7 sm:p-10 lg:col-span-5 lg:px-12 lg:py-11">
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/free-tryon"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-berry px-6 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-                >
-                  Try On My Hand Free
-                  <ArrowRight className="size-4" strokeWidth={1.75} />
-                </Link>
-                {(onSignUpClick || onSignInClick) && (
-                  <button
-                    type="button"
-                    onClick={onSignUpClick || onSignInClick}
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-800 transition-colors hover:border-stone-300 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
-                  >
-                    Claim 10 Free Credits
-                  </button>
-                )}
-              </div>
+            <div className="flex flex-col items-center">
+              <h2 className="font-display font-semibold text-2xl sm:text-3xl lg:text-[36px] leading-[1.12] tracking-[-0.025em] text-[#181216]">
+                Test your next set before you sit in the chair.
+              </h2>
+              <LacquerUnderline drawOnScroll className="mt-2 w-36 sm:w-40" />
+            </div>
 
-              <div className="border-t border-stone-200/80 pt-3.5 text-xs text-stone-500">
-                <span>No card required · Works with any Pinterest or Instagram screenshot</span>
-              </div>
+            <p className="max-w-xl text-xs sm:text-[15px] leading-relaxed text-stone-600">
+              Start with 1 instant guest preview—then unlock 10 free try-on credits and save your hand profile when you create a free account.
+            </p>
+
+            <div className="flex w-full flex-col items-stretch justify-center gap-2.5 pt-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <Link
+                href="/free-tryon"
+                className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-berry px-6 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+              >
+                Try On My Hand Free
+                <ArrowRight className="size-4" strokeWidth={1.75} />
+              </Link>
+              {(onSignUpClick || onSignInClick) && (
+                <button
+                  type="button"
+                  onClick={onSignUpClick || onSignInClick}
+                  className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-800 transition-colors hover:border-stone-300 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+                >
+                  Claim 10 Free Credits
+                </button>
+              )}
+            </div>
+
+            <div className="w-full max-w-md border-t border-stone-200/80 pt-3.5 sm:pt-4 text-[11px] sm:text-xs text-stone-500">
+              <span>No card required · Works with any Pinterest or Instagram screenshot</span>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
 
 export function LandingProductSections({
   onSignInClick,
   onSignUpClick,
+  onOpenStudio,
+  onOpenAskFriends,
+  onOpenPassport,
 }: {
   onSignInClick?: () => void;
   onSignUpClick?: () => void;
+  onOpenStudio?: () => void;
+  onOpenAskFriends?: () => void;
+  onOpenPassport?: () => void;
 }) {
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="bg-white text-[#181216]">
-        <VirtualTryOnShowcase />
-        <AiStudioShowcase />
-        <AskFriendsShowcase />
-        <NailTechBriefShowcase />
-        <ClosingBrandCta onSignInClick={onSignInClick} onSignUpClick={onSignUpClick} />
-      </div>
-    </MotionConfig>
+    <div className="bg-white text-[#181216]">
+      <VirtualTryOnShowcase />
+      <AiStudioShowcase onOpenStudio={onOpenStudio} />
+      <AskFriendsShowcase onOpenAskFriends={onOpenAskFriends} />
+      <NailTechBriefShowcase onOpenPassport={onOpenPassport} />
+      <ClosingBrandCta onSignInClick={onSignInClick} onSignUpClick={onSignUpClick} />
+    </div>
   );
 }

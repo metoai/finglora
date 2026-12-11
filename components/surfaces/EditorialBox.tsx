@@ -1,18 +1,61 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-export const FINGLORA_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-export const FINGLORA_VIEWPORT = { once: true, amount: 0.14 } as const;
+let gsapRegistered = false;
 
-/** Berry lacquer brush underline stroke. */
+/** Registers GSAP ScrollTrigger safely once in the browser. */
+export function ensureGsapPlugins() {
+  if (typeof window === 'undefined' || gsapRegistered) return;
+  gsap.registerPlugin(ScrollTrigger);
+  gsapRegistered = true;
+}
+
+/** Berry lacquer brush underline stroke, optionally drawn on scroll with GSAP. */
 export function LacquerUnderline({
   className = '',
   compact = false,
+  drawOnScroll = false,
 }: {
   className?: string;
   compact?: boolean;
+  drawOnScroll?: boolean;
 }) {
+  const pathRef = useRef<SVGPathElement | null>(null);
+
+  useEffect(() => {
+    const path = pathRef.current;
+    if (!drawOnScroll || !path) return;
+
+    ensureGsapPlugins();
+    const length = path.getTotalLength();
+
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.set(path, {
+        strokeDasharray: length,
+        strokeDashoffset: length * 0.92,
+        opacity: 0.4,
+      });
+
+      gsap.to(path, {
+        strokeDashoffset: 0,
+        opacity: 1,
+        duration: 0.7,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: path,
+          start: 'top 92%',
+          once: true,
+        },
+      });
+    });
+
+    return () => mm.revert();
+  }, [drawOnScroll]);
+
   return (
     <svg
       aria-hidden="true"
@@ -23,6 +66,7 @@ export function LacquerUnderline({
       } ${className}`}
     >
       <path
+        ref={pathRef}
         d="M4 13.5C58 5.2 145 3.6 216 9.8"
         stroke="#E0246A"
         strokeWidth={compact ? '5.5' : '4.2'}
