@@ -733,6 +733,18 @@ export function LandingSurface({
                 >
                   Ask Friends
                 </button>
+                <Link
+                  href="/privacy"
+                  className="text-[12.5px] md:text-xs text-stone-500 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                >
+                  Privacy
+                </Link>
+                <Link
+                  href="/terms"
+                  className="text-[12.5px] md:text-xs text-stone-500 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                >
+                  Terms
+                </Link>
                 {onSignInClick && (
                   <button
                     type="button"
