@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { callSupabaseServerRpc, getAdminRpcSecret, verifyAdminRequest } from '@/lib/server/admin-auth';
+import { DEFAULT_FROM_EMAIL } from '@/lib/services/email';
+import { SITE_DOMAIN } from '@/lib/site';
 
 export async function GET(req: NextRequest) {
   try {
@@ -32,7 +34,7 @@ export async function GET(req: NextRequest) {
 
     // Resend API domain stats
     let resendStatus = process.env.RESEND_API_KEY ? 'operational' : 'unconfigured';
-    let resendDomain = 'mail.metoai.site';
+    let resendDomain = SITE_DOMAIN;
     if (process.env.RESEND_API_KEY) {
       try {
         const resendRes = await fetch('https://api.resend.com/domains', {
@@ -62,7 +64,7 @@ export async function GET(req: NextRequest) {
         resend: {
           domain: resendDomain,
           status: resendStatus,
-          sender: process.env.RESEND_FROM_EMAIL || 'Finglora <onboarding@resend.dev>',
+          sender: DEFAULT_FROM_EMAIL,
         },
         categoryCounts,
         recentUsers,

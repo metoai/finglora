@@ -13,8 +13,13 @@ export function getResendClient(): Resend | null {
   return _resendClient;
 }
 
+export const DEFAULT_CONTACT_EMAIL = 'hello@finglora.com';
+
 export const DEFAULT_FROM_EMAIL =
-  process.env.RESEND_FROM_EMAIL || 'Finglora <onboarding@resend.dev>';
+  process.env.RESEND_FROM_EMAIL || `Finglora <${DEFAULT_CONTACT_EMAIL}>`;
+
+export const DEFAULT_REPLY_TO_EMAIL =
+  process.env.RESEND_REPLY_TO_EMAIL || DEFAULT_CONTACT_EMAIL;
 
 function escapeHtml(value: unknown): string {
   if (typeof value !== 'string') return '';
@@ -74,6 +79,8 @@ function emailLayout(title: string, bodyContent: string): string {
             <td style="padding: 20px 32px; background: #fafafa; border-top: 1px solid #f0f0f0; font-size: 12px; color: #888888; text-align: left;">
               Finglora &bull; Virtual Manicure Studio<br>
               <a href="${SITE_URL}" style="color: #888888; text-decoration: underline;">${escapeHtml(SITE_DOMAIN)}</a>
+              &nbsp;&bull;&nbsp;
+              <a href="mailto:${DEFAULT_CONTACT_EMAIL}" style="color: #888888; text-decoration: underline;">${DEFAULT_CONTACT_EMAIL}</a>
             </td>
           </tr>
 

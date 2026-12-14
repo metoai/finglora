@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getResendClient, DEFAULT_FROM_EMAIL, getPassportEmailHtml } from '@/lib/services/email';
+import { getResendClient, DEFAULT_FROM_EMAIL, DEFAULT_REPLY_TO_EMAIL, getPassportEmailHtml } from '@/lib/services/email';
 import { getVerifiedRequestUser, verifyAdminRequest } from '@/lib/server/admin-auth';
 import { checkDistributedRateLimit, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { readBoundedJson } from '@/lib/server/read-json';
@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
 
     const { data, error } = await resend.emails.send({
       from: DEFAULT_FROM_EMAIL,
+      replyTo: DEFAULT_REPLY_TO_EMAIL,
       to: cleanEmail,
       subject: `Your Finglora Design Recipe — ${cleanCode} (${cleanName || 'Bespoke Look'})`,
       html: getPassportEmailHtml({

@@ -55,14 +55,14 @@ const PRIVACY_SECTIONS: readonly LegalSection[] = [
     title: 'Sharing, Retention & Your Controls',
     paragraphs: [
       'Your saved hand profile, favorites, and design history remain private to your account unless you intentionally share a Design Passport (/p/...) or Ask Friends poll (/poll/...) URL.',
-      'You can update or clear saved hand photos from your profile or request permanent account and data deletion at any time by contacting support@finglora.com.',
+      'You can update or clear saved hand photos from your profile or request permanent account and data deletion at any time by contacting hello@finglora.com.',
     ],
   },
   {
     title: 'Updates & Contact',
     paragraphs: [
       'We may update this Privacy Policy as Finglora evolves and will reflect the latest revision date at the top of this page.',
-      'For privacy questions or data deletion requests, contact support@finglora.com or hello@finglora.com.',
+      'For privacy questions or data deletion requests, contact hello@finglora.com.',
     ],
   },
 ];

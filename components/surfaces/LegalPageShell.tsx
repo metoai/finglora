@@ -105,8 +105,8 @@ export function LegalPageShell({
             <Link href="/terms" className="transition-colors hover:text-berry">
               Terms of Service
             </Link>
-            <a href="mailto:support@finglora.com" className="transition-colors hover:text-berry">
-              support@finglora.com
+            <a href="mailto:hello@finglora.com" className="transition-colors hover:text-berry">
+              hello@finglora.com
             </a>
           </div>
         </div>

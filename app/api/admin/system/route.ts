@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/server/admin-auth';
+import { DEFAULT_FROM_EMAIL } from '@/lib/services/email';
 import { CREDIT_PACKS, MONTHLY_PLANS, MIN_CUSTOM_CREDITS, MAX_CUSTOM_CREDITS, EXTRA_CUSTOM_CREDIT_CENTS } from '@/lib/credit-pricing';
 
 export async function GET(req: NextRequest) {
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     const hasResendKey = !!process.env.RESEND_API_KEY;
     const hasSupabaseUrl = !!process.env.NEXT_PUBLIC_SUPABASE_URL;
     const hasSupabaseAnon = !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const resendFromEmail = process.env.RESEND_FROM_EMAIL || 'Finglora <onboarding@resend.dev>';
+    const resendFromEmail = DEFAULT_FROM_EMAIL;
 
     // Test Gemini / Vertex connectivity without exposing keys
     let geminiStatus = hasGeminiKey ? 'unknown' : 'unconfigured';

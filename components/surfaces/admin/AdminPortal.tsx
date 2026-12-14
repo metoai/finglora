@@ -1057,7 +1057,7 @@ export default function AdminPortal() {
                       required
                       value={testEmailAddress}
                       onChange={(e) => setTestEmailAddress(e.target.value)}
-                      placeholder="metoaipr@gmail.com"
+                      placeholder="alazar@finglora.com"
                       className="w-full h-10 px-3.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:border-[#E0246A]"
                     />
                   </div>
@@ -1115,7 +1115,7 @@ export default function AdminPortal() {
                     <div className="p-3 rounded-xl bg-stone-50 border border-stone-100 flex justify-between items-center">
                       <span className="text-stone-600 font-medium">Default Sender</span>
                       <span className="font-mono text-stone-900 font-semibold text-[11px]">
-                        {emailConfig?.currentFromEmail || 'Finglora <onboarding@resend.dev>'}
+                        {emailConfig?.currentFromEmail || 'Finglora <hello@finglora.com>'}
                       </span>
                     </div>
 
@@ -1144,7 +1144,7 @@ export default function AdminPortal() {
                 </div>
 
                 <div className="pt-3 border-t border-stone-100 text-[11px] text-stone-400">
-                  Deliverability tips: Sandbox mode delivers to registered Resend account owner (`metoaipr@gmail.com`). Add DNS records for custom domains to send to any third-party recipient.
+                  Deliverability: Outgoing mail sends from Finglora &lt;hello@finglora.com&gt; over your verified finglora.com domain.
                 </div>
               </div>
             </div>

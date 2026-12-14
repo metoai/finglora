@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/server/admin-auth';
+import { DEFAULT_FROM_EMAIL } from '@/lib/services/email';
 
 export async function GET(req: NextRequest) {
   try {
@@ -9,7 +10,7 @@ export async function GET(req: NextRequest) {
     }
 
     const resendKey = process.env.RESEND_API_KEY;
-    const currentFromEmail = process.env.RESEND_FROM_EMAIL || 'Finglora <onboarding@resend.dev>';
+    const currentFromEmail = DEFAULT_FROM_EMAIL;
 
     // Fetch verified domains from Resend
     let domains: unknown[] = [];

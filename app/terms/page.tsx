@@ -52,14 +52,14 @@ const TERMS_SECTIONS: readonly LegalSection[] = [
     title: 'Credits, Subscriptions & Billing',
     paragraphs: [
       'New visitors may access limited free guest previews, and signed-in accounts receive complimentary starter credits subject to change. Optional one-time credit packs and monthly subscription plans are priced in USD at checkout and processed by our payment partner.',
-      'Monthly subscriptions renew automatically unless canceled prior to the next billing date through your account settings or by contacting support. If a confirmed payment fails to credit your account due to a technical issue, or for billing/refund inquiries, reach out to billing@finglora.com or support@finglora.com.',
+      'Monthly subscriptions renew automatically unless canceled prior to the next billing date through your account settings or by contacting support. If a confirmed payment fails to credit your account due to a technical issue, or for billing/refund inquiries, reach out to hello@finglora.com.',
     ],
   },
   {
     title: 'Limitation of Liability & Contact',
     paragraphs: [
       'Finglora is provided on an "as available" basis without warranties of uninterrupted availability. To the fullest extent permitted by law, Finglora is not liable for indirect or consequential damages arising from salon appointments or service interruptions.',
-      'Questions about these Terms can be sent to support@finglora.com.',
+      'Questions about these Terms can be sent to hello@finglora.com.',
     ],
   },
 ];
