@@ -1238,19 +1238,9 @@ export function TryOnView({
                     disabled={isSynthesizingHand}
                     onClick={() => {
                       setIsLocallyCleared(false);
+                      setSynthesizedHandUrl(null);
+                      setTryOnView('before');
                       onSelectExploreDesign?.(design.id);
-                      if (customTryOnHandUrl || capturedFrameUrl) {
-                        void handleSynthesizeHand(false, {
-                          id: design.id,
-                          url: design.photoUrl,
-                          title: design.title,
-                          shape: design.nails?.middle?.shape,
-                          nails: design.nails,
-                        });
-                      } else {
-                        setSynthesizedHandUrl(null);
-                        setTryOnView('before');
-                      }
                     }}
                     className={`flex items-center gap-2 p-2 rounded-xl border text-left transition-all cursor-pointer group active:scale-95 ${
                       isSelected

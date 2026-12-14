@@ -332,10 +332,8 @@ export function CustomerApp({
   };
 
   const handlePickExploreDesign = (id: string) => {
+    setAutoApplyNonce(0);
     onSelectExploreDesign(id);
-    if (customTryOnHandUrl || capturedFrameUrl) {
-      setAutoApplyNonce((n) => n + 1);
-    }
   };
 
   return (
