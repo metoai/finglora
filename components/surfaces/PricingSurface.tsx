@@ -165,13 +165,13 @@ export function PricingSurface() {
                   <Crown className="size-3.5 text-berry" aria-hidden="true" />
                   <span>{isVip ? 'Unlimited previews' : `${creditsRemaining ?? FREE_SIGNUP_CREDITS} credits`}</span>
                 </span>
-                <Link
+                <a
                   href="/home"
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-berry px-3.5 py-1.5 font-semibold text-white transition-colors hover:bg-berry-dark"
                 >
                   Open Studio
                   <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
+                </a>
               </>
             ) : (
               <>

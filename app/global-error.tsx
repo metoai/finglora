@@ -1,11 +1,19 @@
 'use client';
 
+import { useEffect } from 'react';
+import { attemptAutoChunkReload, reloadAppWindow } from '@/lib/chunkError';
+
 export default function GlobalError({
-  reset,
+  error,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    console.error('[Finglora Global Error]:', error);
+    attemptAutoChunkReload(error);
+  }, [error]);
+
   return (
     <html lang="en">
       <body style={{ margin: 0, backgroundColor: '#FAF7F2', color: '#1F1A1C', fontFamily: 'system-ui, sans-serif' }}>
@@ -17,7 +25,7 @@ export default function GlobalError({
             </p>
             <button
               type="button"
-              onClick={reset}
+              onClick={reloadAppWindow}
               style={{ width: '100%', height: '42px', border: 0, borderRadius: '12px', backgroundColor: '#E0246A', color: '#fff', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
             >
               Reload
