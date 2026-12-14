@@ -674,27 +674,23 @@ export function HomeHubView({
               type="button"
               aria-label={`Try on ${look.title}`}
               onClick={() => onSelectExploreDesign(exploreDesigns?.length ? look.id : look.photoUrl)}
-              className="group relative h-60 w-[68%] shrink-0 snap-start overflow-hidden rounded-2xl bg-stone-100 text-left shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry sm:h-72 sm:w-56"
+              className="group relative h-60 w-[68%] shrink-0 snap-start overflow-hidden rounded-2xl bg-stone-100 text-left shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry sm:h-72 sm:w-56 cursor-pointer"
             >
               <img
                 src={look.photoUrl}
-                alt=""
+                alt={look.title}
                 loading={idx < 2 ? 'eager' : 'lazy'}
                 decoding="async"
-                className="absolute inset-0 h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               />
-              <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
-              <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2 py-1 text-[10px] font-semibold capitalize text-stone-800">
+              <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-medium capitalize text-stone-800 shadow-2xs">
                 {look.displayCategory}
               </span>
-              <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 text-white">
-                <span className="min-w-0">
-                  <span className="block line-clamp-2 text-sm font-semibold leading-tight">{look.title}</span>
-                  <span className="mt-1 block text-[11px] capitalize text-white/80">{look.shape} · {look.finish}</span>
-                </span>
-                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-berry-dark">
-                  <ArrowRight className="size-4" />
-                </span>
+              <span
+                aria-hidden="true"
+                className="absolute bottom-2.5 right-2.5 grid size-8 place-items-center rounded-full bg-white/95 text-berry-dark shadow-sm transition-transform duration-200 group-hover:scale-105"
+              >
+                <ArrowRight className="size-4" />
               </span>
             </button>
           ))}
