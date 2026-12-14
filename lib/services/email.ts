@@ -68,9 +68,9 @@ function emailLayout(title: string, bodyContent: string): string {
 
           <!-- Header: Brand Logo on Guaranteed White Bar (Light + Dark Themes) -->
           <tr>
-            <td bgcolor="#ffffff" style="background-color: #ffffff; background-image: linear-gradient(#ffffff, #ffffff); padding: 22px 28px 16px; border-bottom: 1px solid #F2ECE7;">
-              <a href="${SITE_URL}" style="display: inline-block; background-color: #ffffff; border-radius: 10px; text-decoration: none;">
-                <img src="${SITE_URL}/assets/finglora-wordmark-email.png?v=2" alt="Finglora" width="136" height="52" style="display: block; border: 0; outline: none; background-color: #ffffff; border-radius: 8px; width: 136px; height: auto;" />
+            <td bgcolor="#ffffff" style="background-color: #ffffff; background-image: linear-gradient(#ffffff, #ffffff); padding: 20px 28px 14px; border-bottom: 1px solid #F2ECE7;">
+              <a href="${SITE_URL}" style="display: inline-block; text-decoration: none;">
+                <img src="${SITE_URL}/assets/finglora-wordmark-header.png" alt="Finglora" width="136" height="52" style="display: block; border: 0; outline: none; width: 136px; height: auto;" />
               </a>
             </td>
           </tr>
@@ -292,11 +292,12 @@ export function getSubscriptionReceiptEmailHtml(params: {
   } = params;
 
   const content = `
-    <div style="margin-bottom: 20px;">
-      <span style="display: inline-block; background: #ECFDF5; border: 1px solid #D1FAE5; color: #047857; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;">
-        PAYMENT CONFIRMED
-      </span>
-      <h2 style="font-size: 20px; font-weight: 700; color: #181216; margin: 4px 0 6px;">
+    <div style="margin-bottom: 22px;">
+      <p style="font-size: 13px; font-weight: 600; color: #181216; margin: 0 0 8px;">
+        <span style="display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 999px; background-color: #181216; color: #ffffff; font-size: 11px; vertical-align: middle; margin-right: 6px;">&#10003;</span>
+        <span style="vertical-align: middle;">Payment confirmed</span>
+      </p>
+      <h2 style="font-size: 20px; font-weight: 700; color: #181216; margin: 0 0 6px;">
         Your Finglora receipt
       </h2>
       <p style="font-size: 14px; color: #57534E; margin: 0;">
