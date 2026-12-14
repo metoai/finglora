@@ -682,15 +682,11 @@ export function CustomerApp({
             className={`${mobilePreview ? 'block' : 'block md:hidden'} fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] px-3 py-1.5`}
             aria-label="Mobile Navigation"
           >
-            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full drop-shadow-[0_4px_10px_rgba(28,21,25,0.15)]">
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 size-full drop-shadow-[0_1px_2px_rgba(24,18,22,0.14)] drop-shadow-[0_6px_14px_rgba(28,21,25,0.10)]"
+            >
               <defs>
-                <clipPath id={`${mobileNavMaskId}-bounds`}>
-                  <rect width="100%" height="100%" rx="22" />
-                </clipPath>
-                <filter id={`${mobileNavMaskId}-outline`}>
-                  <feMorphology in="SourceAlpha" operator="erode" radius="1" result="inset" />
-                  <feComposite in="SourceGraphic" in2="inset" operator="out" />
-                </filter>
                 <mask id={mobileNavMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
                   <rect width="100%" height="100%" fill="white" />
                   <path
@@ -704,16 +700,8 @@ export function CustomerApp({
                     }}
                   />
                 </mask>
-                <mask id={`${mobileNavMaskId}-edge`} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
-                  <g filter={`url(#${mobileNavMaskId}-outline)`}>
-                    <rect width="100%" height="100%" rx="22" fill="white" mask={`url(#${mobileNavMaskId})`} />
-                  </g>
-                </mask>
               </defs>
               <rect width="100%" height="100%" rx="22" fill="white" mask={`url(#${mobileNavMaskId})`} />
-              <g mask={`url(#${mobileNavMaskId}-edge)`} clipPath={`url(#${mobileNavMaskId}-bounds)`}>
-                <rect width="100%" height="100%" rx="22" fill="rgba(24, 18, 22, 0.08)" />
-              </g>
             </svg>
             <div className="relative grid grid-cols-5">
               <div
