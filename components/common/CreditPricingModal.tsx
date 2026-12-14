@@ -45,7 +45,7 @@ export function CreditPricingModal({
   const [selectedPlan, setSelectedPlan] = useState<string>(MONTHLY_PLANS[0].id);
   const [customCredits, setCustomCredits] = useState(String(initialCustomCredits ?? MIN_CUSTOM_CREDITS));
   const [supportMessage, setSupportMessage] = useState('');
-  const [testCheckout, setTestCheckout] = useState(false);
+  const [checkoutMode, setCheckoutMode] = useState<'live' | 'test' | null>(null);
   const [openingCheckout, setOpeningCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const showSignUp = isGuestFirstTry && Boolean(onSignUpClick);
@@ -83,7 +83,14 @@ export function CreditPricingModal({
     const controller = new AbortController();
     fetch('/api/billing/checkout', { signal: controller.signal })
       .then((response) => response.json())
-      .then((data) => { if (!controller.signal.aborted) setTestCheckout(data.enabled === true); })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (data.enabled === true) {
+          setCheckoutMode(data.mode === 'test' ? 'test' : 'live');
+        } else {
+          setCheckoutMode(null);
+        }
+      })
       .catch(() => {});
     return () => controller.abort();
   }, [isOpen, showSignUp]);
@@ -303,26 +310,30 @@ export function CreditPricingModal({
                 onRequireAuth(selectedId, monthly);
                 return;
               }
-              if (testCheckout) { void openCheckout(); return; }
+              if (checkoutMode) { void openCheckout(); return; }
               setSupportMessage(`Hi Finglora, I’d like to know when the ${isCustom ? 'custom credit pack' : selected?.name} option will be available (${credits} credits for ${formatUsd(cents)}${monthly ? ' per month' : ' one time'}).`);
             }}
             className="min-h-11 w-full rounded-xl bg-berry px-4 text-sm font-semibold text-white hover:bg-berry-dark disabled:opacity-50 cursor-pointer"
           >
             {openingCheckout
-              ? 'Opening test checkout…'
+              ? 'Opening checkout…'
               : !isAuthenticated
                 ? 'Sign in to continue'
-                : testCheckout
-                  ? 'Open Dodo test checkout'
-                  : 'Ask about availability'}
+                : checkoutMode === 'live'
+                  ? 'Continue to Checkout'
+                  : checkoutMode === 'test'
+                    ? 'Open Dodo test checkout'
+                    : 'Ask about availability'}
           </button>
           {checkoutError && <p role="alert" className="text-center text-xs text-rose-700">{checkoutError}</p>}
           <p className="text-center text-xs text-stone-600">
             {!isAuthenticated
               ? 'Sign in with your account before purchasing.'
-              : testCheckout
-                ? 'Test mode. Use a Dodo test card.'
-                : 'Online checkout is coming soon.'}
+              : checkoutMode === 'live'
+                ? 'Secure payment via Dodo Payments.'
+                : checkoutMode === 'test'
+                  ? 'Test mode. Use a Dodo test card.'
+                  : 'Online checkout is coming soon.'}
           </p>
         </footer>
       </section>

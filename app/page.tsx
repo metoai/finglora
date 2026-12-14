@@ -596,6 +596,20 @@ export default function FingloraApp() {
       } catch {}
     }
 
+    if (typeof window !== 'undefined' && (urlParams?.get('billing') === 'return' || urlParams?.get('billing') === 'test-return')) {
+      const paymentStatus = urlParams.get('status')?.toLowerCase();
+      if (!paymentStatus || paymentStatus === 'succeeded' || paymentStatus === 'active') {
+        showToast('Payment received! Your credit balance is syncing.');
+      }
+      try {
+        const cleanUrl = new URL(window.location.href);
+        ['billing', 'payment_id', 'subscription_id', 'status'].forEach((param) =>
+          cleanUrl.searchParams.delete(param)
+        );
+        window.history.replaceState(window.history.state, '', cleanUrl);
+      } catch {}
+    }
+
     if (initialParsed.isOnboarding) {
       setSurface('onboarding');
     } else if (initialParsed.customerRoute) {
