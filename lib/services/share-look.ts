@@ -33,15 +33,26 @@ const FINISH_LABELS: Record<string, string> = {
   glitter: 'Fine Shimmer Gel',
 };
 
+export const PHOTO_FOLLOW_SUMMARY =
+  'Please match the shape, length, polish colors, and design shown in this photo.';
+
+const IMPLICIT_SPEC_VALUES = new Set(['', 'as shown', 'match preview', 'see photo']);
+
+export function hasExplicitSpecs(summary: Pick<SimpleTechSummary, 'shape' | 'length' | 'finish'>): boolean {
+  return ![summary.shape, summary.length, summary.finish].every((value) =>
+    IMPLICIT_SPEC_VALUES.has((value || '').trim().toLowerCase())
+  );
+}
+
 export function buildPhotoTechSummary(title = 'Custom Manicure', note = ''): SimpleTechSummary {
   return {
     title,
-    shape: 'Match preview',
-    length: 'Match preview',
-    finish: 'Match preview',
+    shape: 'As shown',
+    length: 'As shown',
+    finish: 'As shown',
     technique: note,
     colors: [],
-    description: 'Match the manicure in the preview',
+    description: PHOTO_FOLLOW_SUMMARY,
   };
 }
 

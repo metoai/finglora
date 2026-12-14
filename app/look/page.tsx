@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Sparkles } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { PHOTO_FOLLOW_SUMMARY, hasExplicitSpecs } from '@/lib/services/share-look';
 
 const SUPABASE_TRYON_PREFIX =
   'https://xwfazcaxniogiyyaovau.supabase.co/storage/v1/object/public/try-on-captures/';
@@ -33,6 +34,7 @@ export default async function SharedLookPage({
   const shape = pick('s', 48) || 'almond';
   const length = pick('l', 48) || 'medium';
   const finish = pick('f', 48) || 'glossy';
+  const explicitSpecs = hasExplicitSpecs({ shape, length, finish });
   const colors = pick('c', 60)
     .split(',')
     .map((c) => c.trim())
@@ -40,7 +42,9 @@ export default async function SharedLookPage({
     .slice(0, 4);
   const note =
     pick('n', 220) ||
-    `${shape} shape, ${length} length with a ${finish} top coat.`;
+    (explicitSpecs
+      ? `${shape} shape, ${length} length with a ${finish} top coat.`
+      : PHOTO_FOLLOW_SUMMARY);
   const photoUrl = sanitizeImageUrl(pick('cap', 180), pick('img', 2049));
   const setParam = pick('set', 80);
 
@@ -53,7 +57,7 @@ export default async function SharedLookPage({
       tryOnParams.set('inspo_img', photoUrl);
     }
   }
-  if (shape) {
+  if (explicitSpecs && shape) {
     tryOnParams.set('shape', shape.toLowerCase());
   }
   const tryOnHref = `/tryon?${tryOnParams.toString()}`;
@@ -92,24 +96,30 @@ export default async function SharedLookPage({
         <div className="p-5 sm:p-6 space-y-4">
           <div className="space-y-1">
             <span className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
-              Nail Tech Spec
+              Nail Tech Card
             </span>
             <h1 className="font-serif text-xl sm:text-2xl font-medium text-stone-900">
               {title}
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-2.5 py-1 rounded-full bg-[#FAF7F2] border border-stone-200/80 text-stone-700 capitalize">
-              Shape: <strong className="font-semibold text-stone-900">{shape}</strong>
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#FAF7F2] border border-stone-200/80 text-stone-700 capitalize">
-              Length: <strong className="font-semibold text-stone-900">{length}</strong>
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#FAF7F2] border border-stone-200/80 text-stone-700 capitalize">
-              Finish: <strong className="font-semibold text-stone-900">{finish}</strong>
-            </span>
-          </div>
+          {explicitSpecs ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-full bg-[#FAF7F2] border border-stone-200/80 text-stone-700 capitalize">
+                Shape: <strong className="font-semibold text-stone-900">{shape}</strong>
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#FAF7F2] border border-stone-200/80 text-stone-700 capitalize">
+                Length: <strong className="font-semibold text-stone-900">{length}</strong>
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#FAF7F2] border border-stone-200/80 text-stone-700 capitalize">
+                Finish: <strong className="font-semibold text-stone-900">{finish}</strong>
+              </span>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-[#FDF2F8] px-3.5 py-2.5 text-xs text-stone-800">
+              <strong className="font-semibold text-stone-900">Copy this photo:</strong> same shape, length, polish colors &amp; nail art shown above.
+            </div>
+          )}
 
           {colors.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,5 @@
 import { TRYON_BRAND_JPEG_BASE64, TRYON_BRAND_JPEG_HEADER } from '@/lib/tryon-image-brand';
-import type { SimpleTechSummary } from '@/lib/services/share-look';
+import { hasExplicitSpecs, type SimpleTechSummary } from '@/lib/services/share-look';
 
 /**
  * Editorial Export Service for Finglora
@@ -157,15 +157,24 @@ export async function createTechCardFile(imageUrl: string, summary: SimpleTechSu
   drawRoundedRectPath(ctx, inset, specTop, contentWidth, 96, 18);
   ctx.fill();
   ctx.textAlign = 'center';
-  [['Shape', summary.shape], ['Length', summary.length], ['Finish', summary.finish]].forEach(([label, value], index) => {
-    const x = inset + contentWidth * (index + 0.5) / 3;
+  if (hasExplicitSpecs(summary)) {
+    [['Shape', summary.shape], ['Length', summary.length], ['Finish', summary.finish]].forEach(([label, value], index) => {
+      const x = inset + contentWidth * (index + 0.5) / 3;
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillStyle = '#57534e';
+      ctx.fillText(label, x, specTop + 35);
+      ctx.font = '600 27px system-ui, sans-serif';
+      ctx.fillStyle = '#1c1917';
+      ctx.fillText(value, x, specTop + 70, contentWidth / 3 - 22);
+    });
+  } else {
+    ctx.font = '600 25px system-ui, sans-serif';
+    ctx.fillStyle = '#1c1917';
+    ctx.fillText('Copy this photo', width / 2, specTop + 38);
     ctx.font = '22px system-ui, sans-serif';
     ctx.fillStyle = '#57534e';
-    ctx.fillText(label, x, specTop + 35);
-    ctx.font = '600 27px system-ui, sans-serif';
-    ctx.fillStyle = '#1c1917';
-    ctx.fillText(value, x, specTop + 70, contentWidth / 3 - 22);
-  });
+    ctx.fillText('Same shape, length, polish colors & nail art shown above', width / 2, specTop + 71, contentWidth - 40);
+  }
 
   if (lines.length) {
     ctx.textAlign = 'left';

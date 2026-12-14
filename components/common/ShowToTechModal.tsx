@@ -5,7 +5,12 @@ import { ArrowUpRight, ChevronDown, Copy, Download, Share2, X } from 'lucide-rea
 import { BrandLogo } from './BrandLogo';
 import { SocialBrandIcon, type SocialBrand } from './SocialBrandIcon';
 import { createTechCardFile } from '@/lib/services/editorial-export';
-import { buildSharedLookUrl, type SimpleTechSummary } from '@/lib/services/share-look';
+import {
+  PHOTO_FOLLOW_SUMMARY,
+  buildSharedLookUrl,
+  hasExplicitSpecs,
+  type SimpleTechSummary,
+} from '@/lib/services/share-look';
 
 const NOTE_LIMIT = 220;
 const SECONDARY = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-center text-sm font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-50';
@@ -49,6 +54,7 @@ function TechCard({ onClose, imageUrl, shareImageUrl, summary }: Omit<ShowToTech
   }, []);
 
   const editedNote = note.trim();
+  const showSpecGrid = hasExplicitSpecs(summary);
   const specs = [['Shape', summary.shape], ['Length', summary.length], ['Finish', summary.finish]];
   const photo = shareImageUrl || imageUrl;
   const publicPreview = photo.startsWith('https://')
@@ -56,7 +62,9 @@ function TechCard({ onClose, imageUrl, shareImageUrl, summary }: Omit<ShowToTech
     : undefined;
   const techDetails = [
     summary.title,
-    ...specs.map(([label, value]) => `${label}: ${value}`),
+    ...(showSpecGrid
+      ? specs.map(([label, value]) => `${label}: ${value}`)
+      : [PHOTO_FOLLOW_SUMMARY]),
     editedNote,
   ].filter(Boolean).join('\n');
   const shareText = [techDetails, publicPreview].filter(Boolean).join('\n\n');
@@ -125,14 +133,25 @@ function TechCard({ onClose, imageUrl, shareImageUrl, summary }: Omit<ShowToTech
             <p className="mt-1 break-words text-sm text-stone-600">{summary.title}</p>
           </div>
           <img src={imageUrl} alt="Manicure preview for your nail tech" className="max-h-[38dvh] w-full rounded-2xl bg-stone-50 object-contain" />
-          <dl className="grid grid-cols-3 divide-x divide-pink-100 rounded-2xl bg-berry-soft py-2">
-            {specs.map(([label, value]) => (
-              <div key={label} className="min-w-0 px-2 text-center">
-                <dt className="text-xs text-stone-600">{label}</dt>
-                <dd className="mt-0.5 break-words text-sm font-semibold text-stone-950">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          {showSpecGrid ? (
+            <dl className="grid grid-cols-3 divide-x divide-pink-100 rounded-2xl bg-berry-soft py-2">
+              {specs.map(([label, value]) => (
+                <div key={label} className="min-w-0 px-2 text-center">
+                  <dt className="text-xs text-stone-600">{label}</dt>
+                  <dd className="mt-0.5 break-words text-sm font-semibold text-stone-950">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <div className="rounded-2xl bg-berry-soft px-3.5 py-2.5 text-center">
+              <p className="text-xs font-semibold text-stone-900">
+                Copy this photo
+              </p>
+              <p className="mt-0.5 text-xs text-stone-700">
+                Same shape, length, polish colors &amp; nail art shown above.
+              </p>
+            </div>
+          )}
           <div className="space-y-1.5">
             <label htmlFor={noteId} className="block text-sm font-semibold text-stone-900">Note for your nail tech</label>
             <textarea
@@ -140,7 +159,7 @@ function TechCard({ onClose, imageUrl, shareImageUrl, summary }: Omit<ShowToTech
               value={note}
               maxLength={NOTE_LIMIT}
               rows={3}
-              placeholder="One small daisy on the middle nail only…"
+              placeholder="Optional changes: e.g. make a bit shorter, almond tips, sheer glossy base..."
               onChange={(event) => {
                 setNote(event.target.value);
                 setFeedback('');
