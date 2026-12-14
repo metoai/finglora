@@ -712,13 +712,7 @@ export function CustomerApp({
               </defs>
               <rect width="100%" height="100%" rx="22" fill="white" mask={`url(#${mobileNavMaskId})`} />
               <g mask={`url(#${mobileNavMaskId}-edge)`} clipPath={`url(#${mobileNavMaskId}-bounds)`}>
-                <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
-                  <foreignObject width="100" height="100">
-                    <div className="relative size-full overflow-hidden">
-                      <div className="mobile-nav-border-sweep" />
-                    </div>
-                  </foreignObject>
-                </svg>
+                <rect width="100%" height="100%" rx="22" fill="rgba(24, 18, 22, 0.08)" />
               </g>
             </svg>
             <div className="relative grid grid-cols-5">

@@ -77,6 +77,69 @@ async function refundReservedTryOnCredit(userId: string) {
   }
 }
 
+const VERTEX_ASPECT_RATIOS = [
+  { label: '1:1', ratio: 1 },
+  { label: '3:4', ratio: 3 / 4 },
+  { label: '4:3', ratio: 4 / 3 },
+  { label: '2:3', ratio: 2 / 3 },
+  { label: '3:2', ratio: 3 / 2 },
+  { label: '4:5', ratio: 4 / 5 },
+  { label: '5:4', ratio: 5 / 4 },
+  { label: '9:16', ratio: 9 / 16 },
+  { label: '16:9', ratio: 16 / 9 },
+] as const;
+
+function pickGeminiAspectRatio(width: number, height: number): string | undefined {
+  if (!width || !height) return undefined;
+  const target = width / height;
+  let best: string = VERTEX_ASPECT_RATIOS[0].label;
+  let bestDiff = Number.POSITIVE_INFINITY;
+  for (const option of VERTEX_ASPECT_RATIOS) {
+    const diff = Math.abs(Math.log(target / option.ratio));
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = option.label;
+    }
+  }
+  return best;
+}
+
+function readInlineImageAspectRatio(base64: string, mimeType?: string): number | null {
+  try {
+    const buf = Buffer.from(base64, 'base64');
+    if (buf.length < 24) return null;
+
+    if (mimeType === 'image/png' || (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47)) {
+      const w = buf.readUInt32BE(16);
+      const h = buf.readUInt32BE(20);
+      return w > 0 && h > 0 ? w / h : null;
+    }
+
+    if (buf[0] === 0xff && buf[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 8 < buf.length) {
+        if (buf[offset] !== 0xff) break;
+        const marker = buf[offset + 1];
+        if (marker === 0xd8 || marker === 0xd9 || marker === 0x00) {
+          offset += 2;
+          continue;
+        }
+        const segmentLength = buf.readUInt16BE(offset + 2);
+        if (segmentLength < 2) break;
+        if (marker >= 0xc0 && marker <= 0xc3) {
+          const h = buf.readUInt16BE(offset + 5);
+          const w = buf.readUInt16BE(offset + 7);
+          return w > 0 && h > 0 ? w / h : null;
+        }
+        offset += 2 + segmentLength;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   // Leave time to settle the reservation and encode the result before the platform deadline.
   const generationDeadline = Date.now() + 51000;
@@ -188,6 +251,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'We couldn’t read the inspiration photo. Pick another look or upload the photo again.' }, { status: 422 });
     }
 
+    const targetAspectRatio = hand ? pickGeminiAspectRatio(hand.width, hand.height) : undefined;
+    const handAspectRatio = hand && hand.height > 0 ? hand.width / hand.height : null;
+
     const buildGenerationBody = (): Record<string, unknown> => {
       const parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] = [];
       const requestNote = prompt.trim();
@@ -201,19 +267,41 @@ ${studioEdit === 'refine'
   ? 'The photo is the current manicure. Apply only the requested changes. Preserve existing polish, nail art, shape, length, and finish wherever the user does not ask to change them. If the user explicitly asks to replace the whole design, follow that request.'
   : 'The photo is the starting hand. Preserve the existing nail shape and length unless the user requests a change.'}
 
-Keep skin, hand anatomy, pose, lighting, jewelry, crop, and background intact. Keep nail art on the nail plates. Do not invent fingers or add objects, text, or graphics outside the nails. Omit any existing Finglora overlay, since it will be reapplied after the edit.` });
+Keep skin, hand anatomy, pose, lighting, jewelry, crop, and background intact. Keep nail art on the nail plates. Do not invent fingers or add objects, text, or graphics outside the nails. Never split the frame or create collages. Omit any existing Finglora overlay, since it will be reapplied after the edit.` });
         parts.push({ text: `User's manicure request:\n${requestNote}` });
         parts.push({ inlineData: { mimeType: hand.mimeType, data: hand.base64 } });
       } else if (hand) {
-        const referenceRules = reference
-          ? `The first image is manicure inspiration. The last image is the target hand photograph. Match the reference polish colors, finish, opacity, art and accents, including which finger wears each design. Map nails by anatomy (thumb through pinky), not by left-to-right screen position. If a reference finger is hidden, extend the closest visible pattern without inventing new accents. ${nailShape === 'match-reference' ? 'Match the reference nail shape and relative length, including extensions when visible.' : `Use ${nailShape} for the nail shape. Match relative length from the reference unless the description specifies otherwise.`} Guide: ${requestNote}`
-          : `The attached image is the target hand photograph. Apply this manicure: ${requestNote}`;
+        if (reference) {
+          const shapeRule =
+            nailShape === 'match-reference'
+              ? 'Match Image 2’s nail shape and relative length on Image 1’s fingers, aligning any extension naturally with each finger.'
+              : `Shape the nails as ${nailShape}. Match relative length from Image 2 unless the description specifies otherwise.`;
+          parts.push({
+            text: `Edit Image 1 in place and return ONE single photorealistic photograph showing ONLY the hand from Image 1.
+Apply the nail polish colors, finish, opacity, and nail art from Image 2 onto every visible fingernail of Image 1 (including curled or foreshortened nails), mapped anatomically from thumb through pinky. If a finger in Image 2 is hidden, extend the closest matching nail pattern cleanly without inventing unrelated art. ${shapeRule} Guide: ${requestNote}
 
-        parts.push({ text: `Edit the target photo in place and return one photorealistic photo. ${referenceRules}
+STRICT RULES:
+- Preserve Image 1’s exact single hand, pose, fingers, wrist, skin texture, tone, lighting, crop, and background verbatim.
+- NEVER output a collage, diptych, split-screen, before/after view, picture-in-picture, or two hands.
+- COMPLETELY DISCARD Image 2’s hand, fingers, pose, props, vases, objects, and background — take ONLY the nail polish design from Image 2.
+- Omit any existing white/frosted Finglora corner badge (Finglora reapplies it after editing).`,
+          });
+          parts.push({
+            text: 'Image 1 — TARGET HAND PHOTOGRAPH TO EDIT IN PLACE (preserve ONLY this single hand and background):',
+          });
+          parts.push({ inlineData: { mimeType: hand.mimeType, data: hand.base64 } });
+          parts.push({
+            text: 'Image 2 — MANICURE DESIGN REFERENCE ONLY (extract polish color, finish & nail art only; ignore its hand, props & background):',
+          });
+          parts.push({ inlineData: { mimeType: reference.mimeType, data: reference.base64 } });
+        } else {
+          parts.push({
+            text: `Edit the attached target hand photograph in place and return ONE single photorealistic photo. Apply this manicure: ${requestNote}
 
-Apply the manicure to every fingernail actually visible in the target, including curled or foreshortened nails. Keep the polish inside each nail plate, align any extension with its finger, and preserve the cuticle, skin texture, tone, pose, anatomy, proportions, lighting, crop, and background. Do not add or invent hands, fingers, jewelry, text, accessories, or other objects. Use images only as visual input. If the target already has a white Finglora badge at the bottom left, omit this app overlay. Finglora adds it after editing.` });
-        if (reference) parts.push({ inlineData: { mimeType: reference.mimeType, data: reference.base64 } });
-        parts.push({ inlineData: { mimeType: hand.mimeType, data: hand.base64 } });
+Apply the manicure to every fingernail actually visible in the target, keeping polish inside each nail plate and aligning any extension with its finger. Preserve skin texture, tone, pose, anatomy, proportions, lighting, crop, and background. Do not invent hands, fingers, jewelry, props, text, or collages. Omit any existing Finglora corner badge.`,
+          });
+          parts.push({ inlineData: { mimeType: hand.mimeType, data: hand.base64 } });
+        }
       } else if (mode === '5-nail-set') {
         parts.push({ text: `Create a studio photo of exactly five ${nailShape} nails in a single horizontal row, thumb through pinky. For the manicure, use the attached reference if present. ${requestNote} Use a plain light background.` });
         if (reference) parts.push({ inlineData: { mimeType: reference.mimeType, data: reference.base64 } });
@@ -224,7 +312,10 @@ Apply the manicure to every fingernail actually visible in the target, including
 
       return {
         contents: [{ role: 'user', parts }],
-        generationConfig: { responseModalities: ['IMAGE'] },
+        generationConfig: {
+          responseModalities: ['IMAGE'],
+          ...(targetAspectRatio ? { imageConfig: { aspectRatio: targetAspectRatio } } : {}),
+        },
       };
     };
 
@@ -288,7 +379,21 @@ Apply the manicure to every fingernail actually visible in the target, including
           totalTimeoutMs: Math.max(1000, Math.min(49000, generationDeadline - Date.now())),
           fallbackReserveMs: 18000,
           body: buildGenerationBody(),
-          acceptResult: (json) => Boolean(getVertexImage(json)),
+          acceptResult: (json) => {
+            const img = getVertexImage(json);
+            if (!img?.data) return false;
+            if (handAspectRatio && mode === 'hand-tryon') {
+              const outRatio = readInlineImageAspectRatio(img.data, img.mimeType);
+              if (outRatio && Math.max(outRatio / handAspectRatio, handAspectRatio / outRatio) > 1.45) {
+                console.warn('[Finglora generate-nail-art] Rejected distorted/collage aspect ratio:', {
+                  handAspectRatio: Number(handAspectRatio.toFixed(2)),
+                  outRatio: Number(outRatio.toFixed(2)),
+                });
+                return false;
+              }
+            }
+            return true;
+          },
         });
         if (!vertexResult.ok) {
           if (creditReserved && user) {

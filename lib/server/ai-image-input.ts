@@ -42,7 +42,7 @@ export async function readAiRequest<T>(request: Request): Promise<
 export async function resolveAiImage(
   base64Input?: string,
   urlInput?: string
-): Promise<{ base64: string; mimeType: string } | null> {
+): Promise<{ base64: string; mimeType: string; width: number; height: number } | null> {
   const inline = typeof base64Input === 'string'
     ? base64Input.replace(/^data:image\/[\w.+-]+;base64,/i, '')
     : '';
@@ -59,7 +59,9 @@ export async function resolveAiImage(
   return original ? prepareAiImage(original.base64) : null;
 }
 
-async function prepareAiImage(base64: string) {
+async function prepareAiImage(
+  base64: string
+): Promise<{ base64: string; mimeType: string; width: number; height: number } | null> {
   try {
     const bytes = Buffer.from(base64, 'base64');
     if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) return null;
@@ -70,17 +72,22 @@ async function prepareAiImage(base64: string) {
 
     if (supportedFormats.has(format) && Math.max(width, height) <= MAX_IMAGE_SIDE &&
         (!orientation || orientation === 1) && (!pages || pages === 1)) {
-      return { base64, mimeType: `image/${format}` };
+      return { base64, mimeType: `image/${format}`, width, height };
     }
 
-    const normalized = await image
+    const { data, info } = await image
       .rotate()
       .resize({ width: MAX_IMAGE_SIDE, height: MAX_IMAGE_SIDE, fit: 'inside', withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
       .jpeg({ quality: 91, chromaSubsampling: '4:4:4' })
-      .toBuffer();
+      .toBuffer({ resolveWithObject: true });
 
-    return { base64: normalized.toString('base64'), mimeType: 'image/jpeg' };
+    return {
+      base64: data.toString('base64'),
+      mimeType: 'image/jpeg',
+      width: info.width,
+      height: info.height,
+    };
   } catch {
     return null;
   }

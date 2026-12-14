@@ -353,11 +353,14 @@ export function HomeHubView({
     showToast('Hand photo removed');
   };
 
-  // Mixed 10 curated looks representing diverse categories on homepage
+  // Prioritized 10 curated looks on homepage Inspiration strip
   const displayedLooks = useMemo(() => {
     if (exploreDesigns && exploreDesigns.length > 0) {
       const mapped = exploreDesigns.map((d) => ({
         id: d.id,
+        passportDigits: String(d.passportCode || '')
+          .replace(/^#?FGL-?/i, '')
+          .trim(),
         title: d.title,
         category: (d.category || 'curated').toLowerCase(),
         displayCategory: d.category ? d.category.replace('-', ' ') : 'Curated',
@@ -368,27 +371,25 @@ export function HomeHubView({
         accentColor: d.nails?.middle?.accentColor || '#FFFFFF',
       }));
 
-      const categoryOrder = [
-        'glazed',
-        'french',
-        'coquette',
-        'velvet',
-        'minimal',
-        'cat-eye',
-        'cherry-mocha',
-        'black-minimal',
-        'short-natural',
-        'almond-coffin',
+      const preferredCodes = [
+        '3003',
+        '8004',
+        '2006',
+        '10008',
+        '7005',
+        '4006',
+        '7003',
+        '10004',
+        '2002',
+        '7002',
       ];
 
       const mixed: typeof mapped = [];
       const usedIds = new Set<string>();
 
-      for (const cat of categoryOrder) {
+      for (const code of preferredCodes) {
         const found = mapped.find(
-          (m) =>
-            !usedIds.has(m.id) &&
-            (m.category === cat || m.category.includes(cat) || cat.includes(m.category))
+          (m) => !usedIds.has(m.id) && m.passportDigits === code
         );
         if (found) {
           mixed.push(found);
