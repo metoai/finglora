@@ -11,6 +11,7 @@ import {
   customPackPrice,
   formatUsd,
 } from '@/lib/credit-pricing';
+import { FREE_SIGNUP_CREDITS } from '@/lib/services/credits';
 import { SupportForm } from '@/components/common/SupportForm';
 
 export function CreditPricingModal({
@@ -20,6 +21,10 @@ export function CreditPricingModal({
   onSignUpClick,
   onSignInClick,
   email = '',
+  initialOfferId = null,
+  initialMonthly,
+  isAuthenticated = true,
+  onRequireAuth,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -27,9 +32,13 @@ export function CreditPricingModal({
   onSignUpClick?: () => void;
   onSignInClick?: () => void;
   email?: string;
+  initialOfferId?: string | null;
+  initialMonthly?: boolean;
+  isAuthenticated?: boolean;
+  onRequireAuth?: (selectedOfferId: string, monthly: boolean) => void;
 }) {
   const titleId = useId();
-  const [monthly, setMonthly] = useState(false);
+  const [monthly, setMonthly] = useState(Boolean(initialMonthly));
   const [selectedPack, setSelectedPack] = useState<string>(CREDIT_PACKS[0].id);
   const [selectedPlan, setSelectedPlan] = useState<string>(MONTHLY_PLANS[0].id);
   const [customCredits, setCustomCredits] = useState(String(MIN_CUSTOM_CREDITS));
@@ -38,6 +47,26 @@ export function CreditPricingModal({
   const [openingCheckout, setOpeningCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const showSignUp = isGuestFirstTry && Boolean(onSignUpClick);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialOfferId) {
+      const matchedMonthly = MONTHLY_PLANS.find((plan) => plan.id === initialOfferId);
+      if (matchedMonthly) {
+        setMonthly(true);
+        setSelectedPlan(matchedMonthly.id);
+        return;
+      }
+      if (initialOfferId === 'custom' || CREDIT_PACKS.some((pack) => pack.id === initialOfferId)) {
+        setMonthly(false);
+        setSelectedPack(initialOfferId);
+        return;
+      }
+    }
+    if (initialMonthly !== undefined) {
+      setMonthly(initialMonthly);
+    }
+  }, [isOpen, initialOfferId, initialMonthly]);
 
   useEffect(() => {
     if (!isOpen || showSignUp) return;
@@ -73,10 +102,10 @@ export function CreditPricingModal({
               Free Preview Used
             </span>
             <h2 className="font-serif text-2xl font-medium text-stone-900 tracking-tight">
-              Save Your Hand &amp; Unlock 10 More Looks
+              Save Your Hand &amp; Unlock {FREE_SIGNUP_CREDITS} More Looks
             </h2>
             <p className="text-xs text-stone-600 max-w-xs mx-auto leading-relaxed">
-              Create a free account in seconds to save your hand photo, keep your try-on history, and unlock 10 complimentary virtual try-ons.
+              Create a free account in seconds to save your hand photo, keep your try-on history, and unlock {FREE_SIGNUP_CREDITS} complimentary virtual try-ons.
             </p>
           </div>
 
@@ -89,7 +118,7 @@ export function CreditPricingModal({
               }}
               className="w-full h-12 rounded-2xl bg-[#E0246A] hover:bg-[#BE185D] text-white font-medium text-sm shadow-md shadow-[#E0246A]/25 transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2"
             >
-              <span>Create Free Account (10 Credits)</span>
+              <span>Create Free Account ({FREE_SIGNUP_CREDITS} Credits)</span>
               <ArrowRight className="w-4 h-4 text-white" />
             </button>
 
@@ -145,6 +174,11 @@ export function CreditPricingModal({
         body: JSON.stringify({ offer: selectedId, ...(isCustom ? { credits } : {}) }),
       });
       const result = await response.json();
+      if (response.status === 401 && onRequireAuth) {
+        setOpeningCheckout(false);
+        onRequireAuth(selectedId, monthly);
+        return;
+      }
       if (!response.ok || typeof result.url !== 'string') throw new Error(result.error || 'Checkout is unavailable.');
       window.location.assign(result.url);
     } catch (error) {
@@ -166,7 +200,7 @@ export function CreditPricingModal({
             <h2 id={titleId} className="font-serif text-2xl font-semibold leading-tight text-stone-900">Plans &amp; credits</h2>
             <p className="mt-1 text-xs text-stone-600">One credit creates one manicure preview.</p>
           </div>
-          <button type="button" aria-label="Close pricing" onClick={onClose} disabled={openingCheckout} className="grid size-10 shrink-0 place-items-center rounded-full text-stone-600 hover:bg-pink-100 disabled:opacity-50">
+          <button type="button" aria-label="Close pricing" onClick={onClose} disabled={openingCheckout} className="grid size-10 shrink-0 place-items-center rounded-full text-stone-600 hover:bg-pink-100 disabled:opacity-50 cursor-pointer">
             <X aria-hidden="true" className="size-4" />
           </button>
         </header>
@@ -178,7 +212,7 @@ export function CreditPricingModal({
               type="button"
               aria-pressed={monthly === billingMonthly}
               onClick={() => setMonthly(billingMonthly)}
-              className="min-h-10 rounded-lg px-2 text-xs font-semibold text-stone-600 aria-pressed:bg-stone-900 aria-pressed:text-white"
+              className="min-h-10 rounded-lg px-2 text-xs font-semibold text-stone-600 aria-pressed:bg-stone-900 aria-pressed:text-white cursor-pointer"
             >
               {billingMonthly ? 'Monthly plans' : 'Credit packs'}
             </button>
@@ -195,7 +229,7 @@ export function CreditPricingModal({
               type="button"
               aria-pressed={option.id === selectedId}
               onClick={() => select(option.id)}
-              className="flex min-h-14 w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-left hover:border-pink-300 aria-pressed:border-berry aria-pressed:bg-berry-soft"
+              className="flex min-h-14 w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-left hover:border-pink-300 aria-pressed:border-berry aria-pressed:bg-berry-soft cursor-pointer"
             >
               <span>
                 <span className="block text-sm font-semibold text-stone-900">{option.name}</span>
@@ -213,7 +247,7 @@ export function CreditPricingModal({
                 type="button"
                 aria-pressed={isCustom}
                 onClick={() => setSelectedPack('custom')}
-                className="flex min-h-12 w-full items-center justify-between px-3 py-2 text-left text-sm font-semibold text-stone-900 aria-pressed:bg-berry-soft"
+                className="flex min-h-12 w-full items-center justify-between px-3 py-2 text-left text-sm font-semibold text-stone-900 aria-pressed:bg-berry-soft cursor-pointer"
               >
                 <span>Custom pack</span>
                 <span>From {formatUsd(CREDIT_PACKS[0].cents)}</span>
@@ -221,7 +255,7 @@ export function CreditPricingModal({
               {isCustom && (
                 <div className="space-y-2 border-t border-pink-100 px-3 py-2.5">
                   <label className="flex items-center justify-between gap-2 text-xs font-medium text-stone-700">
-                    <span>Choose {MIN_CUSTOM_CREDITS}–{MAX_CUSTOM_CREDITS} credits</span>
+                    <span>Choose {MIN_CUSTOM_CREDITS}-{MAX_CUSTOM_CREDITS} credits</span>
                     <input
                       type="number"
                       min={MIN_CUSTOM_CREDITS}
@@ -255,16 +289,30 @@ export function CreditPricingModal({
             disabled={cents === null || openingCheckout}
             onClick={() => {
               if (cents === null) return;
+              if (!isAuthenticated && onRequireAuth) {
+                onRequireAuth(selectedId, monthly);
+                return;
+              }
               if (testCheckout) { void openCheckout(); return; }
               setSupportMessage(`Hi Finglora, I’d like to know when the ${isCustom ? 'custom credit pack' : selected?.name} option will be available (${credits} credits for ${formatUsd(cents)}${monthly ? ' per month' : ' one time'}).`);
             }}
-            className="min-h-11 w-full rounded-xl bg-berry px-4 text-sm font-semibold text-white hover:bg-berry-dark disabled:opacity-50"
+            className="min-h-11 w-full rounded-xl bg-berry px-4 text-sm font-semibold text-white hover:bg-berry-dark disabled:opacity-50 cursor-pointer"
           >
-            {openingCheckout ? 'Opening test checkout…' : testCheckout ? 'Open Dodo test checkout' : 'Ask about availability'}
+            {openingCheckout
+              ? 'Opening test checkout…'
+              : !isAuthenticated
+                ? 'Sign in to continue'
+                : testCheckout
+                  ? 'Open Dodo test checkout'
+                  : 'Ask about availability'}
           </button>
           {checkoutError && <p role="alert" className="text-center text-xs text-rose-700">{checkoutError}</p>}
           <p className="text-center text-xs text-stone-600">
-            {testCheckout ? 'Test mode. Use a Dodo test card.' : 'Online checkout is coming soon.'}
+            {!isAuthenticated
+              ? 'Sign in with your account before purchasing.'
+              : testCheckout
+                ? 'Test mode. Use a Dodo test card.'
+                : 'Online checkout is coming soon.'}
           </p>
         </footer>
       </section>

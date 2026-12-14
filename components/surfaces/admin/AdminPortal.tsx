@@ -1,6 +1,7 @@
 'use client';
 
 import { CREDIT_PACKS, MONTHLY_PLANS, formatUsd } from '@/lib/credit-pricing';
+import { FREE_SIGNUP_CREDITS } from '@/lib/services/credits';
 import { SupportInbox } from './SupportInbox';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import React, { useState, useEffect } from 'react';
@@ -729,7 +730,7 @@ export default function AdminPortal() {
                   </h3>
 
                   <div className="space-y-2 text-xs">
-                    <p className="text-stone-600">10 signup credits on a free account</p>
+                    <p className="text-stone-600">{FREE_SIGNUP_CREDITS} signup credits on a free account</p>
                     {MONTHLY_PLANS.map((plan) => (
                       <div key={plan.id} className="flex justify-between gap-2 border-b border-stone-100 py-1.5">
                         <span>{plan.name} · {plan.credits} monthly credits</span>
@@ -849,7 +850,7 @@ export default function AdminPortal() {
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-medium text-[10px]">
-                              Free ({u.credits !== undefined ? u.credits : 10} credits)
+                              Free ({u.credits !== undefined ? u.credits : 3} credits)
                             </span>
                           )}
                         </td>
@@ -1071,7 +1072,7 @@ export default function AdminPortal() {
                       onChange={(e) => setTestEmailType(e.target.value as any)}
                       className="w-full h-10 px-3 rounded-xl border border-stone-300 text-xs focus:outline-none focus:border-[#E0246A]"
                     >
-                      <option value="welcome">Welcome Email (10 Free Credits)</option>
+                      <option value="welcome">Welcome Email (3 Free Credits)</option>
                       <option value="passport">Salon Recipe / Nail Tech Sheet</option>
                       <option value="low-credits">Low Credits Alert (1 Remaining)</option>
                       <option value="receipt">Pro Subscription Receipt ($29 / 6mo)</option>

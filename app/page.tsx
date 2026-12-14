@@ -37,6 +37,7 @@ import {
 import { ApplyAllModal } from '@/components/common/ApplyAllModal';
 import { ToastContainer } from '@/components/common/ToastContainer';
 import { AuthModal } from '@/components/common/AuthModal';
+import { UpgradePromptModal } from '@/components/common/UpgradePromptModal';
 import { LandingSurface } from '@/components/surfaces/LandingSurface';
 import { OnboardingSurface } from '@/components/surfaces/OnboardingSurface';
 import type { CustomerRoute } from '@/components/surfaces/customer/CustomerSidebar';
@@ -44,7 +45,7 @@ import { subscribeToAuthChanges, getCurrentUser, clearUserLocalSessionData, sign
 import { fetchExploreSets, getCachedExploreSets, getSetByPassportCode, saveUserManicureSet } from '@/lib/services/sets';
 import { ensureAndFetchUserProfile, updateUserProfile } from '@/lib/services/profile';
 import { uploadTryOnCapture, uploadUserHandPhoto, uploadAppliedTryOnResult, downscaleImageForVision } from '@/lib/services/storage';
-import { grantSignupCreditBonus, syncCreditsFromProfile } from '@/lib/services/credits';
+import { FREE_SIGNUP_CREDITS, grantSignupCreditBonus, syncCreditsFromProfile } from '@/lib/services/credits';
 import { getRuntimeOrigin } from '@/lib/site';
 const CustomerApp = dynamic(() => import('@/components/surfaces/customer/CustomerApp').then((module) => module.CustomerApp), {
   loading: () => (
@@ -124,7 +125,8 @@ export default function FingloraApp() {
   const [userEmail, setUserEmail] = useState<string>('');
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userIsPro, setUserIsPro] = useState(false);
-  const [userCredits, setUserCredits] = useState(10);
+  const [userCredits, setUserCredits] = useState(FREE_SIGNUP_CREDITS);
+  const [postSignupPromptOpen, setPostSignupPromptOpen] = useState(false);
   const [pendingPostSignupSetId, setPendingPostSignupSetId] = useState<string | null>(null);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [onboardingSelectedIds, setOnboardingSelectedIds] = useState<string[]>(['set-blush-daisy']);
@@ -285,7 +287,7 @@ export default function FingloraApp() {
     setUserName('Elena');
     setUserAvatarUrl(null);
     setUserIsPro(false);
-    setUserCredits(10);
+    setUserCredits(FREE_SIGNUP_CREDITS);
     setPreferredShape('almond');
     setSkinToneId('warm-ivory');
     setHandOrientation('right');
@@ -462,21 +464,30 @@ export default function FingloraApp() {
         }
       }
 
-      // Send welcome email once for newly created accounts only
-      if (verifiedEmail && typeof window !== 'undefined') {
-        const welcomeKey = `finglora_welcome_sent_${authUser.id}`;
+      // Send welcome email and prompt for plans once for newly created accounts only
+      if (typeof window !== 'undefined') {
         const createdAtMs = authUser.created_at ? new Date(authUser.created_at).getTime() : 0;
         const isFreshAccount = createdAtMs > 0 && Date.now() - createdAtMs < 5 * 60 * 1000;
-        if (isFreshAccount && !localStorage.getItem(welcomeKey)) {
-          localStorage.setItem(welcomeKey, 'true');
-          fetch('/api/email/welcome', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email: verifiedEmail,
-              name: resolvedName,
-            }),
-          }).catch((err) => console.warn('Welcome email error:', err));
+        if (isFreshAccount) {
+          const welcomeKey = `finglora_welcome_sent_${authUser.id}`;
+          if (verifiedEmail && !localStorage.getItem(welcomeKey)) {
+            localStorage.setItem(welcomeKey, 'true');
+            fetch('/api/email/welcome', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email: verifiedEmail,
+                name: resolvedName,
+              }),
+            }).catch((err) => console.warn('Welcome email error:', err));
+          }
+          const promptKey = `finglora_post_signup_prompt_seen_${authUser.id}`;
+          if (!localStorage.getItem(promptKey)) {
+            localStorage.setItem(promptKey, '1');
+            window.setTimeout(() => {
+              if (seq === authSeqRef.current) setPostSignupPromptOpen(true);
+            }, 700);
+          }
         }
       }
 
@@ -1244,7 +1255,7 @@ export default function FingloraApp() {
       } catch {}
     }
     grantSignupCreditBonus();
-    showToast(`Account created, ${chosenName}! 10 Free Try-On Credits added.`);
+    showToast(`Account created, ${chosenName}! ${FREE_SIGNUP_CREDITS} Free Try-On Credits added.`);
     void completeAuthenticatedNavigation();
   };
 
@@ -1713,7 +1724,8 @@ export default function FingloraApp() {
             onCopyShareLink={copyShareLink}
             onCustomerSignUpSubmit={() => {
               grantSignupCreditBonus();
-              showToast(`Account created, ${userName}! 10 try-on credits unlocked.`);
+              showToast(`Account created, ${userName}! ${FREE_SIGNUP_CREDITS} try-on credits unlocked.`);
+              setPostSignupPromptOpen(true);
               navigateCustomer(customTryOnHandUrl ? 'tryon' : 'home');
             }}
           />
@@ -1894,6 +1906,14 @@ export default function FingloraApp() {
         initialMode={authModalMode}
         onSignUpSuccess={handleAuthSignUpSuccess}
         onSignInSuccess={handleAuthSignInSuccess}
+      />
+
+      {/* Minimal Post-Signup Plans & Credits Prompt */}
+      <UpgradePromptModal
+        isOpen={postSignupPromptOpen}
+        mode="post-signup"
+        freeCredits={FREE_SIGNUP_CREDITS}
+        onSkip={() => setPostSignupPromptOpen(false)}
       />
 
       {/* Toast Notifications */}

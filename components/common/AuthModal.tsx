@@ -14,6 +14,7 @@ export interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: 'signup' | 'signin';
+  redirectNext?: string;
   onSignUpSuccess: (userData: { name: string; email: string }) => void;
   onSignInSuccess: (userData: { email: string }) => void;
 }
@@ -22,6 +23,7 @@ export function AuthModal({
   isOpen,
   onClose,
   initialMode = 'signup',
+  redirectNext = '/home',
   onSignUpSuccess,
   onSignInSuccess,
 }: AuthModalProps) {
@@ -49,7 +51,7 @@ export function AuthModal({
     setIsSubmitting(true);
     setErrorMessage('');
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(redirectNext);
     } catch (err: any) {
       setErrorMessage(err.message || 'Google sign-in failed');
       setIsSubmitting(false);
@@ -62,7 +64,7 @@ export function AuthModal({
     setIsSubmitting(true);
     setResendSuccess(false);
     try {
-      await resendVerificationEmail(targetEmail);
+      await resendVerificationEmail(targetEmail, redirectNext);
       setResendSuccess(true);
       setErrorMessage('');
     } catch (err: any) {
@@ -83,7 +85,7 @@ export function AuthModal({
       if (mode === 'signup') {
         const cleanName = name.trim() || email.trim().split('@')[0] || 'Client';
         const cleanEmail = email.trim().toLowerCase();
-        const result = await signUpWithEmail(cleanEmail, password, cleanName);
+        const result = await signUpWithEmail(cleanEmail, password, cleanName, redirectNext);
 
         if (result.needsEmailVerification) {
           setPendingVerificationEmail(cleanEmail);
@@ -200,7 +202,7 @@ export function AuthModal({
           {mode === 'signup' && (
             <div>
               <span className="inline-flex items-center rounded-full border border-[#E0246A]/20 bg-[#FDF2F8] px-3 py-1 text-[10px] font-semibold tracking-[0.12em] text-[#B51652] uppercase">
-                10 FREE TRY-ON CREDITS INCLUDED
+                3 FREE TRY-ON CREDITS INCLUDED
               </span>
             </div>
           )}
@@ -209,7 +211,7 @@ export function AuthModal({
           </h2>
           <p className="text-xs text-stone-500 max-w-sm mx-auto leading-relaxed">
             {mode === 'signup'
-              ? 'Create your free account to unlock 10 instant try-on credits, keep your saved hand photo, and build salon Design Passports.'
+              ? 'Create your free account to unlock 3 instant try-on credits, keep your saved hand photo, and build salon Design Passports.'
               : 'Sign in to access your saved manicures, studio favorites, and active sets.'}
           </p>
         </div>

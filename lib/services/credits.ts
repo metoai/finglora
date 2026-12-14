@@ -9,7 +9,7 @@ const USER_EMAIL_KEY = 'finglora_user_email';
 const SESSION_OWNER_KEY = 'finglora_session_owner_id';
 
 export const GUEST_FREE_CREDITS = 1;
-export const FREE_SIGNUP_CREDITS = 10;
+export const FREE_SIGNUP_CREDITS = 3;
 
 export const VIP_EMAILS = [
   'finglora.vip.pro@gmail.com',
@@ -166,7 +166,7 @@ export async function consumeAuthenticatedCredit(): Promise<{
 }
 
 /**
- * Award 10 credits when user creates a free account
+ * Award 3 free credits when user creates an account
  */
 export function grantSignupCreditBonus(): number {
   if (typeof window === 'undefined') return FREE_SIGNUP_CREDITS;

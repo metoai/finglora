@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Check, Download, ImagePlus, UploadCloud } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
+import { UpgradePromptModal } from '@/components/common/UpgradePromptModal';
 import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
 import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
-import { getUserCreditStatus, syncCreditsFromProfile } from '@/lib/services/credits';
+import { FREE_SIGNUP_CREDITS, getUserCreditStatus, syncCreditsFromProfile } from '@/lib/services/credits';
 import { ManicureVerificationError, preloadManicureVerification, requestManicurePreview } from '@/lib/services/manicure-request';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
 
@@ -25,6 +27,7 @@ function preparePhoto(url: string, title: string): Photo {
 }
 
 export function FreeTryOn() {
+  const router = useRouter();
   const [step, setStep] = useState(0);
   const [inspo, setInspo] = useState<Photo | null>(null);
   const [hand, setHand] = useState<Photo | null>(null);
@@ -36,6 +39,8 @@ export function FreeTryOn() {
   const [error, setError] = useState('');
   const [used, setUsed] = useState(false);
   const [result, setResult] = useState<{ url: string; guest: boolean; localUnlimited: boolean } | null>(null);
+  const [upgradePromptOpen, setUpgradePromptOpen] = useState(false);
+  const promptShownRef = useRef(false);
   const inspoInput = useRef<HTMLInputElement>(null);
   const handInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -71,6 +76,13 @@ export function FreeTryOn() {
     const timer = window.setInterval(() => setMessageIndex((index) => 1 + index % (APPLY_MESSAGES.length - 1)), 3000);
     return () => window.clearInterval(timer);
   }, [applying]);
+
+  useEffect(() => {
+    if (!result || !result.guest || result.localUnlimited || promptShownRef.current) return;
+    promptShownRef.current = true;
+    const timer = window.setTimeout(() => setUpgradePromptOpen(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [result]);
 
   const goTo = (next: number) => {
     setStep(next);
@@ -149,7 +161,7 @@ export function FreeTryOn() {
         requestAnimationFrame(() => heading.current?.focus());
       } else if (response.status === 402 && data.isGuestFirstTry) {
         setUsed(true);
-        setError('You’ve used your free guest preview. Create a free account to get 10 complimentary try-on credits. No card required.');
+        setError(`You’ve used your free guest preview. Create a free account to get ${FREE_SIGNUP_CREDITS} complimentary try-on credits. No card required.`);
       } else {
         setError(typeof data.error === 'string' ? data.error : 'Couldn’t apply your look. Please try again.');
       }
@@ -193,7 +205,7 @@ export function FreeTryOn() {
                   <>
                     <div className="space-y-2 rounded-2xl border border-berry/25 bg-berry-soft/45 p-3.5">
                       <Link href="/?signup=1" className={`${PRIMARY} w-full`}>
-                        Save Look &amp; Claim 10 Free Credits <ArrowRight aria-hidden="true" className="size-4" />
+                        Save Look &amp; Claim {FREE_SIGNUP_CREDITS} Free Credits <ArrowRight aria-hidden="true" className="size-4" />
                       </Link>
                       <p className="text-center text-xs leading-relaxed text-stone-700">
                         Your hand photo and preview are saved automatically when you create your free account.
@@ -323,6 +335,16 @@ export function FreeTryOn() {
         setCameraOpen(false);
         void acceptFile(file, 'hand');
       }} />
+      <UpgradePromptModal
+        isOpen={upgradePromptOpen}
+        mode="post-free-tryon"
+        freeCredits={FREE_SIGNUP_CREDITS}
+        onSkip={() => setUpgradePromptOpen(false)}
+        onPrimaryAction={() => {
+          setUpgradePromptOpen(false);
+          router.push('/?signup=1');
+        }}
+      />
       <style>{`
         @media (prefers-reduced-motion: no-preference) {
           .free-tryon-progress { animation: freeTryOnProgress 2.4s ease-in-out infinite; }

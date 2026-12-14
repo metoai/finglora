@@ -113,7 +113,7 @@ export function getWelcomeEmailHtml(name: string = 'there') {
     </p>
 
     <p style="font-size: 15px; color: #44403C; margin: 0 0 24px;">
-      Welcome to Finglora. Your account is ready, and we added <strong>10 free virtual try-on credits</strong> so you can preview any nail look on your own hand.
+      Welcome to Finglora. Your account is ready, and we added <strong>3 free virtual try-on credits</strong> so you can preview any nail look on your own hand.
     </p>
 
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
@@ -248,14 +248,14 @@ export function getLowCreditsEmailHtml(params: {
     </p>
 
     <p style="font-size: 15px; color: #44403C; margin: 0 0 24px;">
-      When you want to preview another nail set on your hand, you can pick up a credit pack from <strong>${formatUsd(CREDIT_PACKS[0].cents)}</strong> or switch to a monthly plan from <strong>${formatUsd(MONTHLY_PLANS[0].cents)}/mo</strong> in your profile.
+      When you want to preview another nail set on your hand, you can pick up a credit pack from <strong>${formatUsd(CREDIT_PACKS[0].cents)}</strong> or switch to a monthly plan from <strong>${formatUsd(MONTHLY_PLANS[0].cents)}/mo</strong>.
     </p>
 
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td align="left">
-          <a href="${SITE_URL}/profile" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 26px; border-radius: 999px;">
-            Add credits
+          <a href="${SITE_URL}/pricing" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 26px; border-radius: 999px;">
+            View plans &amp; credits
           </a>
         </td>
       </tr>

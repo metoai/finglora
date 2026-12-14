@@ -1550,7 +1550,7 @@ function ClosingBrandCta({
             </div>
 
             <p className="max-w-xl text-xs sm:text-[15px] leading-relaxed text-stone-600">
-              Start with 1 instant guest preview, then unlock 10 free try-on credits and save your hand profile when you create a free account.
+              Start with 1 instant guest preview, then unlock 3 free try-on credits and save your hand profile when you create a free account.
             </p>
 
             <div className="flex w-full flex-col items-stretch justify-center gap-2.5 pt-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
@@ -1567,7 +1567,7 @@ function ClosingBrandCta({
                   onClick={onSignUpClick || onSignInClick}
                   className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-800 transition-colors hover:border-stone-300 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                 >
-                  Claim 10 Free Credits
+                  Claim 3 Free Credits
                 </button>
               )}
             </div>

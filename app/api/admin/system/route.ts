@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
           monthlyPlans: MONTHLY_PLANS,
           creditPacks: CREDIT_PACKS,
           customPack: { minCredits: MIN_CUSTOM_CREDITS, maxCredits: MAX_CUSTOM_CREDITS, additionalCreditCents: EXTRA_CUSTOM_CREDIT_CENTS },
-          freeSignupCredits: 10,
+          freeSignupCredits: 3,
         },
         services: {
           geminiVision: {

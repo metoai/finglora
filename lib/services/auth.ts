@@ -38,7 +38,7 @@ export function clearUserLocalSessionData(preserveGuestHand = false) {
   window.dispatchEvent(new Event('finglora_avatar_updated'));
 }
 
-export async function signUpWithEmail(email: string, password: string, displayName?: string) {
+export async function signUpWithEmail(email: string, password: string, displayName?: string, nextPath = '/home') {
   const supabase = getSupabaseBrowserClient();
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = (displayName || '').trim() || cleanEmail.split('@')[0];
@@ -51,11 +51,12 @@ export async function signUpWithEmail(email: string, password: string, displayNa
   }
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/home';
   const { data, error } = await supabase.auth.signUp({
     email: cleanEmail,
     password,
     options: {
-      emailRedirectTo: origin ? `${origin}/auth/callback?next=/home` : undefined,
+      emailRedirectTo: origin ? `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}` : undefined,
       data: {
         full_name: cleanName,
       },
@@ -101,27 +102,29 @@ export async function signInWithEmail(email: string, password: string) {
   return data;
 }
 
-export async function resendVerificationEmail(email: string) {
+export async function resendVerificationEmail(email: string, nextPath = '/home') {
   const supabase = getSupabaseBrowserClient();
   const cleanEmail = email.trim().toLowerCase();
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/home';
   const { error } = await supabase.auth.resend({
     type: 'signup',
     email: cleanEmail,
     options: {
-      emailRedirectTo: origin ? `${origin}/auth/callback?next=/home` : undefined,
+      emailRedirectTo: origin ? `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}` : undefined,
     },
   });
   if (error) throw error;
 }
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle(nextPath = '/home') {
   const supabase = getSupabaseBrowserClient();
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/home';
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: `${origin}/auth/callback?next=/home`,
+      redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
     },
   });
 

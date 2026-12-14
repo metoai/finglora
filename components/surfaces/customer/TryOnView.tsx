@@ -879,7 +879,7 @@ export function TryOnView({
                   <div className="p-3 rounded-2xl bg-[#FFF5F8] border border-pink-200/80 flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-stone-900 truncate">
-                        Save your hand &amp; unlock 10 free try-ons
+                        Save your hand &amp; unlock 3 free try-ons
                       </p>
                       <p className="text-[11px] text-stone-600 truncate">
                         Free account · Keep your look history
@@ -893,7 +893,7 @@ export function TryOnView({
                       }}
                       className="h-8 px-3 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-[11px] font-semibold shrink-0 cursor-pointer transition active:scale-95 shadow-2xs"
                     >
-                      Unlock 10 Free
+                      Unlock 3 Free
                     </button>
                   </div>
                 )}

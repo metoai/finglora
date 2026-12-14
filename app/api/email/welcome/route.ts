@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       from: DEFAULT_FROM_EMAIL,
       replyTo: DEFAULT_REPLY_TO_EMAIL,
       to: cleanEmail,
-      subject: `Welcome to Finglora - Your 10 free try-on credits`,
+      subject: `Welcome to Finglora: Your 3 free try-on credits`,
       html: getWelcomeEmailHtml(cleanName),
     });
 

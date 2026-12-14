@@ -169,13 +169,13 @@ export function CustomerSignupView({
           </h1>
           <p className="font-sans text-xs text-stone-500">
             {mode === 'signup'
-              ? 'Get 10 complimentary virtual try-on credits to style any manicure on your hand.'
+              ? 'Get 3 complimentary virtual try-on credits to style any manicure on your hand.'
               : 'Sign in to access your saved manicures and custom sets.'}
           </p>
           {mode === 'signup' && (
             <div className="pt-1">
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-pink-50 border border-pink-200 text-[#E0246A] text-[11px] font-semibold">
-                Free Plan: 10 Try-On Credits Included
+                Free Plan: 3 Try-On Credits Included
               </span>
             </div>
           )}
