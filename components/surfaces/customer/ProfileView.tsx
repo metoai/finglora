@@ -49,11 +49,10 @@ import { isAuthorizedAdmin } from '@/lib/services/admin';
 import { toggleSetFavorite } from '@/lib/services/favorites';
 import { updateUserProfile } from '@/lib/services/profile';
 import { downscaleImageForVision, uploadUserAvatar } from '@/lib/services/storage';
-import { FREE_SIGNUP_CREDITS, isVipEmail, getUserCreditStatus } from '@/lib/services/credits';
+import { isVipEmail, getUserCreditStatus } from '@/lib/services/credits';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
 import { SignOutConfirmModal } from '@/components/common/SignOutConfirmModal';
-import { CREDIT_PACKS, MONTHLY_PLANS, formatUsd } from '@/lib/credit-pricing';
 import { SocialShareModal } from '@/components/common/SocialShareModal';
 import { ShowToTechModal } from '@/components/common/ShowToTechModal';
 import { HandPhotoGuidance, validateHandImageFile } from '@/components/common/HandPhotoGuidance';
@@ -1113,43 +1112,58 @@ export function ProfileView({
             </div>
           </div>
 
-          <div className="rounded-3xl border border-stone-200/80 bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="grid size-10 shrink-0 place-items-center rounded-2xl bg-pink-50 text-berry">
-                  <Crown aria-hidden="true" className="size-4" />
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-stone-900">Try-on credits</p>
-                    {!hasUnlimitedTestPreviews && (
-                      <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700">
-                        {isUserVip ? 'VIP Pro' : isUserPro ? 'Monthly Plan' : `Free Plan (${FREE_SIGNUP_CREDITS} starter)`}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs text-stone-600">
-                    {hasUnlimitedTestPreviews
-                      ? 'Unlimited test previews enabled'
-                      : `${displayCredits} ${displayCredits === 1 ? 'credit' : 'credits'} remaining · 1 credit per AI preview`}
-                  </p>
-                </div>
+          <section
+            aria-labelledby="profile-credits-title"
+            className="flex flex-col gap-4 rounded-3xl border border-stone-200/80 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+          >
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-pink-50 text-berry">
+                <Crown aria-hidden="true" className="size-4" strokeWidth={1.6} />
               </div>
-              {!hasUnlimitedTestPreviews && (
-                <Link
-                  href="/pricing"
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-berry px-4 text-xs font-semibold text-white transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-                >
-                  View Plans &amp; Credits
-                </Link>
-              )}
+              <div className="min-w-0">
+                <p id="profile-credits-title" className="text-xs font-medium text-stone-500">
+                  Try-on credits{!hasUnlimitedTestPreviews && ` · ${isUserVip ? 'VIP Pro' : isUserPro ? 'Pro' : 'Free'}`}
+                </p>
+                <p className="mt-1 flex items-baseline gap-1.5">
+                  {hasUnlimitedTestPreviews || isUserVip ? (
+                    <>
+                      <span className="font-serif text-xl font-normal leading-none tracking-tight text-stone-900 sm:text-2xl">
+                        Unlimited
+                      </span>
+                      <span className="text-xs text-stone-500">previews</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-serif text-xl font-normal leading-none tracking-tight text-stone-900 tabular-nums sm:text-2xl">
+                        {displayCredits.toLocaleString()}
+                      </span>
+                      <span className="text-xs text-stone-500">
+                        {displayCredits === 1 ? 'credit left' : 'credits left'}
+                      </span>
+                    </>
+                  )}
+                </p>
+              </div>
             </div>
+
             {!hasUnlimitedTestPreviews && (
-              <p className="mt-3 border-t border-stone-100 pt-3 text-xs text-stone-500">
-                One-time packs start at {formatUsd(CREDIT_PACKS[0].cents)} · Monthly studio plans start at {formatUsd(MONTHLY_PLANS[0].cents)}/mo.
-              </p>
+              <Link
+                href="/pricing"
+                className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry sm:w-auto ${
+                  !isUserVip && displayCredits === 0
+                    ? 'bg-berry text-white hover:bg-berry-dark'
+                    : 'border border-stone-200 bg-white text-stone-800 hover:border-stone-300 hover:bg-stone-50'
+                }`}
+              >
+                <span>View Plans &amp; Credits</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className={`size-3.5 ${!isUserVip && displayCredits === 0 ? 'text-white/80' : 'text-stone-400'}`}
+                  strokeWidth={1.75}
+                />
+              </Link>
             )}
-          </div>
+          </section>
 
           <section
             aria-labelledby="profile-hand-photo-title"
