@@ -319,6 +319,7 @@ export function CustomerApp({
     setMobileMenuOpen(false);
     if (route === 'tryon') {
       setActivePhotoUrl?.('');
+      setActiveSetId?.('');
       setSynthesizedHandUrl?.(null);
       setTryOnView?.('before');
       setAutoApplyNonce(0);
@@ -327,6 +328,7 @@ export function CustomerApp({
           localStorage.removeItem('finglora_synthesized_hand_url');
         } catch {}
       }
+      onResetInspo?.();
     }
     setCustomerRoute(route);
   };
@@ -440,9 +442,9 @@ export function CustomerApp({
               }}
               onTuneVibeClick={onTuneVibeClick}
               onSelectFinger={() => {
-                setCustomerRoute('tryon');
+                handleNavToRoute('tryon');
               }}
-              onTryOnClick={() => setCustomerRoute('tryon')}
+              onTryOnClick={() => handleNavToRoute('tryon')}
               onCustomizeClick={() => setCustomerRoute('ai-create')}
               onUploadClick={() => setCustomerRoute('upload')}
               onExploreClick={(query?: string) => {
@@ -605,7 +607,7 @@ export function CustomerApp({
               }}
               onBackClick={() => setCustomerRoute('home')}
               onNavigateAiStudio={() => setCustomerRoute('ai-create')}
-              onNavigateTryOn={() => setCustomerRoute('tryon')}
+              onNavigateTryOn={() => handleNavToRoute('tryon')}
               onNavigateLookbook={() => setCustomerRoute('explore')}
               onOpenAskFriends={(items) => openAskFriends(undefined, items)}
               onTuneVibeClick={onTuneVibeClick}

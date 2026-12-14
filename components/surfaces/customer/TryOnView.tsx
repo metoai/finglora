@@ -26,6 +26,7 @@ import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureMod
 import { SocialShareModal } from '@/components/common/SocialShareModal';
 import { ShowToTechModal } from '@/components/common/ShowToTechModal';
 import { HandPhotoGuidance, validateHandImageFile } from '@/components/common/HandPhotoGuidance';
+import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer, validateImageUploadFile } from '@/lib/imageUpload';
 import { downloadEditorialImage, shareToStoryOrSocial } from '@/lib/services/editorial-export';
 import { getUserCreditStatus, syncCreditsFromProfile, useTryOnCredit } from '@/lib/services/credits';
 import { buildPhotoTechSummary, buildSharedLookUrl, buildSimpleTechSummary } from '@/lib/services/share-look';
@@ -149,6 +150,10 @@ export function TryOnView({
   const [isSavedFavorite, setIsSavedFavorite] = useState<boolean>(activeSample?.isSaved || false);
   const [creditSnapshot, setCreditSnapshot] = useState(() => getUserCreditStatus());
 
+  const [dragTarget, setDragTarget] = useState<'hand' | 'inspo' | null>(null);
+  const activeSlotRef = useRef<'hand' | 'inspo' | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
   const changeHandInputRef = useRef<HTMLInputElement>(null);
   const changeRefInspoInputRef = useRef<HTMLInputElement>(null);
   const lastAutoAppliedNonceRef = useRef<number>(0);
@@ -175,6 +180,16 @@ export function TryOnView({
   const [synthesisError, setSynthesisError] = useState<string | null>(null);
   const [isLocallyCleared, setIsLocallyCleared] = useState(false);
 
+  const showNotice = (message: string) => {
+    setExportToast(message);
+    if (typeof window !== 'undefined') {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => {
+        setExportToast(null);
+      }, 3000);
+    }
+  };
+
   useEffect(() => {
     if (!isSynthesizingHand) return;
     const timer = setInterval(() => {
@@ -195,6 +210,126 @@ export function TryOnView({
   const effectiveInspoCategory = !isLocallyCleared ? (activeSample?.category || 'Manicure') : '';
   const hasActiveInspo = Boolean(effectiveInspoUrl);
   const handSourceImageUrl = customTryOnHandUrl || capturedFrameUrl || '/assets/showcase/clean-hand.webp';
+
+  const processHandImageFile = async (file: File) => {
+    const check = await validateHandImageFile(file);
+    if (!check.valid) {
+      showNotice(check.reason);
+      return;
+    }
+    const dataUrl = await downscaleImageForVision(file, 1280, 0.90);
+    if (!dataUrl) {
+      setSynthesisError('Could not read that hand photo. Choose another photo.');
+      return;
+    }
+    setSynthesisError(null);
+    setCustomTryOnHandUrl(dataUrl);
+    setSynthesizedHandUrl(null);
+    showNotice('Hand photo ready');
+  };
+
+  const processInspoImageFile = async (file: File) => {
+    const check = await validateImageUploadFile(file, {
+      minDimension: 120,
+      subject: 'nail inspiration photo',
+    });
+    if (!check.valid) {
+      showNotice(check.reason);
+      return;
+    }
+    const dataUrl = await downscaleImageForVision(file, 1280, 0.90);
+    if (!dataUrl) {
+      setSynthesisError('Could not read that nail photo. Choose another photo.');
+      return;
+    }
+    setIsLocallyCleared(false);
+    setSynthesizedHandUrl(null);
+    setSynthesisError(null);
+    onSelectExploreDesign?.(dataUrl);
+    showNotice('Inspiration photo added');
+  };
+
+  const handleSlotDrop = (target: 'hand' | 'inspo', e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragTarget(null);
+    if (isSynthesizingHand) return;
+    const { file, rejectedNonImage } = extractImageFileFromDataTransfer(e.dataTransfer, {
+      rejectTextWithoutFiles: true,
+    });
+    if (file) {
+      void (target === 'hand' ? processHandImageFile(file) : processInspoImageFile(file));
+      return;
+    }
+    if (rejectedNonImage) {
+      showNotice(IMAGE_ONLY_ERROR);
+    }
+  };
+
+  const handleSlotPaste = (target: 'hand' | 'inspo', e: React.ClipboardEvent) => {
+    e.stopPropagation();
+    if (isSynthesizingHand) return;
+    const { file, rejectedNonImage } = extractImageFileFromDataTransfer(e.clipboardData, {
+      rejectTextWithoutFiles: true,
+    });
+    if (file) {
+      e.preventDefault();
+      void (target === 'hand' ? processHandImageFile(file) : processInspoImageFile(file));
+      return;
+    }
+    if (rejectedNonImage) {
+      e.preventDefault();
+      showNotice(IMAGE_ONLY_ERROR);
+    }
+  };
+
+  useEffect(() => {
+    const handleWindowPaste = (e: ClipboardEvent) => {
+      if (
+        isSynthesizingHand ||
+        isZoomOpen ||
+        isCameraModalOpen ||
+        isHandSourceModalOpen ||
+        isShareModalOpen ||
+        isTechCardOpen
+      ) {
+        return;
+      }
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
+      const focusedSlot =
+        (document.activeElement?.closest?.('[data-tryon-slot]')?.getAttribute('data-tryon-slot') as
+          | 'hand'
+          | 'inspo'
+          | null) || null;
+      const explicitSlot = focusedSlot || activeSlotRef.current;
+      const { file, rejectedNonImage } = extractImageFileFromDataTransfer(e.clipboardData, {
+        rejectTextWithoutFiles: Boolean(explicitSlot),
+      });
+      if (file) {
+        e.preventDefault();
+        const resolvedTarget =
+          explicitSlot || (!hasActiveInspo ? 'inspo' : !customTryOnHandUrl ? 'hand' : 'inspo');
+        void (resolvedTarget === 'hand' ? processHandImageFile(file) : processInspoImageFile(file));
+        return;
+      }
+      if (rejectedNonImage) {
+        e.preventDefault();
+        showNotice(IMAGE_ONLY_ERROR);
+      }
+    };
+
+    window.addEventListener('paste', handleWindowPaste);
+    return () => window.removeEventListener('paste', handleWindowPaste);
+  });
 
   useEffect(() => {
     if (!effectiveInspoUrl || synthesizedHandUrl || synthesisRequest.current) return;
@@ -241,8 +376,7 @@ export function TryOnView({
         } catch {}
       }
       onSelectExploreDesign?.(chosen.id);
-      setExportToast(`Switched to ${chosen.title}`);
-      setTimeout(() => setExportToast(null), 2000);
+      showNotice(`Switched to ${chosen.title}`);
     }
   };
 
@@ -685,16 +819,52 @@ export function TryOnView({
               {applyStep === 'preparing' ? APPLY_MESSAGES[0] : applyStep ? 'Applying your manicure…' : synthesizedHandUrl ? READY_MESSAGE : ''}
             </span>
             <div className={`relative w-full rounded-2xl sm:rounded-3xl overflow-hidden border border-stone-200/90 flex items-center justify-center mx-auto shadow-inner group ${
-              hasActiveInspo
+              !synthesizedHandUrl && !isSynthesizingHand
                 ? 'bg-white h-[340px] xs:h-[380px] sm:h-[450px] md:h-[500px] lg:h-[540px]'
                 : 'bg-stone-100 aspect-[3/4] max-h-[560px] lg:max-h-[620px]'
             }`}>
 
-              {/* Viewport Content: When applying, focus strictly on user's single hand. Otherwise show side-by-side if inspo staged */}
-              {hasActiveInspo && !synthesizedHandUrl && !isSynthesizingHand ? (
+              {/* Viewport Content: When applying, focus strictly on user's single hand. Otherwise show side-by-side Hand & Inspo slots */}
+              {!synthesizedHandUrl && !isSynthesizingHand ? (
                 <div className="relative w-full h-full grid grid-cols-2 gap-1.5 p-1.5 sm:gap-2.5 sm:p-2.5">
-                  {/* Left Side: Your Hand */}
-                  <div className="relative h-full rounded-xl sm:rounded-2xl overflow-hidden bg-white border border-stone-200/80 shadow-2xs flex items-center justify-center group/hand">
+                  {/* Left Side: Hand Upload / Drop / Paste Place */}
+                  <div
+                    data-tryon-slot="hand"
+                    tabIndex={0}
+                    aria-label="Hand photo slot. Drop, paste, or upload an image."
+                    onMouseEnter={() => {
+                      activeSlotRef.current = 'hand';
+                    }}
+                    onMouseLeave={() => {
+                      if (activeSlotRef.current === 'hand') activeSlotRef.current = null;
+                    }}
+                    onFocus={() => {
+                      activeSlotRef.current = 'hand';
+                    }}
+                    onPointerDown={() => {
+                      activeSlotRef.current = 'hand';
+                    }}
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      setDragTarget('hand');
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragTarget !== 'hand') setDragTarget('hand');
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                        setDragTarget((prev) => (prev === 'hand' ? null : prev));
+                      }
+                    }}
+                    onDrop={(e) => handleSlotDrop('hand', e)}
+                    onPaste={(e) => handleSlotPaste('hand', e)}
+                    className={`relative h-full rounded-xl sm:rounded-2xl overflow-hidden bg-white flex items-center justify-center group/hand outline-none focus-visible:ring-2 focus-visible:ring-[#E0246A] transition-colors ${
+                      dragTarget === 'hand'
+                        ? 'border-2 border-dashed border-[#E0246A] ring-2 ring-[#E0246A]/20'
+                        : 'border border-stone-200/80 shadow-2xs'
+                    }`}
+                  >
                     <img
                       src={handSourceImageUrl}
                       alt={customTryOnHandUrl || capturedFrameUrl ? 'Your hand photo' : 'Studio sample hand'}
@@ -702,45 +872,160 @@ export function TryOnView({
                     />
 
                     {/* Top Badge: Your Hand */}
-                    <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10">
+                    <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10 pointer-events-none">
                       <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/95 backdrop-blur-md text-stone-800 text-[9px] sm:text-[11px] font-semibold tracking-wide flex items-center gap-1 sm:gap-1.5 border border-stone-200/90 shadow-xs">
                         <Hand className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#E0246A]" />
                         <span>{customTryOnHandUrl || capturedFrameUrl ? 'Your Hand' : 'Studio Hand'}</span>
                       </span>
                     </div>
-                  </div>
 
-                  {/* Right Side: Picked Inspo */}
-                  <div className="relative h-full rounded-xl sm:rounded-2xl overflow-hidden bg-white border border-stone-200/80 shadow-2xs flex items-center justify-center group/inspo">
-                    <img
-                      src={effectiveInspoUrl}
-                      alt={effectiveInspoTitle || 'Selected Inspo'}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10">
-                      <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[#E0246A] text-white text-[9px] sm:text-[11px] font-semibold tracking-wide flex items-center shadow-xs">
-                        <span>Inspiration</span>
-                      </span>
-                    </div>
+                    {dragTarget === 'hand' && (
+                      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-rose-50/75 backdrop-blur-[1px]">
+                        <span className="rounded-full bg-[#E0246A] px-3 py-1.5 text-xs font-semibold text-white shadow-sm">
+                          Drop hand photo
+                        </span>
+                      </div>
+                    )}
 
-                    <div className="absolute top-2.5 right-2.5 z-10 hidden sm:block">
-                      <span className="px-2 py-0.5 rounded-full bg-white/95 backdrop-blur-md text-stone-800 text-[10px] font-medium border border-stone-200/90 shadow-xs capitalize">
-                        {nails.middle.shape}
-                      </span>
-                    </div>
-
-                    {/* Change Inspo (Shuffle) Button */}
+                    {/* Hand Upload / Change Button */}
                     <div className="absolute bottom-2 inset-x-2 sm:bottom-2.5 sm:inset-x-2.5 flex items-center justify-center z-10">
                       <button
                         type="button"
-                        onClick={handleAutoPickNextInspo}
-                        className="min-h-11 px-3 rounded-xl bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium border border-stone-200 cursor-pointer flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-                        title="Shuffle next inspiration"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsHandSourceModalOpen(true);
+                        }}
+                        className="min-h-10 sm:min-h-11 px-2.5 sm:px-3 rounded-xl bg-white/95 hover:bg-stone-50 text-stone-700 text-[11px] sm:text-xs font-medium border border-stone-200 cursor-pointer flex items-center gap-1.5 shadow-2xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                        title="Upload, drop, or paste a hand photo"
                       >
-                        <Shuffle className="w-2.5 h-2.5 text-[#E0246A]" />
-                        <span>Another Look</span>
+                        <UploadCloud className="w-3 h-3 text-[#E0246A] shrink-0" />
+                        <span>{customTryOnHandUrl || capturedFrameUrl ? 'Change Hand' : 'Use My Hand'}</span>
                       </button>
                     </div>
+                  </div>
+
+                  {/* Right Side: Inspo Upload / Drop / Paste Place */}
+                  <div
+                    data-tryon-slot="inspo"
+                    role={hasActiveInspo ? 'region' : 'button'}
+                    tabIndex={0}
+                    aria-label={
+                      hasActiveInspo
+                        ? 'Inspiration nail photo slot. Drop or paste a new image to replace.'
+                        : 'Upload inspo here. Click, drop, or paste a nail inspiration image.'
+                    }
+                    onClick={() => {
+                      if (!hasActiveInspo && !isSynthesizingHand) {
+                        changeRefInspoInputRef.current?.click();
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (!hasActiveInspo && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        changeRefInspoInputRef.current?.click();
+                      }
+                    }}
+                    onMouseEnter={() => {
+                      activeSlotRef.current = 'inspo';
+                    }}
+                    onMouseLeave={() => {
+                      if (activeSlotRef.current === 'inspo') activeSlotRef.current = null;
+                    }}
+                    onFocus={() => {
+                      activeSlotRef.current = 'inspo';
+                    }}
+                    onPointerDown={() => {
+                      activeSlotRef.current = 'inspo';
+                    }}
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      setDragTarget('inspo');
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragTarget !== 'inspo') setDragTarget('inspo');
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                        setDragTarget((prev) => (prev === 'inspo' ? null : prev));
+                      }
+                    }}
+                    onDrop={(e) => handleSlotDrop('inspo', e)}
+                    onPaste={(e) => handleSlotPaste('inspo', e)}
+                    className={`relative h-full rounded-xl sm:rounded-2xl overflow-hidden flex items-center justify-center group/inspo outline-none focus-visible:ring-2 focus-visible:ring-[#E0246A] transition-colors ${
+                      dragTarget === 'inspo'
+                        ? 'border-2 border-dashed border-[#E0246A] bg-rose-50/70 ring-2 ring-[#E0246A]/20'
+                        : hasActiveInspo
+                          ? 'bg-white border border-stone-200/80 shadow-2xs'
+                          : 'cursor-pointer border-2 border-dashed border-stone-300 bg-[#FAF7F2]/80 hover:border-[#E0246A]/60 hover:bg-rose-50/30'
+                    }`}
+                  >
+                    {hasActiveInspo ? (
+                      <>
+                        <img
+                          src={effectiveInspoUrl}
+                          alt={effectiveInspoTitle || 'Selected Inspo'}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10 pointer-events-none">
+                          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[#E0246A] text-white text-[9px] sm:text-[11px] font-semibold tracking-wide flex items-center shadow-xs">
+                            <span>Inspiration</span>
+                          </span>
+                        </div>
+
+                        <div className="absolute top-2.5 right-2.5 z-10 hidden sm:block pointer-events-none">
+                          <span className="px-2 py-0.5 rounded-full bg-white/95 backdrop-blur-md text-stone-800 text-[10px] font-medium border border-stone-200/90 shadow-xs capitalize">
+                            {nails.middle.shape}
+                          </span>
+                        </div>
+
+                        {dragTarget === 'inspo' && (
+                          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-rose-50/75 backdrop-blur-[1px]">
+                            <span className="rounded-full bg-[#E0246A] px-3 py-1.5 text-xs font-semibold text-white shadow-sm">
+                              Drop inspo photo
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Change Inspo (Shuffle) Button */}
+                        <div className="absolute bottom-2 inset-x-2 sm:bottom-2.5 sm:inset-x-2.5 flex items-center justify-center z-10">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAutoPickNextInspo();
+                            }}
+                            className="min-h-10 sm:min-h-11 px-2.5 sm:px-3 rounded-xl bg-white/95 hover:bg-stone-50 text-stone-700 text-[11px] sm:text-xs font-medium border border-stone-200 cursor-pointer flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                            title="Shuffle next inspiration"
+                          >
+                            <Shuffle className="w-2.5 h-2.5 text-[#E0246A]" />
+                            <span>Another Look</span>
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10 pointer-events-none">
+                          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/95 text-stone-700 text-[9px] sm:text-[11px] font-semibold tracking-wide flex items-center border border-stone-200/90 shadow-2xs">
+                            <span>Inspiration</span>
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col items-center justify-center px-3 text-center space-y-2.5">
+                          <div className="grid size-11 sm:size-12 place-items-center rounded-2xl bg-rose-50 border border-rose-200/80 text-[#E0246A] shadow-2xs">
+                            <ImagePlus className="w-5 h-5" strokeWidth={1.8} />
+                          </div>
+                          <div className="space-y-1">
+                            <p className="font-serif text-sm sm:text-base font-medium text-stone-900">
+                              {dragTarget === 'inspo' ? 'Drop inspo photo' : 'Upload inspo here'}
+                            </p>
+                            <p className="text-[10.5px] sm:text-xs text-stone-500 leading-snug max-w-[180px] mx-auto">
+                              Drag &amp; drop, paste, or tap to choose an image
+                            </p>
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                 </div>
@@ -956,7 +1241,22 @@ export function TryOnView({
         <div className="hidden lg:block lg:col-span-5 space-y-4 sm:space-y-5">
           {/* Station Card 1: Dynamic Inspo Selection / Active Inspo */}
           {!hasActiveInspo ? (
-            <div className="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/90 shadow-sm space-y-3.5">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragTarget !== 'inspo') setDragTarget('inspo');
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setDragTarget((prev) => (prev === 'inspo' ? null : prev));
+                }
+              }}
+              onDrop={(e) => handleSlotDrop('inspo', e)}
+              onPaste={(e) => handleSlotPaste('inspo', e)}
+              className={`bg-white rounded-3xl p-4 sm:p-5 border shadow-sm space-y-3.5 transition-colors ${
+                dragTarget === 'inspo' ? 'border-[#E0246A] bg-rose-50/30' : 'border-stone-200/90'
+              }`}
+            >
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
                   Step 2 · Inspiration
@@ -971,7 +1271,7 @@ export function TryOnView({
                   Choose Your Inspiration
                 </h3>
                 <p className="text-xs text-stone-500 leading-relaxed">
-                  Your hand photo is saved and ready. Pick a trending aesthetic below, browse all styles, or upload your own photo.
+                  Drop or paste an inspo image here or on the canvas, upload a photo, or pick a look below.
                 </p>
               </div>
 
@@ -1285,50 +1585,21 @@ export function TryOnView({
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={async (e) => {
+        onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (f) {
-            const check = await validateHandImageFile(f);
-            if (!check.valid) {
-              setExportToast(check.reason);
-              setTimeout(() => setExportToast(null), 3200);
-              return;
-            }
-            const dataUrl = await downscaleImageForVision(f, 1280, 0.90);
-            if (!dataUrl) {
-              setSynthesisError('Could not read that hand photo. Choose another photo.');
-              return;
-            }
-            setSynthesisError(null);
-            setCustomTryOnHandUrl(dataUrl);
-            setSynthesizedHandUrl(null);
-          }
+          if (f) void processHandImageFile(f);
         }}
       />
       <input
         ref={changeRefInspoInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/*"
         className="hidden"
-        onChange={async (e) => {
+        onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (f) {
-            if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 20 * 1024 * 1024) {
-              setSynthesisError('Choose a JPG, PNG, or WebP nail photo under 20 MB.');
-              return;
-            }
-            const dataUrl = await downscaleImageForVision(f, 1280, 0.90);
-            if (!dataUrl) {
-              setSynthesisError('Could not read that nail photo. Choose another photo.');
-              return;
-            }
-            setIsLocallyCleared(false);
-            setSynthesizedHandUrl(null);
-            setSynthesisError(null);
-            onSelectExploreDesign?.(dataUrl);
-          }
+          if (f) void processInspoImageFile(f);
         }}
       />
 

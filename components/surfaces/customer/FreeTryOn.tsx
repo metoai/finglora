@@ -8,6 +8,7 @@ import { BrandLogo } from '@/components/common/BrandLogo';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
 import { UpgradePromptModal } from '@/components/common/UpgradePromptModal';
 import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
+import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer, validateImageUploadFile } from '@/lib/imageUpload';
 import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
 import { FREE_SIGNUP_CREDITS, getUserCreditStatus, syncCreditsFromProfile } from '@/lib/services/credits';
 import { ManicureVerificationError, preloadManicureVerification, requestManicurePreview } from '@/lib/services/manicure-request';
@@ -33,6 +34,7 @@ export function FreeTryOn() {
   const [hand, setHand] = useState<Photo | null>(null);
   const [savedHand, setSavedHand] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [dragOverTarget, setDragOverTarget] = useState<'inspo' | 'hand' | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [applying, setApplying] = useState(false);
   const [messageIndex, setMessageIndex] = useState(0);
@@ -100,7 +102,10 @@ export function FreeTryOn() {
     setPreparingPhoto(true);
     setError('');
     try {
-      const validation = await validateHandImageFile(file);
+      const validation =
+        target === 'hand'
+          ? await validateHandImageFile(file)
+          : await validateImageUploadFile(file, { minDimension: 120, subject: 'nail inspiration photo' });
       if (!validation.valid) { setError(validation.reason); return; }
       const url = URL.createObjectURL(file);
       objectUrls.current.push(url);
@@ -112,6 +117,65 @@ export function FreeTryOn() {
       setPreparingPhoto(false);
     }
   };
+
+  const handleZoneDrop = (target: 'inspo' | 'hand', event: React.DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragOverTarget(null);
+    if (preparingPhoto || applying) return;
+    const { file, rejectedNonImage } = extractImageFileFromDataTransfer(event.dataTransfer, {
+      rejectTextWithoutFiles: true,
+    });
+    if (file) {
+      void acceptFile(file, target);
+    } else if (rejectedNonImage) {
+      setError(IMAGE_ONLY_ERROR);
+    }
+  };
+
+  const handleZonePaste = (target: 'inspo' | 'hand', event: React.ClipboardEvent) => {
+    event.stopPropagation();
+    if (preparingPhoto || applying) return;
+    const { file, rejectedNonImage } = extractImageFileFromDataTransfer(event.clipboardData, {
+      rejectTextWithoutFiles: true,
+    });
+    if (file) {
+      event.preventDefault();
+      void acceptFile(file, target);
+    } else if (rejectedNonImage) {
+      event.preventDefault();
+      setError(IMAGE_ONLY_ERROR);
+    }
+  };
+
+  useEffect(() => {
+    const handleWindowPaste = (event: ClipboardEvent) => {
+      if (result || cameraOpen || upgradePromptOpen || preparingPhoto || applying || step > 1) return;
+      const targetEl = event.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
+      const { file, rejectedNonImage } = extractImageFileFromDataTransfer(event.clipboardData, {
+        rejectTextWithoutFiles: false,
+      });
+      if (file) {
+        event.preventDefault();
+        void acceptFile(file, step === 0 ? 'inspo' : 'hand');
+      } else if (rejectedNonImage) {
+        event.preventDefault();
+        setError(IMAGE_ONLY_ERROR);
+      }
+    };
+
+    window.addEventListener('paste', handleWindowPaste);
+    return () => window.removeEventListener('paste', handleWindowPaste);
+  });
 
   const apply = async () => {
     if (!hand || !inspo || used || inflight.current) return;
@@ -246,9 +310,28 @@ export function FreeTryOn() {
                   </button>
                 </div>
               )}
-              <button type="button" onClick={() => inspoInput.current?.click()} disabled={preparingPhoto} className={`${SECONDARY} w-full`}>
-                <ImagePlus aria-hidden="true" className="size-4 text-berry" /> Upload Inspiration
-              </button>
+              <div
+                tabIndex={0}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragOverTarget('inspo');
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                    setDragOverTarget((prev) => (prev === 'inspo' ? null : prev));
+                  }
+                }}
+                onDrop={(event) => handleZoneDrop('inspo', event)}
+                onPaste={(event) => handleZonePaste('inspo', event)}
+                className={`space-y-1.5 rounded-2xl border-2 border-dashed p-3 text-center outline-none focus-visible:ring-2 focus-visible:ring-berry transition-colors ${
+                  dragOverTarget === 'inspo' ? 'border-berry bg-berry-soft/60' : 'border-stone-200 bg-stone-50/60'
+                }`}
+              >
+                <button type="button" onClick={() => inspoInput.current?.click()} disabled={preparingPhoto} className={`${SECONDARY} w-full`}>
+                  <ImagePlus aria-hidden="true" className="size-4 text-berry" /> Upload Inspiration
+                </button>
+                <p className="text-[11px] text-stone-500">Drop, paste, or choose a nail photo</p>
+              </div>
               {inspo?.title === 'Uploaded nail look' && (
                 <div className="flex items-center gap-2 rounded-xl bg-berry-soft p-2 text-sm font-semibold text-berry-dark">
                   <img src={inspo.url} alt="" className="size-11 rounded-lg object-cover" /> Uploaded nail look
@@ -269,15 +352,33 @@ export function FreeTryOn() {
             </>
           ) : step === 1 ? (
             <>
-              <p className="text-sm text-stone-600">Use good light and keep all your nails visible.</p>
-              {hand && <img src={hand.url} alt="Your hand photo" className="h-44 w-full rounded-2xl bg-stone-50 object-contain" />}
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setCameraOpen(true)} disabled={preparingPhoto} className={SECONDARY}>
-                  <Camera aria-hidden="true" className="size-4 shrink-0 text-berry" /> Take Photo
-                </button>
-                <button type="button" onClick={() => handInput.current?.click()} disabled={preparingPhoto} className={SECONDARY}>
-                  <UploadCloud aria-hidden="true" className="size-4 shrink-0 text-berry" /> Upload Photo
-                </button>
+              <div
+                tabIndex={0}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragOverTarget('hand');
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                    setDragOverTarget((prev) => (prev === 'hand' ? null : prev));
+                  }
+                }}
+                onDrop={(event) => handleZoneDrop('hand', event)}
+                onPaste={(event) => handleZonePaste('hand', event)}
+                className={`space-y-3 rounded-2xl border-2 border-dashed p-3 outline-none focus-visible:ring-2 focus-visible:ring-berry transition-colors ${
+                  dragOverTarget === 'hand' ? 'border-berry bg-berry-soft/60' : 'border-stone-200 bg-stone-50/50'
+                }`}
+              >
+                <p className="text-sm text-stone-600">Drop, paste, snap, or upload a well-lit hand photo.</p>
+                {hand && <img src={hand.url} alt="Your hand photo" className="h-44 w-full rounded-2xl bg-stone-50 object-contain" />}
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setCameraOpen(true)} disabled={preparingPhoto} className={SECONDARY}>
+                    <Camera aria-hidden="true" className="size-4 shrink-0 text-berry" /> Take Photo
+                  </button>
+                  <button type="button" onClick={() => handInput.current?.click()} disabled={preparingPhoto} className={SECONDARY}>
+                    <UploadCloud aria-hidden="true" className="size-4 shrink-0 text-berry" /> Upload Photo
+                  </button>
+                </div>
               </div>
               {savedHand && !hand && <button type="button" onClick={() => acceptHand(savedHand)} className={`${SECONDARY} w-full`}>Use Saved Photo</button>}
               <button type="button" onClick={() => goTo(2)} disabled={!hand || preparingPhoto} className={`${PRIMARY} w-full`}>

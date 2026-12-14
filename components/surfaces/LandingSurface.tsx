@@ -17,6 +17,7 @@ import type { ExploreDesignSet, Finger } from '@/types/nail';
 import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
 import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
+import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer } from '@/lib/imageUpload';
 import { BARE_HAND_URL, SHOWCASE_LOOKS } from '@/lib/landing/showcase-looks';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
 import { BrandLogoCursor } from '@/components/landing/BrandLogoCursor';
@@ -280,6 +281,42 @@ export function LandingSurface({
     }
   };
 
+  const handleHandDataTransfer = (dataTransfer: DataTransfer | null | undefined, rejectTextWithoutFiles: boolean) => {
+    const { file, rejectedNonImage } = extractImageFileFromDataTransfer(dataTransfer, {
+      rejectTextWithoutFiles,
+    });
+    if (file) {
+      void handleHandFile(file);
+      return true;
+    }
+    if (rejectedNonImage) {
+      setUploadError(IMAGE_ONLY_ERROR);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    const handleWindowPaste = (e: ClipboardEvent) => {
+      if (cameraOpen || isPreparingHand) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
+      if (handleHandDataTransfer(e.clipboardData, false)) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('paste', handleWindowPaste);
+    return () => window.removeEventListener('paste', handleWindowPaste);
+  });
+
   const handleResetHand = () => {
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
@@ -521,7 +558,32 @@ export function LandingSurface({
                     <InkSparkTicks className="size-7 sm:size-9" />
                   </div>
 
-                  <div className="relative z-10 rounded-[34px] border border-stone-200/90 bg-white/95 p-3.5 sm:p-4 shadow-[0_24px_56px_-18px_rgba(24,18,22,0.12)]">
+                  <div
+                    tabIndex={0}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDraggingFile(true);
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                        setIsDraggingFile(false);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDraggingFile(false);
+                      handleHandDataTransfer(e.dataTransfer, true);
+                    }}
+                    onPaste={(e) => {
+                      e.stopPropagation();
+                      if (handleHandDataTransfer(e.clipboardData, true)) {
+                        e.preventDefault();
+                      }
+                    }}
+                    className={`relative z-10 rounded-[34px] border bg-white/95 p-3.5 sm:p-4 shadow-[0_24px_56px_-18px_rgba(24,18,22,0.12)] outline-none focus-visible:ring-2 focus-visible:ring-berry ${
+                      isDraggingFile ? 'border-berry ring-4 ring-berry/15' : 'border-stone-200/90'
+                    }`}
+                  >
                     {uploadedHandUrl ? (
                       <div className="space-y-3.5">
                         <div className="flex items-center justify-between gap-3 px-1">
@@ -566,23 +628,17 @@ export function LandingSurface({
                             AI Studio
                           </button>
                         </div>
+                        {uploadError && (
+                          <p
+                            role="alert"
+                            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-center text-xs font-medium text-rose-800"
+                          >
+                            {uploadError}
+                          </p>
+                        )}
                       </div>
                     ) : (
                       <div
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setIsDraggingFile(true);
-                        }}
-                        onDragLeave={(e) => {
-                          e.preventDefault();
-                          setIsDraggingFile(false);
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          setIsDraggingFile(false);
-                          const file = e.dataTransfer.files?.[0];
-                          if (file) void handleHandFile(file);
-                        }}
                         className={`relative flex min-h-[258px] sm:min-h-[304px] flex-col items-center justify-center rounded-[26px] border border-dashed p-5 sm:p-7 text-center transition-all duration-200 ${
                           isDraggingFile
                             ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Sun, Hand, Camera } from 'lucide-react';
+import { validateImageUploadFile, type ImageValidationResult } from '@/lib/imageUpload';
 
 interface HandPhotoGuidanceProps {
   variant?: 'light' | 'dark' | 'compact';
@@ -102,43 +103,6 @@ export function HandPhotoGuidance({
 /**
  * Validates that an uploaded hand file is a readable image of sufficient resolution.
  */
-export async function validateHandImageFile(
-  file: File
-): Promise<{ valid: true } | { valid: false; reason: string }> {
-  if (!file.type.startsWith('image/')) {
-    return { valid: false, reason: 'Please select a valid photo (JPG, PNG, or WebP).' };
-  }
-  if (file.size > 20 * 1024 * 1024) {
-    return { valid: false, reason: 'Photo is too large (max 20MB). Please choose a smaller photo.' };
-  }
-
-  return new Promise((resolve) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-    const timer = setTimeout(() => {
-      URL.revokeObjectURL(objectUrl);
-      resolve({ valid: true });
-    }, 3000);
-
-    img.onload = () => {
-      clearTimeout(timer);
-      URL.revokeObjectURL(objectUrl);
-      if (img.naturalWidth < 240 || img.naturalHeight < 240) {
-        resolve({
-          valid: false,
-          reason: 'Photo resolution is too low for crisp nails. Please upload a clearer hand photo.',
-        });
-      } else {
-        resolve({ valid: true });
-      }
-    };
-
-    img.onerror = () => {
-      clearTimeout(timer);
-      URL.revokeObjectURL(objectUrl);
-      resolve({ valid: false, reason: 'Could not read image file. Please try another photo.' });
-    };
-
-    img.src = objectUrl;
-  });
+export async function validateHandImageFile(file: File): Promise<ImageValidationResult> {
+  return validateImageUploadFile(file, { minDimension: 240, subject: 'hand photo' });
 }

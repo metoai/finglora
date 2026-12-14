@@ -5,6 +5,7 @@ import { Camera, Hand, ImagePlus, Loader2, UploadCloud } from 'lucide-react';
 import { ExploreDesignSet } from '@/types/nail';
 import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
+import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer, validateImageUploadFile } from '@/lib/imageUpload';
 
 const CATEGORY_TABS = ['All', 'French', 'Glazed', 'Aura', 'Minimal'];
 
@@ -49,19 +50,56 @@ export function UploadInspirationView({
     ).slice(0, 8);
   }, [designs, selectedCategory]);
 
-  const pickPhoto = (file: File) => {
+  const pickPhoto = async (file: File) => {
     setCaptureError('');
+    const validation = await validateImageUploadFile(file, {
+      minDimension: 120,
+      subject: 'nail photo',
+    });
+    if (!validation.valid) {
+      setCaptureError(validation.reason);
+      return;
+    }
     setPreviewUrl('');
     setSelectedPhoto(file);
     onImageSelected(file);
   };
+
+  useEffect(() => {
+    const handleWindowPaste = (event: ClipboardEvent) => {
+      if (isAnalyzing || isCameraModalOpen) return;
+      const targetEl = event.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
+      const { file, rejectedNonImage } = extractImageFileFromDataTransfer(event.clipboardData, {
+        rejectTextWithoutFiles: false,
+      });
+      if (file) {
+        event.preventDefault();
+        void pickPhoto(file);
+      } else if (rejectedNonImage) {
+        event.preventDefault();
+        setCaptureError(IMAGE_ONLY_ERROR);
+      }
+    };
+
+    window.addEventListener('paste', handleWindowPaste);
+    return () => window.removeEventListener('paste', handleWindowPaste);
+  });
 
   const handleCameraCapture = async (dataUrl: string) => {
     setIsCameraModalOpen(false);
     try {
       const response = await fetch(dataUrl);
       const blob = await response.blob();
-      pickPhoto(new File([blob], 'nail-inspiration.jpg', { type: 'image/jpeg' }));
+      void pickPhoto(new File([blob], 'nail-inspiration.jpg', { type: 'image/jpeg' }));
     } catch {
       setCaptureError('Could not read the camera photo. Take another photo or choose one from your device.');
     }
@@ -103,11 +141,11 @@ export function UploadInspirationView({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/*"
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
-          if (file) pickPhoto(file);
+          if (file) void pickPhoto(file);
         }}
         className="hidden"
       />
@@ -122,6 +160,7 @@ export function UploadInspirationView({
       </div>
 
       <div
+        tabIndex={0}
         onDragOver={(event) => {
           event.preventDefault();
           setIsDragging(true);
@@ -132,17 +171,33 @@ export function UploadInspirationView({
         onDrop={(event) => {
           event.preventDefault();
           setIsDragging(false);
-          const file = event.dataTransfer.files[0];
-          if (file) pickPhoto(file);
+          const { file, rejectedNonImage } = extractImageFileFromDataTransfer(event.dataTransfer, {
+            rejectTextWithoutFiles: true,
+          });
+          if (file) void pickPhoto(file);
+          else if (rejectedNonImage) setCaptureError(IMAGE_ONLY_ERROR);
         }}
-        className={`flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed p-6 text-center sm:p-10 ${
+        onPaste={(event) => {
+          event.stopPropagation();
+          const { file, rejectedNonImage } = extractImageFileFromDataTransfer(event.clipboardData, {
+            rejectTextWithoutFiles: true,
+          });
+          if (file) {
+            event.preventDefault();
+            void pickPhoto(file);
+          } else if (rejectedNonImage) {
+            event.preventDefault();
+            setCaptureError(IMAGE_ONLY_ERROR);
+          }
+        }}
+        className={`flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed p-6 text-center outline-none focus-visible:ring-2 focus-visible:ring-berry sm:p-10 ${
           isDragging ? 'border-berry bg-berry-soft' : 'border-stone-300 bg-white'
         }`}
       >
         <div className="grid size-14 place-items-center rounded-2xl bg-berry-soft text-berry-dark">
           <ImagePlus aria-hidden="true" className="size-6" strokeWidth={1.5} />
         </div>
-        <p className="text-sm text-stone-600">Use a clear photo that shows the nails and their colors.</p>
+        <p className="text-sm text-stone-600">Drag &amp; drop, paste, or choose a nail photo.</p>
         <div className="grid w-full max-w-sm grid-cols-2 gap-2.5">
           <button
             type="button"

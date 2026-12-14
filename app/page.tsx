@@ -139,10 +139,10 @@ export default function FingloraApp() {
   const [exploreSearch, setExploreSearch] = useState('');
 
   // Active Five-Finger Set State (Persisted to localStorage)
-  const [activeSetId, setActiveSetId] = useState(INITIAL_EXPLORE_DESIGNS[0]?.id || 'custom-set');
+  const [activeSetId, setActiveSetId] = useState('');
   const [activePassportCode, setActivePassportCode] = useState(INITIAL_EXPLORE_DESIGNS[0]?.passportCode || 'FGL-0001');
   const [activeSetName, setActiveSetName] = useState(INITIAL_EXPLORE_DESIGNS[0]?.title || 'Natural Manicure');
-  const [activePhotoUrl, setActivePhotoUrl] = useState(INITIAL_EXPLORE_DESIGNS[0]?.photoUrl || '');
+  const [activePhotoUrl, setActivePhotoUrl] = useState('');
   const [handOrientation, setHandOrientation] = useState<'left' | 'right'>('right');
   const [selectedFinger, setSelectedFinger] = useState<Finger>('ring');
   const [swapMode, setSwapMode] = useState(false);
@@ -298,10 +298,10 @@ export default function FingloraApp() {
     cancelExtraction();
     setExtractionError(null);
     const initialSet = INITIAL_EXPLORE_DESIGNS[0];
-    setActiveSetId(initialSet?.id || '');
+    setActiveSetId('');
     setActivePassportCode(initialSet?.passportCode || '');
     setActiveSetName(initialSet?.title || 'Natural Manicure');
-    setActivePhotoUrl(initialSet?.photoUrl || '');
+    setActivePhotoUrl('');
     setNails(initialSet?.nails || DEFAULT_EMPTY_NAILS);
     setFingerHistory({});
     setExploreDesigns(INITIAL_EXPLORE_DESIGNS);
@@ -759,6 +759,12 @@ export default function FingloraApp() {
         const targetRoute = pendingCustomerRouteRef.current || initialParsed.customerRoute;
         const targetPollId = pendingPollResultIdRef.current ?? initialParsed.pollResultId;
         if (targetRoute) {
+          if (targetRoute === 'tryon') {
+            setActiveSetId('');
+            setActivePhotoUrl('');
+            setSynthesizedHandUrl(null);
+            setTryOnView('before');
+          }
           openAuthenticatedCustomerSurface(targetRoute, targetPollId);
         }
         finishStudioGate();
@@ -1134,6 +1140,7 @@ export default function FingloraApp() {
       stopCameraStream();
       setSynthesizedHandUrl(null);
       setCapturedFrameUrl(null);
+      setActiveSetId('');
       setActivePhotoUrl('');
       setTryOnView('after');
       if (typeof window !== 'undefined') {
@@ -1216,6 +1223,7 @@ export default function FingloraApp() {
       stopCameraStream();
       setSynthesizedHandUrl(null);
       setCapturedFrameUrl(null);
+      setActiveSetId('');
       setActivePhotoUrl('');
       setTryOnView('after');
       if (typeof window !== 'undefined') {
