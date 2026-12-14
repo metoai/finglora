@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Crown, Minus, Plus } from 'lucide-react';
-import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { AuthModal } from '@/components/common/AuthModal';
 import { CreditPricingModal } from '@/components/common/CreditPricingModal';
 import {
@@ -153,9 +153,8 @@ export function PricingSurface() {
           <Link
             href="/"
             aria-label="Back to Finglora home"
-            className="inline-flex items-center gap-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+            className="inline-flex items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
           >
-            <BrandLogoIcon size="sm" />
             <BrandLogo size="sm" showIcon={false} />
           </Link>
 
