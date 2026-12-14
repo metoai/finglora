@@ -14,9 +14,13 @@ export function getResendClient(): Resend | null {
 }
 
 export const DEFAULT_CONTACT_EMAIL = 'hello@finglora.com';
+export const DEFAULT_NOREPLY_EMAIL = 'noreply@finglora.com';
 
 export const DEFAULT_FROM_EMAIL =
   process.env.RESEND_FROM_EMAIL || `Finglora <${DEFAULT_CONTACT_EMAIL}>`;
+
+export const DEFAULT_SYSTEM_FROM_EMAIL =
+  process.env.RESEND_NOREPLY_EMAIL || `Finglora <${DEFAULT_NOREPLY_EMAIL}>`;
 
 export const DEFAULT_REPLY_TO_EMAIL =
   process.env.RESEND_REPLY_TO_EMAIL || DEFAULT_CONTACT_EMAIL;
@@ -52,6 +56,8 @@ function emailLayout(title: string, bodyContent: string): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
   <title>${escapeHtml(title)}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #FAF8F6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #181216; line-height: 1.6;">
@@ -60,11 +66,11 @@ function emailLayout(title: string, bodyContent: string): string {
       <td align="center">
         <table role="presentation" width="100%" style="max-width: 520px; background: #ffffff; border-radius: 16px; border: 1px solid #EAE4DF; overflow: hidden; text-align: left;" cellspacing="0" cellpadding="0">
 
-          <!-- Header: Brand Logo -->
+          <!-- Header: Brand Logo on Guaranteed White Bar (Light + Dark Themes) -->
           <tr>
-            <td style="padding: 26px 32px 18px; border-bottom: 1px solid #F2ECE7;">
-              <a href="${SITE_URL}" style="display: inline-block; text-decoration: none;">
-                <img src="${SITE_URL}/assets/finglora-wordmark-email.png" alt="Finglora" width="126" height="42" style="display: block; border: 0; outline: none; width: 126px; height: auto;" />
+            <td bgcolor="#ffffff" style="background-color: #ffffff; background-image: linear-gradient(#ffffff, #ffffff); padding: 22px 28px 16px; border-bottom: 1px solid #F2ECE7;">
+              <a href="${SITE_URL}" style="display: inline-block; background-color: #ffffff; border-radius: 10px; text-decoration: none;">
+                <img src="${SITE_URL}/assets/finglora-wordmark-email.png?v=2" alt="Finglora" width="136" height="52" style="display: block; border: 0; outline: none; background-color: #ffffff; border-radius: 8px; width: 136px; height: auto;" />
               </a>
             </td>
           </tr>

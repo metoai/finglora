@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getResendClient, DEFAULT_FROM_EMAIL, DEFAULT_REPLY_TO_EMAIL, getSubscriptionReceiptEmailHtml } from '@/lib/services/email';
+import { getResendClient, DEFAULT_SYSTEM_FROM_EMAIL, DEFAULT_REPLY_TO_EMAIL, getSubscriptionReceiptEmailHtml } from '@/lib/services/email';
 import { verifyAdminRequest } from '@/lib/server/admin-auth';
 import { isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { readBoundedJson } from '@/lib/server/read-json';
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { data, error } = await resend.emails.send({
-      from: DEFAULT_FROM_EMAIL,
+      from: DEFAULT_SYSTEM_FROM_EMAIL,
       replyTo: DEFAULT_REPLY_TO_EMAIL,
       to: cleanEmail,
       subject: `Finglora Subscription Receipt: ${cleanPlanName}`,

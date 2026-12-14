@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     // Allow either valid master key (with optional allowlisted email) OR an already-verified Supabase admin session
     let authorizedEmail = '';
     if (verifyAdminMasterCredentials(key, email)) {
-      authorizedEmail = (email || '').trim().toLowerCase() || 'admin@finglora.com';
+      authorizedEmail = (email || '').trim().toLowerCase() || 'alazar@finglora.com';
     } else {
       const existingAuth = await verifyAdminRequest(req);
       if (existingAuth.authorized) {

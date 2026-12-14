@@ -184,7 +184,7 @@ export default function AdminPortal() {
       }
 
       setIsAuthenticated(true);
-      setAdminEmail(data.email || authEmail || 'admin@finglora.com');
+      setAdminEmail(data.email || authEmail || 'alazar@finglora.com');
       setAuthKey('');
     } catch (err: any) {
       setAuthError(err.message || 'Invalid key or unauthorized email');
@@ -1112,10 +1112,17 @@ export default function AdminPortal() {
                   </h3>
 
                   <div className="space-y-2.5 text-xs">
-                    <div className="p-3 rounded-xl bg-stone-50 border border-stone-100 flex justify-between items-center">
-                      <span className="text-stone-600 font-medium">Default Sender</span>
+                    <div className="p-3 rounded-xl bg-stone-50 border border-stone-100 flex justify-between items-center gap-2">
+                      <span className="text-stone-600 font-medium">Welcome &amp; Replies</span>
                       <span className="font-mono text-stone-900 font-semibold text-[11px]">
                         {emailConfig?.currentFromEmail || 'Finglora <hello@finglora.com>'}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-stone-50 border border-stone-100 flex justify-between items-center gap-2">
+                      <span className="text-stone-600 font-medium">System &amp; Receipts</span>
+                      <span className="font-mono text-stone-900 font-semibold text-[11px]">
+                        {emailConfig?.systemFromEmail || 'Finglora <noreply@finglora.com>'}
                       </span>
                     </div>
 
@@ -1144,7 +1151,7 @@ export default function AdminPortal() {
                 </div>
 
                 <div className="pt-3 border-t border-stone-100 text-[11px] text-stone-400">
-                  Deliverability: Outgoing mail sends from Finglora &lt;hello@finglora.com&gt; over your verified finglora.com domain.
+                  Deliverability: Welcome &amp; recipes send from hello@finglora.com; receipts &amp; alerts send from noreply@finglora.com with reply-to hello@finglora.com.
                 </div>
               </div>
             </div>
