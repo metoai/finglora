@@ -42,6 +42,7 @@ export function PricingSurface() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
+  const [mobileTab, setMobileTab] = useState<'monthly' | 'packs'>('monthly');
   const [customInput, setCustomInput] = useState(String(MIN_CUSTOM_CREDITS));
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<PendingOffer>({
@@ -96,6 +97,7 @@ export function PricingSurface() {
       const offerParam = params.get('offer');
       if (offerParam && isValidOfferId(offerParam)) {
         const isMonthlyOffer = MONTHLY_PLANS.some((plan) => plan.id === offerParam);
+        setMobileTab(isMonthlyOffer ? 'monthly' : 'packs');
         setSelectedOffer({ id: offerParam, monthly: isMonthlyOffer });
         setModalOpen(true);
       }
@@ -198,7 +200,7 @@ export function PricingSurface() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-5 sm:px-8 sm:py-6">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-start md:justify-center px-5 py-5 sm:px-8 sm:py-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-stone-200/80 pb-3">
           <h1 className="font-serif text-2xl font-normal tracking-tight text-[#181216]">
             Plans &amp; Credits
@@ -223,8 +225,41 @@ export function PricingSurface() {
           </p>
         </div>
 
+        {/* Mobile-only tab switcher; desktop displays both sections simultaneously */}
+        <div
+          role="tablist"
+          aria-label="Pricing options"
+          className="mt-4 grid w-full grid-cols-2 rounded-full border border-stone-200 bg-white p-1 md:hidden"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileTab === 'monthly'}
+            onClick={() => setMobileTab('monthly')}
+            className={`min-h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${
+              mobileTab === 'monthly' ? 'bg-[#181216] text-white' : 'text-stone-600'
+            }`}
+          >
+            Monthly Plans
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileTab === 'packs'}
+            onClick={() => setMobileTab('packs')}
+            className={`min-h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${
+              mobileTab === 'packs' ? 'bg-[#181216] text-white' : 'text-stone-600'
+            }`}
+          >
+            Credit Packs
+          </button>
+        </div>
+
         {/* Monthly Plans */}
-        <section aria-labelledby="monthly-plans-heading" className="mt-4">
+        <section
+          aria-labelledby="monthly-plans-heading"
+          className={`${mobileTab === 'monthly' ? 'block' : 'hidden md:block'} mt-4`}
+        >
           <div className="mb-2.5 flex items-baseline justify-between gap-2">
             <h2 id="monthly-plans-heading" className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
               Monthly Studio Plans
@@ -289,7 +324,10 @@ export function PricingSurface() {
         </section>
 
         {/* One-Time Packs + Inline Custom Pack Stepper */}
-        <section aria-labelledby="credit-packs-heading" className="mt-5">
+        <section
+          aria-labelledby="credit-packs-heading"
+          className={`${mobileTab === 'packs' ? 'block' : 'hidden md:block'} mt-4 md:mt-5`}
+        >
           <div className="mb-2.5 flex items-baseline justify-between gap-2">
             <h2 id="credit-packs-heading" className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
               One-Time Credit Packs
