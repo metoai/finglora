@@ -433,16 +433,16 @@ export function LandingSurface({
           <section
             ref={heroRef}
             aria-label="Playable Nail Try-On"
-            className="relative flex min-h-[calc(100svh-76px)] flex-col justify-between overflow-hidden bg-white pt-3 pb-4 md:min-h-[calc(100svh-68px)] md:pt-8 md:pb-6"
+            className="relative flex min-h-[calc(100svh-76px)] flex-col justify-between overflow-hidden bg-white pt-2 pb-3 md:min-h-[calc(100svh-68px)] md:pt-8 md:pb-6"
           >
-            <div className="relative z-10 mx-auto my-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-5 sm:gap-8 px-5 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-16">
+            <div className="relative z-10 mx-auto my-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-4 sm:gap-8 px-5 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-16">
               {/* Left 6 cols: O-Emblem (mobile) / Wordmark (desktop) + Headline */}
               <div
                 data-hero-headline=""
                 className="lg:col-span-6 will-change-transform"
               >
-                <div className="space-y-5 md:space-y-6 text-center lg:text-left">
-                  <div className="space-y-3 md:space-y-5">
+                <div className="space-y-4 md:space-y-6 text-center lg:text-left">
+                  <div className="space-y-2.5 md:space-y-5">
                     <div className="flex justify-center lg:justify-start">
                       <a
                         href="#top"
@@ -475,20 +475,21 @@ export function LandingSurface({
                     Upload a bare-hand photo, pick an inspiration look, and preview shades and shapes on your skin — free.
                   </p>
 
-                  <div className="hidden md:flex flex-col items-center gap-3.5 pt-1 sm:flex-row sm:justify-center lg:justify-start">
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 pt-0.5 md:pt-1 lg:justify-start">
                     <Link
                       href={uploadedHandUrl ? '/free-tryon?hand=ready' : '/free-tryon'}
-                      className="inline-flex min-h-[52px] w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-berry px-8 text-[15px] font-semibold text-white shadow-[0_12px_28px_-8px_rgba(224,36,106,0.42)] transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                      className="inline-flex min-h-11 sm:min-h-[52px] items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-berry px-5 sm:px-8 text-[13.5px] sm:text-[15px] font-semibold text-white whitespace-nowrap shadow-[0_12px_28px_-8px_rgba(224,36,106,0.42)] transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                     >
-                      Try On My Hand Free
-                      <ArrowRight className="size-4" strokeWidth={1.85} />
+                      <span className="sm:hidden">Try On Free</span>
+                      <span className="hidden sm:inline">Try On My Hand Free</span>
+                      <ArrowRight className="size-3.5 sm:size-4" strokeWidth={1.85} />
                     </Link>
                     <button
                       type="button"
-                      onClick={handleOpenStudio}
-                      className="inline-flex min-h-[52px] w-full sm:w-auto items-center justify-center rounded-full border border-stone-200 bg-white px-7 text-[15px] font-semibold text-stone-800 shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+                      onClick={onSignInClick || handleOpenStudio}
+                      className="inline-flex min-h-11 sm:min-h-[52px] items-center justify-center rounded-full border border-stone-200 bg-white px-5 sm:px-7 text-[13.5px] sm:text-[15px] font-semibold text-stone-800 whitespace-nowrap shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                     >
-                      Open AI Studio
+                      {isAuthenticated ? 'Open Studio' : 'Sign In'}
                     </button>
                   </div>
                 </div>
