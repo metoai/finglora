@@ -3,7 +3,7 @@ import './globals.css';
 import PWAInstallBanner from '@/components/common/PWAInstallBanner';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
-const DEFAULT_TITLE = 'Finglora — See any nail look on your hand before you book';
+const DEFAULT_TITLE = 'Finglora | See any nail look on your hand before you book';
 const DEFAULT_DESCRIPTION =
   'Try any manicure on your own hand, design custom shades and shapes in AI Studio, ask friends to vote, and share a brief with your nail tech.';
 

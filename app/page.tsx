@@ -981,7 +981,7 @@ export default function FingloraApp() {
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setCameraStatus('simulated');
-      setCameraErrorNote('Camera API unavailable — Interactive Camera Simulator active');
+      setCameraErrorNote('Camera API unavailable: Interactive Camera Simulator active');
       showToast('Using Interactive Camera Simulator');
       return;
     }
@@ -998,11 +998,11 @@ export default function FingloraApp() {
       }
       streamRef.current = stream;
       setCameraStatus('live');
-      showToast('Live camera active — align your fingers with the guide');
+      showToast('Live camera active. Align your fingers with the guide.');
     } catch {
       setCameraStatus('simulated');
-      setCameraErrorNote('Camera permission blocked — Interactive Camera Simulator active');
-      showToast('Camera blocked — switched to Interactive Camera Simulator');
+      setCameraErrorNote('Camera permission blocked: Interactive Camera Simulator active');
+      showToast('Camera blocked: switched to Interactive Camera Simulator');
     }
   };
 

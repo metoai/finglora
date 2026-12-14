@@ -54,16 +54,18 @@ function emailLayout(title: string, bodyContent: string): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #fafafa; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #171717; line-height: 1.6;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #fafafa; padding: 36px 16px;">
+<body style="margin: 0; padding: 0; background-color: #FAF8F6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #181216; line-height: 1.6;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #FAF8F6; padding: 36px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" style="max-width: 520px; background: #ffffff; border-radius: 12px; border: 1px solid #e5e5e5; overflow: hidden; text-align: left;" cellspacing="0" cellpadding="0">
-          
-          <!-- Header: Clean Brand Wordmark -->
+        <table role="presentation" width="100%" style="max-width: 520px; background: #ffffff; border-radius: 16px; border: 1px solid #EAE4DF; overflow: hidden; text-align: left;" cellspacing="0" cellpadding="0">
+
+          <!-- Header: Brand Logo -->
           <tr>
-            <td style="padding: 28px 32px 20px; border-bottom: 1px solid #f0f0f0;">
-              <span style="font-size: 20px; font-weight: 700; letter-spacing: 0.05em; color: #E0246A; text-decoration: none;">FINGLORA</span>
+            <td style="padding: 26px 32px 18px; border-bottom: 1px solid #F2ECE7;">
+              <a href="${SITE_URL}" style="display: inline-block; text-decoration: none;">
+                <img src="${SITE_URL}/assets/finglora-wordmark-email.png" alt="Finglora" width="126" height="42" style="display: block; border: 0; outline: none; width: 126px; height: auto;" />
+              </a>
             </td>
           </tr>
 
@@ -76,11 +78,11 @@ function emailLayout(title: string, bodyContent: string): string {
 
           <!-- Footer -->
           <tr>
-            <td style="padding: 20px 32px; background: #fafafa; border-top: 1px solid #f0f0f0; font-size: 12px; color: #888888; text-align: left;">
+            <td style="padding: 20px 32px; background: #FAF8F6; border-top: 1px solid #F2ECE7; font-size: 12px; color: #78716C; text-align: left;">
               Finglora &bull; Virtual Manicure Studio<br>
-              <a href="${SITE_URL}" style="color: #888888; text-decoration: underline;">${escapeHtml(SITE_DOMAIN)}</a>
+              <a href="${SITE_URL}" style="color: #78716C; text-decoration: underline;">${escapeHtml(SITE_DOMAIN)}</a>
               &nbsp;&bull;&nbsp;
-              <a href="mailto:${DEFAULT_CONTACT_EMAIL}" style="color: #888888; text-decoration: underline;">${DEFAULT_CONTACT_EMAIL}</a>
+              <a href="mailto:${DEFAULT_CONTACT_EMAIL}" style="color: #78716C; text-decoration: underline;">${DEFAULT_CONTACT_EMAIL}</a>
             </td>
           </tr>
 
@@ -100,48 +102,26 @@ export function getWelcomeEmailHtml(name: string = 'there') {
   const cleanName = typeof name === 'string' && name.trim() ? name.trim() : 'there';
 
   const content = `
-    <p style="font-size: 16px; font-weight: 600; color: #171717; margin: 0 0 16px;">
+    <p style="font-size: 16px; font-weight: 600; color: #181216; margin: 0 0 14px;">
       Hi ${escapeHtml(cleanName)},
     </p>
-    
-    <p style="font-size: 15px; color: #404040; margin: 0 0 16px;">
-      Thanks for joining Finglora. Your account is active and you have <strong>10 complimentary virtual try-on credits</strong> ready to use.
-    </p>
 
-    <p style="font-size: 15px; color: #404040; margin: 0 0 20px;">
-      Here is what you can do right now:
+    <p style="font-size: 15px; color: #44403C; margin: 0 0 24px;">
+      Welcome to Finglora. Your account is ready, and we added <strong>10 free virtual try-on credits</strong> so you can preview any nail look on your own hand.
     </p>
-
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 0 0 28px;">
-      <tr>
-        <td style="padding: 10px 0; border-top: 1px solid #f5f5f5; font-size: 14px; color: #404040;">
-          <strong style="color: #171717;">Virtual Try-On</strong> &mdash; Upload a photo of your hand to test any shape, length, and polish in real time.
-        </td>
-      </tr>
-      <tr>
-        <td style="padding: 10px 0; border-top: 1px solid #f5f5f5; font-size: 14px; color: #404040;">
-          <strong style="color: #171717;">Inspiration Extraction</strong> &mdash; Upload any Instagram or Pinterest nail photo to isolate and replicate the design.
-        </td>
-      </tr>
-      <tr>
-        <td style="padding: 10px 0; border-top: 1px solid #f5f5f5; border-bottom: 1px solid #f5f5f5; font-size: 14px; color: #404040;">
-          <strong style="color: #171717;">Saved Designs</strong> &mdash; Keep your preferred manicures organized for your next salon visit.
-        </td>
-      </tr>
-    </table>
 
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td align="left">
-          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
+          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 26px; border-radius: 999px;">
             Open Finglora
           </a>
         </td>
       </tr>
     </table>
 
-    <p style="font-size: 14px; color: #737373; margin: 0;">
-      If you have any questions or feedback, simply reply directly to this email.
+    <p style="font-size: 13px; color: #78716C; margin: 0;">
+      Questions or feedback? Simply reply to this email.
     </p>
   `;
 
@@ -180,10 +160,10 @@ export function getPassportEmailHtml(params: {
       <span style="display: inline-block; background: #FDF2F8; border: 1px solid #FCE7F3; color: #E0246A; font-size: 12px; font-weight: 700; font-family: monospace; padding: 4px 10px; border-radius: 6px; margin-bottom: 8px;">
         ${escapeHtml(passportCode)}
       </span>
-      <h2 style="font-size: 20px; font-weight: 700; color: #171717; margin: 4px 0 6px;">
+      <h2 style="font-size: 20px; font-weight: 700; color: #181216; margin: 4px 0 6px;">
         ${escapeHtml(designName)}
       </h2>
-      <p style="font-size: 14px; color: #525252; margin: 0;">
+      <p style="font-size: 14px; color: #57534E; margin: 0;">
         Prepared for ${escapeHtml(recipientName)}. Show this specification sheet to your nail technician at your appointment.
       </p>
     </div>
@@ -191,32 +171,32 @@ export function getPassportEmailHtml(params: {
     ${
       imageUrl
         ? `<div style="margin-bottom: 24px; text-align: center;">
-            <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(designName)}" style="width: 100%; max-height: 280px; object-fit: cover; border-radius: 8px; border: 1px solid #e5e5e5;" />
+            <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(designName)}" style="width: 100%; max-height: 280px; object-fit: cover; border-radius: 10px; border: 1px solid #EAE4DF;" />
            </div>`
         : ''
     }
 
     <!-- Specifications Table -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; margin-bottom: 24px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background: #FAF8F6; border: 1px solid #EAE4DF; border-radius: 10px; margin-bottom: 24px;">
       <tr>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; color: #737373;">Recipe Code</td>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; font-weight: 600; font-family: monospace; color: #171717; text-align: right;">${escapeHtml(passportCode)}</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; color: #78716C;">Recipe Code</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; font-weight: 600; font-family: monospace; color: #181216; text-align: right;">${escapeHtml(passportCode)}</td>
       </tr>
       <tr>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; color: #737373;">Silhouette Shape</td>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; font-weight: 600; text-transform: capitalize; color: #171717; text-align: right;">${escapeHtml(shape)}</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; color: #78716C;">Silhouette Shape</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; font-weight: 600; text-transform: capitalize; color: #181216; text-align: right;">${escapeHtml(shape)}</td>
       </tr>
       <tr>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; color: #737373;">Length</td>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; font-weight: 600; text-transform: capitalize; color: #171717; text-align: right;">${escapeHtml(length)}</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; color: #78716C;">Length</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; font-weight: 600; text-transform: capitalize; color: #181216; text-align: right;">${escapeHtml(length)}</td>
       </tr>
       <tr>
-        <td style="padding: 10px 14px; font-size: 13px; color: #737373;">Palette Swatches</td>
-        <td style="padding: 10px 14px; font-size: 13px; font-weight: 600; color: #171717; text-align: right;">
+        <td style="padding: 10px 14px; font-size: 13px; color: #78716C;">Palette Swatches</td>
+        <td style="padding: 10px 14px; font-size: 13px; font-weight: 600; color: #181216; text-align: right;">
           ${colors
             .map(
               (c) =>
-                `<span style="display: inline-block; width: 14px; height: 14px; border-radius: 50%; background-color: ${c}; border: 1px solid rgba(0,0,0,0.15); vertical-align: middle; margin-left: 4px;"></span> <span style="font-family: monospace; font-size: 11px; color: #525252;">${c}</span>`
+                `<span style="display: inline-block; width: 14px; height: 14px; border-radius: 50%; background-color: ${c}; border: 1px solid rgba(0,0,0,0.15); vertical-align: middle; margin-left: 4px;"></span> <span style="font-family: monospace; font-size: 11px; color: #57534E;">${c}</span>`
             )
             .join(' &nbsp;')}
         </td>
@@ -226,66 +206,57 @@ export function getPassportEmailHtml(params: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
       <tr>
         <td align="left">
-          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
+          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 26px; border-radius: 999px;">
             Open in Finglora
           </a>
         </td>
       </tr>
     </table>
 
-    <p style="font-size: 13px; color: #737373; margin: 0;">
-      Tip: You can show your phone screen with this email directly to your nail technician.
+    <p style="font-size: 13px; color: #78716C; margin: 0;">
+      Tip: You can show this email directly to your nail technician at your chair.
     </p>
   `;
 
-  return emailLayout(`Salon Recipe — ${passportCode}`, content);
+  return emailLayout(`Salon Recipe: ${passportCode}`, content);
 }
 
 /**
- * 3. Low Credits Alert Email (Free Tier conversion reminder)
+ * 3. Low Credits Reminder Email
  */
 export function getLowCreditsEmailHtml(params: {
   name?: string;
   remainingCredits: number;
 }) {
   const { name = 'there', remainingCredits = 1 } = params;
+  const cleanName = typeof name === 'string' && name.trim() ? name.trim() : 'there';
+  const creditWord = remainingCredits === 1 ? 'credit' : 'credits';
 
   const content = `
-    <p style="font-size: 16px; font-weight: 600; color: #171717; margin: 0 0 16px;">
-      Hi ${escapeHtml(name)},
+    <p style="font-size: 16px; font-weight: 600; color: #181216; margin: 0 0 14px;">
+      Hi ${escapeHtml(cleanName)},
     </p>
 
-    <div style="background: #FFFBEB; border: 1px solid #FEF3C7; border-radius: 8px; padding: 14px 16px; margin-bottom: 20px;">
-      <p style="font-size: 14px; color: #92400E; margin: 0; font-weight: 600;">
-        You have ${remainingCredits} try-on credit${remainingCredits === 1 ? '' : 's'} remaining.
-      </p>
-    </div>
-
-    <p style="font-size: 15px; color: #404040; margin: 0 0 16px;">
-      Explore one-time credit packs and monthly plans for your next manicure.
+    <p style="font-size: 18px; font-weight: 700; color: #181216; line-height: 1.35; margin: 0 0 12px;">
+      You have ${remainingCredits} try-on ${creditWord} left.
     </p>
 
-    <div style="border: 1px solid #e5e5e5; border-radius: 8px; padding: 16px; margin-bottom: 24px; background: #fafafa;">
-      <div style="font-size: 15px; font-weight: 700; color: #171717; margin-bottom: 6px;">
-        Finglora plans and credits
-      </div>
-      <p style="font-size: 13px; color: #737373; margin: 0;">
-        Credit packs start at <strong>${formatUsd(CREDIT_PACKS[0].cents)}</strong>. Monthly plans start at <strong>${formatUsd(MONTHLY_PLANS[0].cents)}/month</strong>.
-      </p>
-    </div>
+    <p style="font-size: 15px; color: #44403C; margin: 0 0 24px;">
+      When you want to preview another nail set on your hand, you can pick up a credit pack from <strong>${formatUsd(CREDIT_PACKS[0].cents)}</strong> or switch to a monthly plan from <strong>${formatUsd(MONTHLY_PLANS[0].cents)}/mo</strong> in your profile.
+    </p>
 
-    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
       <tr>
         <td align="left">
-          <a href="${SITE_URL}/profile" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
-            View plans and credits
+          <a href="${SITE_URL}/profile" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 26px; border-radius: 999px;">
+            Add credits
           </a>
         </td>
       </tr>
     </table>
 
-    <p style="font-size: 13px; color: #737373; margin: 0;">
-      Want to keep your free account? You can still view, favorite, and browse all curated looks anytime.
+    <p style="font-size: 13px; color: #78716C; margin: 0;">
+      Your saved looks and salon recipes stay available in your account anytime.
     </p>
   `;
 
@@ -316,33 +287,33 @@ export function getSubscriptionReceiptEmailHtml(params: {
 
   const content = `
     <div style="margin-bottom: 20px;">
-      <span style="display: inline-block; background: #ECFDF5; border: 1px solid #D1FAE5; color: #047857; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; margin-bottom: 8px;">
+      <span style="display: inline-block; background: #ECFDF5; border: 1px solid #D1FAE5; color: #047857; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;">
         PAYMENT CONFIRMED
       </span>
-      <h2 style="font-size: 20px; font-weight: 700; color: #171717; margin: 4px 0 6px;">
+      <h2 style="font-size: 20px; font-weight: 700; color: #181216; margin: 4px 0 6px;">
         Your Finglora receipt
       </h2>
-      <p style="font-size: 14px; color: #525252; margin: 0;">
+      <p style="font-size: 14px; color: #57534E; margin: 0;">
         Hi ${escapeHtml(name)}, thank you for your Finglora subscription.
       </p>
     </div>
 
     <!-- Receipt Table -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; margin-bottom: 24px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background: #FAF8F6; border: 1px solid #EAE4DF; border-radius: 10px; margin-bottom: 24px;">
       <tr>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; color: #737373;">Plan</td>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; font-weight: 600; color: #171717; text-align: right;">${escapeHtml(planName)}</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; color: #78716C;">Plan</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; font-weight: 600; color: #181216; text-align: right;">${escapeHtml(planName)}</td>
       </tr>
       <tr>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; color: #737373;">Billing Period</td>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; font-weight: 600; color: #171717; text-align: right;">${escapeHtml(period)}</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; color: #78716C;">Billing Period</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; font-weight: 600; color: #181216; text-align: right;">${escapeHtml(period)}</td>
       </tr>
       <tr>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; color: #737373;">Date</td>
-        <td style="padding: 10px 14px; border-bottom: 1px solid #eeeeee; font-size: 13px; font-weight: 600; color: #171717; text-align: right;">${escapeHtml(dateStr)}</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; color: #78716C;">Date</td>
+        <td style="padding: 10px 14px; border-bottom: 1px solid #F2ECE7; font-size: 13px; font-weight: 600; color: #181216; text-align: right;">${escapeHtml(dateStr)}</td>
       </tr>
       <tr>
-        <td style="padding: 10px 14px; font-size: 13px; color: #737373;">Total Paid</td>
+        <td style="padding: 10px 14px; font-size: 13px; color: #78716C;">Total Paid</td>
         <td style="padding: 10px 14px; font-size: 14px; font-weight: 700; color: #E0246A; text-align: right;">${escapeHtml(amountPaid)}</td>
       </tr>
     </table>
@@ -350,14 +321,14 @@ export function getSubscriptionReceiptEmailHtml(params: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 20px;">
       <tr>
         <td align="left">
-          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
+          <a href="${SITE_URL}" style="display: inline-block; background-color: #E0246A; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 26px; border-radius: 999px;">
             Go to Finglora
           </a>
         </td>
       </tr>
     </table>
 
-    <p style="font-size: 13px; color: #737373; margin: 0;">
+    <p style="font-size: 13px; color: #78716C; margin: 0;">
       You can manage your subscription or view your past receipts in your Profile settings anytime.
     </p>
   `;

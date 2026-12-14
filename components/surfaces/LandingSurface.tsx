@@ -472,7 +472,7 @@ export function LandingSurface({
                   </div>
 
                   <p className="hidden md:block mx-auto max-w-lg text-base sm:text-[17px] leading-relaxed text-stone-600 lg:mx-0">
-                    Upload a bare-hand photo, pick an inspiration look, and preview shades and shapes on your skin — free.
+                    Upload a bare-hand photo, pick an inspiration look, and preview shades and shapes on your skin, free.
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 pt-0.5 md:pt-1 lg:justify-start">

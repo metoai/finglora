@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: 'Which set should I get? — Finglora Nail Poll',
+    title: 'Which set should I get? | Finglora Nail Poll',
     description: 'Help me choose between Option A and Option B! Vote with 1 tap on Finglora.',
   };
 }

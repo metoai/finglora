@@ -34,7 +34,7 @@ const PRIVACY_SECTIONS: readonly LegalSection[] = [
     paragraphs: [
       'When you create an account via email or Sign In with Google, we receive your name, email address, and basic authentication identifiers managed through Supabase Auth.',
       'When you use Virtual Try-On, AI Studio, or Design Passports, you may upload bare-hand photos, nail inspiration images, and manicure customization preferences.',
-      'For guest previews and service protection, we use a signed quota cookie (fgl_guest_tryon), Cloudflare Turnstile verification signals, and standard request metadata (such as IP-based rate-limit counters). If you purchase credits or a subscription, payments are processed by our payment provider — Finglora does not store raw payment card numbers.',
+      'For guest previews and service protection, we use a signed quota cookie (fgl_guest_tryon), Cloudflare Turnstile verification signals, and standard request metadata (such as IP-based rate-limit counters). If you purchase credits or a subscription, payments are processed by our payment provider, and Finglora does not store raw payment card numbers.',
     ],
   },
   {

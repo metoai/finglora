@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       from: DEFAULT_FROM_EMAIL,
       replyTo: DEFAULT_REPLY_TO_EMAIL,
       to: cleanEmail,
-      subject: `Finglora — You have ${credits} try-on credit${credits === 1 ? '' : 's'} remaining`,
+      subject: `You have ${credits} try-on credit${credits === 1 ? '' : 's'} left on Finglora`,
       html: getLowCreditsEmailHtml({
         name: cleanName,
         remainingCredits: credits,

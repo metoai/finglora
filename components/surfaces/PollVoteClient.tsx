@@ -163,7 +163,7 @@ export default function PollVoteClient({
                 Want to see nails on your own hand?
               </p>
               <p className="text-xs text-stone-500 mb-4">
-                Upload any inspo photo and try it on in seconds — free, no app download needed.
+                Upload any inspo photo and try it on in seconds, free with no app download needed.
               </p>
               <Link
                 href="/free-tryon"

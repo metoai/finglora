@@ -412,7 +412,7 @@ function VirtualTryOnShowcase() {
               <LacquerUnderline drawOnScroll className="mt-1.5 w-36 sm:w-44" />
             </div>
             <p className="hidden md:block text-sm sm:text-base leading-relaxed text-stone-600">
-              Pick any saved nail inspiration photo and preview the exact shade, length, and finish on real hands in seconds—before committing at the salon.
+              Pick any saved nail inspiration photo and preview the exact shade, length, and finish on real hands in seconds, before committing at the salon.
             </p>
           </div>
 
@@ -957,7 +957,7 @@ function AskFriendsShowcase({ onOpenAskFriends }: { onOpenAskFriends?: () => voi
             <LacquerUnderline drawOnScroll className="mt-1.5 w-40 sm:w-48" />
           </div>
           <p className="hidden md:block mx-auto max-w-xl pt-2 text-sm sm:text-base leading-relaxed text-stone-600">
-            Send a 1-tap A/B link to friends or post a Compare Card to your Story. Friends vote anonymously without signing up—only you see the live tally.
+            Send a 1-tap A/B link to friends or post a Compare Card to your Story. Friends vote anonymously without signing up, and only you see the live tally.
           </p>
         </div>
 
@@ -1550,7 +1550,7 @@ function ClosingBrandCta({
             </div>
 
             <p className="max-w-xl text-xs sm:text-[15px] leading-relaxed text-stone-600">
-              Start with 1 instant guest preview—then unlock 10 free try-on credits and save your hand profile when you create a free account.
+              Start with 1 instant guest preview, then unlock 10 free try-on credits and save your hand profile when you create a free account.
             </p>
 
             <div className="flex w-full flex-col items-stretch justify-center gap-2.5 pt-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">

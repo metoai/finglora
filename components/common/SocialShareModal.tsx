@@ -75,7 +75,7 @@ export function SocialShareModal({
   const handleShareInstagram = async () => {
     if (onDownloadFallback) {
       onDownloadFallback();
-      setActiveActionNote('Branded photo saved — upload directly to Instagram.');
+      setActiveActionNote('Branded photo saved. Upload directly to Instagram.');
       setTimeout(() => setActiveActionNote(null), 3500);
     } else {
       window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');

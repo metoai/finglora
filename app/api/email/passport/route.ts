@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       from: DEFAULT_FROM_EMAIL,
       replyTo: DEFAULT_REPLY_TO_EMAIL,
       to: cleanEmail,
-      subject: `Your Finglora Design Recipe — ${cleanCode} (${cleanName || 'Bespoke Look'})`,
+      subject: `Your Finglora Design Recipe: ${cleanCode} (${cleanName || 'Bespoke Look'})`,
       html: getPassportEmailHtml({
         recipientName: typeof name === 'string' ? name.slice(0, 120) : undefined,
         passportCode: cleanCode,

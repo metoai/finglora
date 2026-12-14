@@ -406,7 +406,7 @@ export function OnboardingSurface({
                   </button>
 
                   <div className="text-[11px] text-stone-500">
-                    Your hand is saved — ready to try on any look in 1 tap.
+                    Your hand is saved and ready to try on any look in 1 tap.
                   </div>
                 </div>
               </div>

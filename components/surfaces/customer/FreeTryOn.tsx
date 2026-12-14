@@ -149,7 +149,7 @@ export function FreeTryOn() {
         requestAnimationFrame(() => heading.current?.focus());
       } else if (response.status === 402 && data.isGuestFirstTry) {
         setUsed(true);
-        setError('You’ve used your free guest preview. Create a free account to get 10 complimentary try-on credits—no card required.');
+        setError('You’ve used your free guest preview. Create a free account to get 10 complimentary try-on credits. No card required.');
       } else {
         setError(typeof data.error === 'string' ? data.error : 'Couldn’t apply your look. Please try again.');
       }

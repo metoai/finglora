@@ -619,7 +619,7 @@ export function AskFriendsView({
         await navigator.share({
           files: [file],
           title: 'Which one should I get?',
-          text: 'Help me pick — A or B?',
+          text: 'Help me pick: A or B?',
         });
         setSharedFeedback(true);
         setTimeout(() => setSharedFeedback(false), 2000);

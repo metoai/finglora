@@ -496,7 +496,7 @@ export function ProfileView({
       if (setCustomTryOnHandUrl) {
         setCustomTryOnHandUrl(optimized);
       }
-      showToast('Hand photo saved — ready for 1-tap try-on');
+      showToast('Hand photo saved, ready for 1-tap try-on');
     };
     reader.readAsDataURL(file);
   };
@@ -505,7 +505,7 @@ export function ProfileView({
     if (setCustomTryOnHandUrl) {
       setCustomTryOnHandUrl(dataUrl);
     }
-    showToast('Hand photo saved — ready for 1-tap try-on');
+    showToast('Hand photo saved, ready for 1-tap try-on');
   };
 
   const handleRemoveHandPhoto = () => {
