@@ -23,6 +23,7 @@ export function CreditPricingModal({
   email = '',
   initialOfferId = null,
   initialMonthly,
+  initialCustomCredits,
   isAuthenticated = true,
   onRequireAuth,
 }: {
@@ -34,6 +35,7 @@ export function CreditPricingModal({
   email?: string;
   initialOfferId?: string | null;
   initialMonthly?: boolean;
+  initialCustomCredits?: number;
   isAuthenticated?: boolean;
   onRequireAuth?: (selectedOfferId: string, monthly: boolean) => void;
 }) {
@@ -41,7 +43,7 @@ export function CreditPricingModal({
   const [monthly, setMonthly] = useState(Boolean(initialMonthly));
   const [selectedPack, setSelectedPack] = useState<string>(CREDIT_PACKS[0].id);
   const [selectedPlan, setSelectedPlan] = useState<string>(MONTHLY_PLANS[0].id);
-  const [customCredits, setCustomCredits] = useState(String(MIN_CUSTOM_CREDITS));
+  const [customCredits, setCustomCredits] = useState(String(initialCustomCredits ?? MIN_CUSTOM_CREDITS));
   const [supportMessage, setSupportMessage] = useState('');
   const [testCheckout, setTestCheckout] = useState(false);
   const [openingCheckout, setOpeningCheckout] = useState(false);
@@ -50,6 +52,14 @@ export function CreditPricingModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (
+      typeof initialCustomCredits === 'number' &&
+      Number.isInteger(initialCustomCredits) &&
+      initialCustomCredits >= MIN_CUSTOM_CREDITS &&
+      initialCustomCredits <= MAX_CUSTOM_CREDITS
+    ) {
+      setCustomCredits(String(initialCustomCredits));
+    }
     if (initialOfferId) {
       const matchedMonthly = MONTHLY_PLANS.find((plan) => plan.id === initialOfferId);
       if (matchedMonthly) {
@@ -66,7 +76,7 @@ export function CreditPricingModal({
     if (initialMonthly !== undefined) {
       setMonthly(initialMonthly);
     }
-  }, [isOpen, initialOfferId, initialMonthly]);
+  }, [isOpen, initialOfferId, initialMonthly, initialCustomCredits]);
 
   useEffect(() => {
     if (!isOpen || showSignUp) return;

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Check, Crown, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Crown, Minus, Plus } from 'lucide-react';
 import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
 import { AuthModal } from '@/components/common/AuthModal';
 import { CreditPricingModal } from '@/components/common/CreditPricingModal';
@@ -12,6 +12,7 @@ import {
   MIN_CUSTOM_CREDITS,
   MAX_CUSTOM_CREDITS,
   EXTRA_CUSTOM_CREDIT_CENTS,
+  customPackPrice,
   formatUsd,
 } from '@/lib/credit-pricing';
 import { getCurrentUser, subscribeToAuthChanges } from '@/lib/services/auth';
@@ -32,12 +33,16 @@ function isValidOfferId(value: string): boolean {
   );
 }
 
-/** Single-screen editorial pricing surface with segmented billing switcher and auth-gated popup details. */
+function clampCustomCredits(value: number): number {
+  return Math.min(MAX_CUSTOM_CREDITS, Math.max(MIN_CUSTOM_CREDITS, value));
+}
+
+/** Single-screen editorial pricing page displaying Monthly Plans, Credit Packs, inline Custom stepper, and auth-gated popup details. */
 export function PricingSurface() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
-  const [billingTab, setBillingTab] = useState<'monthly' | 'packs'>('monthly');
+  const [customInput, setCustomInput] = useState(String(MIN_CUSTOM_CREDITS));
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<PendingOffer>({
     id: MONTHLY_PLANS[1].id,
@@ -46,6 +51,10 @@ export function PricingSurface() {
   const [pendingOfferAfterAuth, setPendingOfferAfterAuth] = useState<PendingOffer | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
+
+  const parsedCustom = Number(customInput);
+  const customCents = customPackPrice(parsedCustom);
+  const safeCustomCredits = customCents !== null ? parsedCustom : MIN_CUSTOM_CREDITS;
 
   const syncUserAndCredits = async (currentUser: User | null) => {
     setUser(currentUser);
@@ -76,10 +85,17 @@ export function PricingSurface() {
 
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
+      const creditsParam = Number(params.get('credits'));
+      if (
+        Number.isInteger(creditsParam) &&
+        creditsParam >= MIN_CUSTOM_CREDITS &&
+        creditsParam <= MAX_CUSTOM_CREDITS
+      ) {
+        setCustomInput(String(creditsParam));
+      }
       const offerParam = params.get('offer');
       if (offerParam && isValidOfferId(offerParam)) {
         const isMonthlyOffer = MONTHLY_PLANS.some((plan) => plan.id === offerParam);
-        setBillingTab(isMonthlyOffer ? 'monthly' : 'packs');
         setSelectedOffer({ id: offerParam, monthly: isMonthlyOffer });
         setModalOpen(true);
       }
@@ -94,6 +110,11 @@ export function PricingSurface() {
   const openOfferPopup = (id: string, monthly: boolean) => {
     setSelectedOffer({ id, monthly });
     setModalOpen(true);
+  };
+
+  const stepCustom = (delta: number) => {
+    const base = Number.isFinite(parsedCustom) ? Math.round(parsedCustom) : MIN_CUSTOM_CREDITS;
+    setCustomInput(String(clampCustomCredits(base + delta)));
   };
 
   const handleRequireAuth = (offerId: string, monthly: boolean) => {
@@ -116,7 +137,9 @@ export function PricingSurface() {
   };
 
   const redirectNext = pendingOfferAfterAuth
-    ? `/pricing?offer=${encodeURIComponent(pendingOfferAfterAuth.id)}`
+    ? pendingOfferAfterAuth.id === 'custom'
+      ? `/pricing?offer=custom&credits=${safeCustomCredits}`
+      : `/pricing?offer=${encodeURIComponent(pendingOfferAfterAuth.id)}`
     : '/pricing';
 
   const isVip = isVipEmail(user?.email);
@@ -175,138 +198,135 @@ export function PricingSurface() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-6 sm:px-8 sm:py-8">
-        <div className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-5 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="font-serif text-2xl font-normal tracking-tight text-[#181216] sm:text-3xl">
-              Plans &amp; Credits
-            </h1>
-            <p className="mt-1 text-xs text-stone-600">
-              1 credit per preview · New accounts start with {FREE_SIGNUP_CREDITS} free credits
-            </p>
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="Pricing options"
-            className="grid w-full grid-cols-2 rounded-full border border-stone-200 bg-white p-1 sm:w-auto"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={billingTab === 'monthly'}
-              onClick={() => setBillingTab('monthly')}
-              className={`min-h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${
-                billingTab === 'monthly'
-                  ? 'bg-[#181216] text-white'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              Monthly Plans
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={billingTab === 'packs'}
-              onClick={() => setBillingTab('packs')}
-              className={`min-h-9 rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer ${
-                billingTab === 'packs'
-                  ? 'bg-[#181216] text-white'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              Credit Packs
-            </button>
-          </div>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-5 sm:px-8 sm:py-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-stone-200/80 pb-3">
+          <h1 className="font-serif text-2xl font-normal tracking-tight text-[#181216]">
+            Plans &amp; Credits
+          </h1>
+          <p className="text-xs text-stone-600">
+            1 credit per preview ·{' '}
+            {user ? (
+              <span>Signed in as {user.email ?? 'Member'}</span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingOfferAfterAuth(null);
+                  setAuthMode('signup');
+                  setAuthModalOpen(true);
+                }}
+                className="font-semibold text-berry underline decoration-berry/40 underline-offset-4 hover:text-berry-dark cursor-pointer"
+              >
+                Claim {FREE_SIGNUP_CREDITS} free credits
+              </button>
+            )}
+          </p>
         </div>
 
-        {billingTab === 'monthly' ? (
-          <section aria-label="Monthly Studio Plans" className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+        {/* Monthly Plans */}
+        <section aria-labelledby="monthly-plans-heading" className="mt-4">
+          <div className="mb-2.5 flex items-baseline justify-between gap-2">
+            <h2 id="monthly-plans-heading" className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
+              Monthly Studio Plans
+            </h2>
+            <span className="text-[11px] text-stone-500">Cancel anytime</span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {MONTHLY_PLANS.map((plan, index) => {
               const popular = index === 1;
               const perCredit = formatUsd(Math.round(plan.cents / plan.credits));
               return (
                 <article
                   key={plan.id}
-                  className={`flex flex-col justify-between rounded-3xl border p-5 transition-shadow hover:shadow-md ${
+                  className={`flex flex-col justify-between rounded-2xl border p-4 transition-shadow hover:shadow-md ${
                     popular
-                      ? 'border-berry bg-white shadow-sm ring-1 ring-berry/15'
+                      ? 'border-berry bg-white shadow-xs ring-1 ring-berry/15'
                       : 'border-stone-200/90 bg-white'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-base font-semibold text-[#181216]">{plan.name}</h2>
+                      <h3 className="text-sm font-semibold text-[#181216]">{plan.name}</h3>
                       {popular && (
-                        <span className="rounded-full bg-berry-soft px-2.5 py-0.5 text-[11px] font-semibold text-berry-dark">
-                          Most popular
+                        <span className="rounded-full bg-berry-soft px-2 py-0.5 text-[10px] font-semibold text-berry-dark">
+                          Popular
                         </span>
                       )}
                     </div>
-                    <div className="mt-3 flex items-baseline gap-1.5">
-                      <span className="font-serif text-3xl font-normal text-[#181216] tabular-nums">
-                        {formatUsd(plan.cents)}
+                    <div className="mt-2 flex items-baseline justify-between gap-2">
+                      <div>
+                        <span className="font-serif text-2xl font-normal text-[#181216] tabular-nums">
+                          {formatUsd(plan.cents)}
+                        </span>
+                        <span className="text-xs text-stone-500"> / mo</span>
+                      </div>
+                      <span className="text-xs font-medium text-stone-700">
+                        {plan.credits} credits/mo
                       </span>
-                      <span className="text-xs text-stone-500">/ month</span>
                     </div>
-                    <p className="mt-1 text-xs font-medium text-stone-700">
-                      {plan.credits} credits / mo · {perCredit} each
+                    <p className="mt-1 text-[11px] text-stone-500">
+                      {perCredit} each · All shapes &amp; inspo extraction
                     </p>
-
-                    <ul className="mt-4 space-y-1.5 border-t border-stone-100 pt-3.5 text-xs text-stone-600">
-                      <li className="flex items-center gap-2">
-                        <Check className="size-3.5 shrink-0 text-berry" aria-hidden="true" />
-                        <span>All nail shapes &amp; studio finishes</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="size-3.5 shrink-0 text-berry" aria-hidden="true" />
-                        <span>Inspo photo extraction &amp; Design Passports</span>
-                      </li>
-                    </ul>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => openOfferPopup(plan.id, true)}
-                    className={`mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl px-4 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`mt-3.5 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer ${
                       popular
                         ? 'bg-berry text-white hover:bg-berry-dark'
                         : 'border border-stone-200 bg-stone-50 text-stone-900 hover:border-berry/40 hover:bg-pink-50/40'
                     }`}
                   >
-                    Select {plan.name}
+                    <span>Select {plan.name}</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </button>
                 </article>
               );
             })}
-          </section>
-        ) : (
-          <section aria-label="One-Time Credit Packs" className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          </div>
+        </section>
+
+        {/* One-Time Packs + Inline Custom Pack Stepper */}
+        <section aria-labelledby="credit-packs-heading" className="mt-5">
+          <div className="mb-2.5 flex items-baseline justify-between gap-2">
+            <h2 id="credit-packs-heading" className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">
+              One-Time Credit Packs
+            </h2>
+            <span className="text-[11px] text-stone-500">Pay once · Never expire</span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {CREDIT_PACKS.map((pack) => {
               const perCredit = formatUsd(Math.round(pack.cents / pack.credits));
               return (
                 <article
                   key={pack.id}
-                  className="flex flex-col justify-between rounded-3xl border border-stone-200/90 bg-white p-5 transition-shadow hover:shadow-md"
+                  className="flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-white p-4 transition-shadow hover:shadow-md"
                 >
                   <div>
-                    <h2 className="text-base font-semibold text-[#181216]">{pack.name}</h2>
-                    <div className="mt-3 flex items-baseline gap-1.5">
-                      <span className="font-serif text-3xl font-normal text-[#181216] tabular-nums">
-                        {formatUsd(pack.cents)}
+                    <h3 className="text-sm font-semibold text-[#181216]">{pack.name}</h3>
+                    <div className="mt-2 flex items-baseline justify-between gap-2">
+                      <div>
+                        <span className="font-serif text-2xl font-normal text-[#181216] tabular-nums">
+                          {formatUsd(pack.cents)}
+                        </span>
+                        <span className="text-xs text-stone-500"> once</span>
+                      </div>
+                      <span className="text-xs font-medium text-stone-700">
+                        {pack.credits} credits
                       </span>
-                      <span className="text-xs text-stone-500">once</span>
                     </div>
-                    <p className="mt-1 text-xs font-medium text-stone-700">
-                      {pack.credits} credits · {perCredit} each
+                    <p className="mt-1 text-[11px] text-stone-500">
+                      {perCredit} per preview
                     </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => openOfferPopup(pack.id, false)}
-                    className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-stone-200 bg-stone-50 px-4 text-xs font-semibold text-stone-900 transition-colors hover:border-berry/40 hover:bg-pink-50/40 cursor-pointer"
+                    className="mt-3.5 inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-900 transition-colors hover:border-berry/40 hover:bg-pink-50/40 cursor-pointer"
                   >
                     Select {pack.name}
                   </button>
@@ -314,55 +334,79 @@ export function PricingSurface() {
               );
             })}
 
-            <article className="flex flex-col justify-between rounded-3xl border border-dashed border-stone-300 bg-white/80 p-5 transition-shadow hover:shadow-md">
+            <article className="flex flex-col justify-between rounded-2xl border border-stone-300 bg-white p-4 transition-shadow hover:shadow-md">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold text-[#181216]">Custom Pack</h2>
-                  <SlidersHorizontal className="size-4 text-berry" aria-hidden="true" />
-                </div>
-                <div className="mt-3 flex items-baseline gap-1.5">
-                  <span className="font-serif text-3xl font-normal text-[#181216]">
-                    From {formatUsd(CREDIT_PACKS[0].cents)}
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[#181216]">Custom Pack</h3>
+                  <span className="font-serif text-2xl font-normal text-[#181216] tabular-nums">
+                    {customCents !== null ? formatUsd(customCents) : '—'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-stone-600">
-                  {MIN_CUSTOM_CREDITS}&ndash;{MAX_CUSTOM_CREDITS} credits (+{formatUsd(EXTRA_CUSTOM_CREDIT_CENTS)}/extra)
+
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center rounded-xl border border-stone-200 bg-stone-50 p-0.5">
+                    <button
+                      type="button"
+                      aria-label="Decrease custom credits"
+                      disabled={Number.isFinite(parsedCustom) && parsedCustom <= MIN_CUSTOM_CREDITS}
+                      onClick={() => stepCustom(-1)}
+                      className="grid size-8 place-items-center rounded-lg text-stone-700 transition-colors hover:bg-white disabled:opacity-40 cursor-pointer"
+                    >
+                      <Minus className="size-3.5" aria-hidden="true" />
+                    </button>
+                    <input
+                      type="number"
+                      aria-label="Custom credits amount"
+                      min={MIN_CUSTOM_CREDITS}
+                      max={MAX_CUSTOM_CREDITS}
+                      step={1}
+                      inputMode="numeric"
+                      value={customInput}
+                      onChange={(event) => setCustomInput(event.target.value)}
+                      onBlur={() => {
+                        if (customInput.trim() === '' || !Number.isFinite(parsedCustom)) {
+                          setCustomInput(String(safeCustomCredits));
+                        } else {
+                          setCustomInput(String(clampCustomCredits(Math.round(parsedCustom))));
+                        }
+                      }}
+                      className="w-12 bg-transparent text-center text-xs font-semibold text-stone-900 tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase custom credits"
+                      disabled={Number.isFinite(parsedCustom) && parsedCustom >= MAX_CUSTOM_CREDITS}
+                      onClick={() => stepCustom(1)}
+                      className="grid size-8 place-items-center rounded-lg text-stone-700 transition-colors hover:bg-white disabled:opacity-40 cursor-pointer"
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <span className="text-xs font-medium text-stone-600">credits</span>
+                </div>
+
+                <p className="mt-1.5 text-[11px] text-stone-500">
+                  {customCents !== null
+                    ? `${formatUsd(Math.round(customCents / safeCustomCredits))} each · +${formatUsd(EXTRA_CUSTOM_CREDIT_CENTS)}/extra`
+                    : `Pick ${MIN_CUSTOM_CREDITS}–${MAX_CUSTOM_CREDITS} credits`}
                 </p>
               </div>
 
               <button
                 type="button"
+                disabled={customCents === null}
                 onClick={() => openOfferPopup('custom', false)}
-                className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-stone-200 bg-white px-4 text-xs font-semibold text-stone-900 transition-colors hover:border-berry/40 hover:bg-pink-50/40 cursor-pointer"
+                className="mt-3.5 inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-900 transition-colors hover:border-berry/40 hover:bg-pink-50/40 disabled:opacity-50 cursor-pointer"
               >
-                Choose Amount
+                {customCents !== null ? `Select ${safeCustomCredits} Credits` : 'Select Custom'}
               </button>
             </article>
-          </section>
-        )}
-
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
-          {user ? (
-            <span>Signed in as {user.email ?? 'Member account'}</span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setPendingOfferAfterAuth(null);
-                setAuthMode('signup');
-                setAuthModalOpen(true);
-              }}
-              className="font-medium text-stone-700 underline decoration-stone-300 underline-offset-4 transition-colors hover:text-berry hover:decoration-berry cursor-pointer"
-            >
-              Claim {FREE_SIGNUP_CREDITS} free starter credits
-            </button>
-          )}
-          <span>Cancel monthly plans anytime · Sign-in verified before checkout</span>
-        </div>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-stone-200/80 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-stone-500 sm:px-8">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs text-stone-500 sm:px-8">
           <p>&copy; {new Date().getFullYear()} Finglora</p>
           <div className="flex flex-wrap items-center gap-5">
             <Link href="/free-tryon" className="hover:text-berry">
@@ -387,6 +431,7 @@ export function PricingSurface() {
         email={user?.email ?? ''}
         initialOfferId={selectedOffer.id}
         initialMonthly={selectedOffer.monthly}
+        initialCustomCredits={safeCustomCredits}
         isAuthenticated={Boolean(user)}
         onRequireAuth={handleRequireAuth}
       />
