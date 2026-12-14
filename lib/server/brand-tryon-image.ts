@@ -3,8 +3,8 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { TRYON_BRAND_JPEG_HEADER } from '@/lib/tryon-image-brand';
 
-const wordmarkPath = path.join(process.cwd(), 'public', 'assets', 'finglora-calligraphic-wordmark.png');
-let wordmarkSource: Promise<Buffer> | undefined;
+const watermarkPath = path.join(process.cwd(), 'public', 'assets', 'finglora-tryon-watermark.png');
+let watermarkSource: Promise<Buffer> | undefined;
 
 export async function brandTryOnImage(base64: string): Promise<string> {
   const { data, info } = await sharp(Buffer.from(base64, 'base64'), { limitInputPixels: 36_000_000 })
@@ -13,44 +13,38 @@ export async function brandTryOnImage(base64: string): Promise<string> {
     .flatten({ background: '#ffffff' })
     .raw()
     .toBuffer({ resolveWithObject: true });
+
   const shortSide = Math.min(info.width, info.height);
-  const badgeWidth = Math.max(1, Math.round(shortSide * 0.27));
-  const logoHeight = Math.max(1, Math.round(badgeWidth / 3));
-  const height = Math.max(logoHeight, Math.round(badgeWidth * 0.46));
-  const margin = Math.round(shortSide * 0.035);
-  wordmarkSource ??= readFile(wordmarkPath).catch((error) => {
-    wordmarkSource = undefined;
+  const margin = Math.max(12, Math.round(shortSide * 0.032));
+  const maxBadgeWidth = Math.max(1, info.width - margin * 2);
+  const maxBadgeHeight = Math.max(1, info.height - margin * 2);
+  const targetWidth = Math.min(maxBadgeWidth, Math.max(110, Math.round(shortSide * 0.32)));
+
+  watermarkSource ??= readFile(watermarkPath).catch((error) => {
+    watermarkSource = undefined;
     throw error;
   });
-  const wordmark = await sharp(await wordmarkSource)
-    .resize(badgeWidth, logoHeight, { fit: 'contain', background: '#ffffff' })
-    .png()
-    .toBuffer();
 
-  const address = Buffer.from(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="${badgeWidth}" height="${height}"
-      viewBox="0 0 100 46" preserveAspectRatio="none">
-      <text x="50" y="41" text-anchor="middle" fill="#44403c" font-family="sans-serif" font-size="9">finglora.com</text>
-    </svg>
-  `);
-  const watermark = await sharp({ create: {
-    width: badgeWidth, height, channels: 3, background: '#ffffff',
-  } })
-    .composite([
-      { input: wordmark, left: 0, top: 0 },
-      { input: address, left: 0, top: 0 },
-    ])
+  const badge = await sharp(await watermarkSource)
+    .resize({
+      width: targetWidth,
+      height: maxBadgeHeight,
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
     .png()
-    .toBuffer();
+    .toBuffer({ resolveWithObject: true });
 
   const jpeg = await sharp(data, {
     raw: { width: info.width, height: info.height, channels: info.channels },
   })
-    .composite([{
-      input: watermark,
-      left: margin,
-      top: info.height - height - margin,
-    }])
+    .composite([
+      {
+        input: badge.data,
+        left: Math.max(0, Math.min(margin, info.width - badge.info.width)),
+        top: Math.max(0, info.height - badge.info.height - margin),
+      },
+    ])
     .jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: '4:4:4' })
     .toBuffer();
 
