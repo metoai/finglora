@@ -21,6 +21,11 @@ import {
   Gem,
   Layers,
   Droplets,
+  Moon,
+  Grid3x3,
+  Feather,
+  Disc,
+  Leaf,
 } from 'lucide-react';
 import { ExploreDesignSet, NailShape } from '@/types/nail';
 import { toggleSetFavorite } from '@/lib/services/favorites';
@@ -37,6 +42,16 @@ interface FilterTag {
 
 const CATEGORY_TAGS: FilterTag[] = [
   { id: 'all', label: 'All Styles', Icon: LayoutGrid, queryMatch: '' },
+  { id: 'quiet-luxury-soap', label: 'Quiet Luxury Soap', Icon: Droplets, queryMatch: 'quiet-luxury-soap' },
+  { id: 'velvet-cat-eye', label: 'Velvet Cat-Eye', Icon: Eye, queryMatch: 'velvet-cat-eye' },
+  { id: 'modern-micro-french', label: 'Micro French', Icon: Feather, queryMatch: 'modern-micro-french' },
+  { id: 'chrome-metals', label: 'Isolated Chrome', Icon: Disc, queryMatch: 'chrome-metals' },
+  { id: 'ribbed-glass-3d', label: 'Ribbed Glass 3D', Icon: Layers, queryMatch: 'ribbed-glass-3d' },
+  { id: 'aura-airbrush', label: 'Aura Airbrush', Icon: Circle, queryMatch: 'aura-airbrush' },
+  { id: 'dark-romantic-glitter', label: 'Dark Romantic', Icon: Moon, queryMatch: 'dark-romantic-glitter' },
+  { id: 'tortoiseshell-print', label: 'Tortoiseshell', Icon: Flame, queryMatch: 'tortoiseshell-print' },
+  { id: 'jelly-plaid-editorial', label: 'Jelly Plaid', Icon: Grid3x3, queryMatch: 'jelly-plaid-editorial' },
+  { id: 'celestial-botanical', label: 'Celestial Botanical', Icon: Leaf, queryMatch: 'celestial-botanical' },
   { id: 'glazed', label: 'Glazed & Chrome', Icon: Wand2, queryMatch: 'glazed' },
   { id: 'french', label: 'French Tips', Icon: Palette, queryMatch: 'french' },
   { id: 'coquette', label: 'Coquette & Ribbons', Icon: Heart, queryMatch: 'coquette' },
@@ -311,7 +326,10 @@ export function ExploreGalleryView({
         const pinCat = pin.category.toLowerCase();
         const tagObj = CATEGORY_TAGS.find((t) => t.id === activeFilterId);
         const target = (tagObj?.queryMatch || activeFilterId).toLowerCase();
-        const matchesCat = pinCat === target || pinCat.includes(target) || target.includes(pinCat);
+        const isKnownSlug = CATEGORY_TAGS.some((t) => t.queryMatch === pinCat);
+        const matchesCat = isKnownSlug
+          ? pinCat === target
+          : pinCat === target || pinCat.includes(target);
         if (!matchesCat) return false;
       }
 

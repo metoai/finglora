@@ -1,7 +1,9 @@
 import crypto from 'crypto';
 import { NextRequest } from 'next/server';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { ADMIN_EMAILS } from '@/lib/services/admin';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
+import type { Database } from '@/types/database.types';
 
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -30,6 +32,30 @@ export function getSupabaseRpcCredentials(): { url: string; key: string } | null
   )?.trim();
   if (!url || !key) return null;
   return { url, key };
+}
+
+export function getSupabaseServiceClient(): SupabaseClient<Database> | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !serviceKey) return null;
+
+  return createClient<Database>(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+}
+
+export function extractDesignsBucketPath(photoUrl?: string | null): string | null {
+  if (!photoUrl) return null;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()?.replace(/\/+$/, '');
+  const marker = '/storage/v1/object/public/designs/';
+  const idx = photoUrl.indexOf(marker);
+  if (idx === -1) return null;
+  if (supabaseUrl && !photoUrl.startsWith(supabaseUrl)) return null;
+  const rawPath = photoUrl.slice(idx + marker.length).split('?')[0];
+  return rawPath ? decodeURIComponent(rawPath) : null;
 }
 
 /**

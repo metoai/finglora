@@ -3,6 +3,7 @@
 import { CREDIT_PACKS, MONTHLY_PLANS, formatUsd } from '@/lib/credit-pricing';
 import { FREE_SIGNUP_CREDITS } from '@/lib/services/credits';
 import { SupportInbox } from './SupportInbox';
+import { CatalogManager, AdminManicureSet } from './CatalogManager';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import {
@@ -10,8 +11,6 @@ import {
   Sparkles,
   Mail,
   Activity,
-  Plus,
-  Trash2,
   RefreshCw,
   Search,
   ExternalLink,
@@ -20,7 +19,6 @@ import {
   Send,
   Loader2,
   Database,
-  ArrowUpRight,
   Layers,
   Heart,
   Sliders,
@@ -78,16 +76,7 @@ interface UserProfile {
   favorites?: any[];
 }
 
-interface ManicureSet {
-  id: string;
-  title: string;
-  category: string;
-  photo_url: string;
-  passport_code: string;
-  is_curated: boolean;
-  likes_count: number;
-  created_at: string;
-}
+type ManicureSet = AdminManicureSet;
 
 export default function AdminPortal() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -111,9 +100,8 @@ export default function AdminPortal() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [loadError, setLoadError] = useState('');
 
-  // Search & Filters
+  // Search filter
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
 
   // Selected user for full detail modal/drawer
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
@@ -123,14 +111,6 @@ export default function AdminPortal() {
   const [editIsPro, setEditIsPro] = useState<boolean>(false);
   const [isSavingUser, setIsSavingUser] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
-
-  // New set modal state
-  const [isCreateSetOpen, setIsCreateSetOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newCategory, setNewCategory] = useState('glazed');
-  const [newPhotoUrl, setNewPhotoUrl] = useState('');
-  const [newLikes, setNewLikes] = useState(150);
-  const [isSubmittingSet, setIsSubmittingSet] = useState(false);
 
   // Email test modal
   const [testEmailAddress, setTestEmailAddress] = useState('');
@@ -321,70 +301,6 @@ export default function AdminPortal() {
     }
   };
 
-  const handleCreateSet = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle || !newPhotoUrl || !isAuthenticated) return;
-
-    setIsSubmittingSet(true);
-    try {
-      const res = await fetch('/api/admin/sets', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          title: newTitle,
-          category: newCategory,
-          photoUrl: newPhotoUrl,
-          likesCount: newLikes,
-          isCurated: true,
-        }),
-      });
-
-      if (res.status === 401) {
-        setIsAuthenticated(false);
-        return;
-      }
-
-      if (res.ok) {
-        setIsCreateSetOpen(false);
-        setNewTitle('');
-        setNewPhotoUrl('');
-        const setsRes = await fetch('/api/admin/sets');
-        if (setsRes.ok) {
-          const s = await setsRes.json();
-          setSets(s.sets || []);
-        }
-      }
-    } catch (err) {
-      console.error('Error creating set:', err);
-    } finally {
-      setIsSubmittingSet(false);
-    }
-  };
-
-  const handleDeleteSet = async (id: string) => {
-    if (!isAuthenticated) return;
-    if (!confirm('Are you sure you want to remove this manicure set?')) return;
-
-    try {
-      const res = await fetch(`/api/admin/sets?id=${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
-
-      if (res.status === 401) {
-        setIsAuthenticated(false);
-        return;
-      }
-
-      if (res.ok) {
-        setSets((prev) => prev.filter((s) => s.id !== id));
-      }
-    } catch (err) {
-      console.error('Error deleting set:', err);
-    }
-  };
-
   const handleSendTestEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!testEmailAddress || !testEmailAddress.includes('@')) return;
@@ -442,14 +358,6 @@ export default function AdminPortal() {
       setSendingTestEmail(false);
     }
   };
-
-  // Filtered sets
-  const filteredSets = sets.filter((s) => {
-    const matchesSearch = s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.passport_code.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCat = categoryFilter === 'all' || s.category === categoryFilter;
-    return matchesSearch && matchesCat;
-  });
 
   // Filtered users
   const filteredUsers = users.filter((u) => {
@@ -906,127 +814,12 @@ export default function AdminPortal() {
 
         {/* TAB 3: MANICURES & CATALOG */}
         {activeTab === 'sets' && (
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="font-serif text-xl text-stone-900 font-normal">
-                  Manicure Catalog ({sets.length})
-                </h2>
-                <p className="text-xs text-stone-500">
-                  Manage featured designs, curated styles, and user creations.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateSetOpen(true)}
-                  className="h-9 px-3.5 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-95 shadow-xs cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Look</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Filters Row */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-stone-200/80 shadow-2xs">
-              <div className="relative w-full sm:w-72">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-stone-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search sets by title or code..."
-                  className="w-full h-9 pl-8 pr-3 rounded-xl border border-stone-200 text-xs focus:outline-none focus:border-[#E0246A]"
-                />
-              </div>
-
-              <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
-                {['all', 'glazed', 'velvet', 'french', 'minimal', 'Custom'].map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategoryFilter(cat)}
-                    className={`h-8 px-3 rounded-lg text-xs font-medium capitalize shrink-0 transition cursor-pointer ${
-                      categoryFilter === cat
-                        ? 'bg-stone-900 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Sets Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
-              {filteredSets.map((s) => (
-                <div
-                  key={s.id}
-                  className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-2xs flex flex-col justify-between group"
-                >
-                  <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden">
-                    {s.photo_url ? (
-                      <img
-                        src={s.photo_url}
-                        alt={s.title}
-                        className="w-full h-full object-cover group-hover:scale-102 transition duration-300"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-stone-400 text-xs">
-                        No image
-                      </div>
-                    )}
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10px] font-mono">
-                      {s.passport_code}
-                    </span>
-                    {s.is_curated && (
-                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#E0246A] text-white text-[10px] font-semibold">
-                        Curated
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="p-3 space-y-2">
-                    <div>
-                      <h4 className="font-semibold text-xs text-stone-900 truncate">
-                        {s.title}
-                      </h4>
-                      <p className="text-[11px] text-stone-400 capitalize">
-                        {s.category} • {s.likes_count} likes
-                      </p>
-                    </div>
-
-                    <div className="pt-1 flex items-center justify-between border-t border-stone-100">
-                      <Link
-                        href="/"
-                        target="_blank"
-                        className="text-[11px] text-stone-500 hover:text-stone-900 inline-flex items-center gap-1"
-                      >
-                        Preview <ArrowUpRight className="w-3 h-3" />
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSet(s.id)}
-                        className="text-stone-400 hover:text-red-600 transition p-1 cursor-pointer"
-                        title="Delete look"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {!loading && !loadError && filteredSets.length === 0 && (
-              <div className="bg-white rounded-2xl p-8 text-center text-stone-400 text-xs border border-stone-200">
-                No manicures found matching your filters.
-              </div>
-            )}
-          </div>
+          <CatalogManager
+            sets={sets}
+            setSets={setSets}
+            onUnauthorized={() => setIsAuthenticated(false)}
+            onRefresh={() => setRefreshVersion((v) => v + 1)}
+          />
         )}
 
         {/* TAB 4: EMAIL CENTER */}
@@ -1217,102 +1010,6 @@ export default function AdminPortal() {
         )}
       </div>
 
-      {/* CREATE SET MODAL */}
-      {isCreateSetOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-stone-200 max-w-md w-full p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif text-lg text-stone-900 font-semibold">
-                Add Curated Manicure
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsCreateSetOpen(false)}
-                className="text-stone-400 hover:text-stone-700 p-1 font-semibold text-sm"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSet} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Design Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Vanilla Glazed Chrome French"
-                  className="w-full h-10 px-3 rounded-xl border border-stone-300 text-xs focus:outline-none focus:border-[#E0246A]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Style Category
-                </label>
-                <select
-                  value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-stone-300 text-xs focus:outline-none focus:border-[#E0246A]"
-                >
-                  <option value="glazed">Glazed</option>
-                  <option value="velvet">Velvet</option>
-                  <option value="french">French</option>
-                  <option value="minimal">Minimal</option>
-                  <option value="cat-eye">Cat Eye</option>
-                  <option value="cherry-mocha">Cherry Mocha</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  High-Resolution Photo URL
-                </label>
-                <input
-                  type="url"
-                  required
-                  value={newPhotoUrl}
-                  onChange={(e) => setNewPhotoUrl(e.target.value)}
-                  placeholder="https://xwfazcaxniogiyyaovau.supabase.co/..."
-                  className="w-full h-10 px-3 rounded-xl border border-stone-300 text-xs focus:outline-none focus:border-[#E0246A]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Initial Likes Count
-                </label>
-                <input
-                  type="number"
-                  value={newLikes}
-                  onChange={(e) => setNewLikes(parseInt(e.target.value, 10) || 150)}
-                  className="w-full h-10 px-3 rounded-xl border border-stone-300 text-xs focus:outline-none focus:border-[#E0246A]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateSetOpen(false)}
-                  className="h-10 px-4 rounded-xl text-xs font-semibold text-stone-600 hover:bg-stone-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingSet}
-                  className="h-10 px-5 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                >
-                  {isSubmittingSet ? 'Saving...' : 'Add to Catalog'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
       {/* USER DETAIL MODAL / DRAWER */}
       {selectedUser && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">

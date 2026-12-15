@@ -29,7 +29,7 @@ const memorySetsCache = new Map<string, { ts: number; data: ExploreDesignSet[] }
 const pendingSetRequests = new Map<string, Promise<ExploreDesignSet[]>>();
 
 function getCacheKey(currentUserId?: string) {
-  return `finglora_explore_sets_v2_${currentUserId || 'guest'}`;
+  return `finglora_explore_sets_v3_${currentUserId || 'guest'}`;
 }
 
 export function getCachedExploreSets(currentUserId?: string): ExploreDesignSet[] | null {
@@ -78,7 +78,7 @@ async function loadExploreSets(currentUserId?: string): Promise<ExploreDesignSet
     .select('id,passport_code,title,category,subtitle,photo_url,likes_count,skin_tone_id,backdrop,chair_minutes,nails,is_curated')
     .or(filterClause)
     .order('likes_count', { ascending: false })
-    .limit(200);
+    .limit(500);
 
   const favsPromise = currentUserId
     ? supabase.from('user_favorites').select('set_id').eq('user_id', currentUserId)
