@@ -2,7 +2,6 @@
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import {
-  Camera,
   RotateCcw,
   Check,
   X,
@@ -11,9 +10,8 @@ import {
   Loader2,
   AlertCircle,
   Flashlight,
-  Hand,
 } from 'lucide-react';
-import { HandPhotoGuidance } from '@/components/common/HandPhotoGuidance';
+import { isSupportedImageFile } from '@/lib/imageUpload';
 
 interface HandCameraCaptureModalProps {
   isOpen: boolean;
@@ -41,9 +39,8 @@ export function HandCameraCaptureModal({
   const [capturedDataUrl, setCapturedDataUrl] = useState<string | null>(null);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
-  const [showPoseGuide, setShowPoseGuide] = useState(true);
   const takingInspirationPhoto = purpose === 'inspiration';
-  const uploadLabel = takingInspirationPhoto ? 'Choose Nail Photo' : 'Upload Hand Photo';
+  const uploadLabel = takingInspirationPhoto ? 'Choose Nail Photo' : 'Upload Photo';
 
   // Stop current active media stream tracks & turn off hardware torch if active
   const stopStream = useCallback(() => {
@@ -238,6 +235,12 @@ export function HandCameraCaptureModal({
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
     if (!file) return;
+    if (!isSupportedImageFile(file)) {
+      stopStream();
+      setCameraState('error');
+      setErrorMessage('Images only. Please choose a JPG, PNG, or WebP image.');
+      return;
+    }
 
     if (onUploadFileFallback) {
       stopStream();
@@ -266,55 +269,42 @@ export function HandCameraCaptureModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-150">
-      {/* Hidden File Input for fallback */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a09]/85 p-4">
       <input
         ref={fileFallbackInputRef}
         type="file"
-        accept={takingInspirationPhoto ? 'image/jpeg,image/png,image/webp' : 'image/*'}
+        accept="image/*"
         onChange={handleFileChange}
         className="hidden"
       />
 
-      <div role="dialog" aria-modal="true" aria-label={takingInspirationPhoto ? 'Photograph nail inspiration' : 'Photograph your hand'} className="relative w-full max-w-sm sm:max-w-md bg-neutral-950 text-white rounded-3xl overflow-hidden shadow-2xl border border-white/10 flex flex-col">
-        {/* Minimal Top Bar */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 z-20 bg-neutral-950/90 backdrop-blur-md">
-          <span className="text-xs font-semibold tracking-wide text-white/90">
-            {cameraState === 'captured' ? 'Review Photo' : takingInspirationPhoto ? 'Capture Nail Inspiration' : 'Capture Hand'}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={takingInspirationPhoto ? 'Photograph nail look' : 'Take photo'}
+        className="relative flex w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-[#efe9de]/10 bg-[#161513] text-[#efe9de] shadow-2xl sm:max-w-md"
+      >
+        {/* Top bar */}
+        <div className="flex h-12 items-center justify-between border-b border-[#efe9de]/8 bg-[#161513] px-4">
+          <span className="text-sm font-medium text-[#efe9de]">
+            {cameraState === 'captured' ? 'Review Photo' : 'Take Photo'}
           </span>
 
           <div className="flex items-center gap-2">
-            {cameraState === 'live' && !takingInspirationPhoto && (
-              <button
-                type="button"
-                onClick={() => setShowPoseGuide((v) => !v)}
-                className={`h-8 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                  showPoseGuide
-                    ? 'bg-white/20 text-white'
-                    : 'bg-white/10 hover:bg-white/20 text-white/70 hover:text-white'
-                }`}
-                title={showPoseGuide ? 'Hide hand guide' : 'Show hand guide'}
-                aria-label="Toggle hand pose guide"
-              >
-                <Hand className="w-3.5 h-3.5" />
-                <span>Guide</span>
-              </button>
-            )}
-
             {cameraState === 'live' && torchSupported && (
               <button
                 type="button"
                 onClick={handleToggleTorch}
-                className={`h-8 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A] ${
                   torchOn
-                    ? 'bg-amber-400 text-stone-950 shadow-xs'
-                    : 'bg-white/10 hover:bg-white/20 text-white/80 hover:text-white'
+                    ? 'border-[#efe9de] bg-[#efe9de] text-[#161513]'
+                    : 'border-[#efe9de]/10 bg-[#262421] text-[#efe9de] hover:bg-[#312e2a]'
                 }`}
-                title={torchOn ? 'Turn off flashlight' : 'Turn on flashlight'}
-                aria-label={torchOn ? 'Turn off flashlight' : 'Turn on flashlight'}
+                title={torchOn ? 'Turn off flash' : 'Turn on flash'}
+                aria-label={torchOn ? 'Turn off flash' : 'Turn on flash'}
               >
-                <Flashlight className="w-3.5 h-3.5" />
-                <span>{torchOn ? 'Flash On' : 'Flash'}</span>
+                <Flashlight className="size-4" strokeWidth={1.5} />
+                <span>{torchOn ? 'On' : 'Flash'}</span>
               </button>
             )}
 
@@ -324,178 +314,127 @@ export function HandCameraCaptureModal({
                 stopStream();
                 onClose();
               }}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
+              className="grid size-8 cursor-pointer place-items-center rounded-lg border border-[#efe9de]/10 bg-[#262421] text-[#aaa398] transition-colors hover:bg-[#312e2a] hover:text-[#efe9de] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
+              aria-label="Close camera"
               title="Close"
             >
-              <X className="w-4 h-4" />
+              <X className="size-4" strokeWidth={1.5} />
             </button>
           </div>
         </div>
 
-        {/* Clean Viewfinder Viewport */}
-        <div className="relative aspect-[3/4] w-full bg-black flex items-center justify-center overflow-hidden">
-          {/* Live Video Element */}
+        {/* Unobstructed viewfinder */}
+        <div className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden bg-[#0d0c0b]">
           <video
             ref={videoRef}
             autoPlay
             playsInline
             muted
-            className={`w-full h-full object-cover transition-opacity duration-200 ${
-              cameraState === 'live' ? 'opacity-100' : 'opacity-0 absolute'
+            className={`h-full w-full object-cover transition-opacity duration-150 ${
+              cameraState === 'live' ? 'opacity-100' : 'pointer-events-none absolute opacity-0'
             } ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
           />
 
-          {/* Captured Freeze-Frame Snapshot */}
           {cameraState === 'captured' && capturedDataUrl && (
             <img
               src={capturedDataUrl}
-              alt={takingInspirationPhoto ? 'Captured nail inspiration' : 'Captured hand photo'}
-              className="w-full h-full object-cover animate-in fade-in zoom-in-95 duration-150"
+              alt={takingInspirationPhoto ? 'Captured nail look' : 'Captured photo'}
+              className="h-full w-full object-cover"
             />
           )}
 
-          {/* Subtle Pro Viewfinder Framing Brackets + Ghost Hand Pose Guide */}
-          {cameraState === 'live' && (
-            <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-between p-4 sm:p-6 z-10">
-              <div>
-                {torchOn ? (
-                  <span className="px-2.5 py-1 rounded-full bg-amber-400/90 text-stone-950 text-[10px] font-semibold shadow-sm">
-                    Flashlight on · Hold 20–30 cm back to avoid glare
-                  </span>
-                ) : (
-                  (showPoseGuide || takingInspirationPhoto) && (
-                    <span className="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-white/90 text-[10px] font-medium border border-white/15">
-                      {takingInspirationPhoto ? 'Keep the nails in frame and in focus' : 'Relax your hand and keep your fingers apart'}
-                    </span>
-                  )
-                )}
-              </div>
-              <div className="relative w-56 h-64 sm:w-64 sm:h-72 max-w-[85%] max-h-[75%] flex items-center justify-center">
-                <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-white/40 rounded-tl-lg" />
-                <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-white/40 rounded-tr-lg" />
-                <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-white/40 rounded-bl-lg" />
-                <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-white/40 rounded-br-lg" />
-                {showPoseGuide && !takingInspirationPhoto && (
-                  <svg
-                    viewBox="0 0 220 260"
-                    className="w-44 h-52 sm:w-52 sm:h-60 opacity-45"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M66 245 L62 178 C46 168 29 144 26 126 C24 114 35 108 45 117 L64 139 L63 72 C63 59 79 58 81 71 L87 122 L95 42 C96 28 114 28 115 42 L117 118 L128 48 C130 35 147 37 146 51 L141 124 L157 74 C161 62 177 67 173 80 L156 155 C154 180 144 205 142 245"
-                      stroke="white"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeDasharray="5 5"
-                    />
-                  </svg>
-                )}
-              </div>
-              {!takingInspirationPhoto && <HandPhotoGuidance variant="dark" />}
-            </div>
-          )}
-
-          {/* Loading Spinner */}
           {cameraState === 'starting' && (
-            <div className="flex flex-col items-center justify-center gap-2.5 text-white/70">
-              <Loader2 className="w-7 h-7 animate-spin text-[#E0246A]" />
-              <span className="text-xs font-medium">Starting camera...</span>
+            <div className="flex flex-col items-center justify-center gap-3 text-[#aaa398]">
+              <Loader2 className="size-6 animate-spin text-[#E0246A]" strokeWidth={1.75} />
+              <span className="text-xs font-medium">Starting camera</span>
             </div>
           )}
 
-          {/* Error State */}
           {cameraState === 'error' && (
-            <div className="p-6 text-center space-y-3.5 max-w-xs">
-              <div className="w-10 h-10 rounded-full bg-white/10 text-white/80 mx-auto flex items-center justify-center">
-                <AlertCircle className="w-5 h-5" />
+            <div className="max-w-xs space-y-4 p-6 text-center">
+              <div className="mx-auto grid size-10 place-items-center rounded-xl border border-[#efe9de]/10 bg-[#262421] text-[#aaa398]">
+                <AlertCircle className="size-5" strokeWidth={1.5} />
               </div>
               <div className="space-y-1">
-                <h4 className="text-xs font-semibold text-white">Camera Unavailable</h4>
-                <p className="text-[11px] text-white/60 leading-relaxed">
+                <h4 className="text-sm font-medium text-[#efe9de]">Camera unavailable</h4>
+                <p className="text-xs leading-relaxed text-[#aaa398]">
                   {errorMessage || 'Could not start your device camera.'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => fileFallbackInputRef.current?.click()}
-                className="w-full h-10 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-medium inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#E0246A] px-4 text-sm font-medium text-white transition-colors hover:bg-[#be185d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
               >
-                <UploadCloud className="w-4 h-4" />
+                <UploadCloud className="size-4" strokeWidth={1.5} />
                 <span>{uploadLabel}</span>
               </button>
             </div>
           )}
         </div>
 
-        {/* Minimal Bottom Controls */}
-        <div className="px-6 py-4 border-t border-white/10 bg-neutral-950 z-20">
+        {/* Bottom controls */}
+        <div className="border-t border-[#efe9de]/8 bg-[#161513] px-6 py-4">
           {cameraState === 'captured' ? (
-            /* Review State: Retake vs Use Photo */
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={handleRetake}
-                className="h-11 rounded-xl bg-white/10 hover:bg-white/15 text-white/90 text-xs font-medium transition inline-flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#efe9de]/10 bg-[#262421] px-4 text-sm font-medium text-[#efe9de] transition-colors hover:bg-[#312e2a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
               >
-                <RotateCcw className="w-4 h-4 text-white/70" />
+                <RotateCcw className="size-4 text-[#aaa398]" strokeWidth={1.5} />
                 <span>Retake</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleConfirmPhoto}
-                className="h-11 rounded-xl bg-[#E0246A] hover:bg-[#BE185D] text-white text-xs font-semibold transition inline-flex items-center justify-center gap-2 cursor-pointer active:scale-95 shadow-md shadow-[#E0246A]/25"
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#E0246A] px-4 text-sm font-medium text-white transition-colors hover:bg-[#be185d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
               >
-                <Check className="w-4 h-4 text-white" />
+                <Check className="size-4" strokeWidth={1.75} />
                 <span>Use Photo</span>
               </button>
             </div>
           ) : cameraState === 'live' ? (
-            /* Live State: Balanced Circular Controls (Upload, Shutter, Flip) */
-            <div className="flex items-center justify-between px-2 sm:px-4">
-              {/* 1st Option: Upload from files */}
+            <div className="flex items-center justify-between px-2">
               <button
                 type="button"
                 onClick={() => fileFallbackInputRef.current?.click()}
-                className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition cursor-pointer active:scale-95"
+                className="grid size-11 cursor-pointer place-items-center rounded-xl border border-[#efe9de]/10 bg-[#262421] text-[#efe9de] transition-colors hover:bg-[#312e2a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
+                aria-label={uploadLabel}
                 title={uploadLabel}
               >
-                <UploadCloud className="w-5 h-5" />
+                <UploadCloud className="size-[18px]" strokeWidth={1.5} />
               </button>
 
-              {/* Shutter Button with Camera Icon */}
               <button
                 type="button"
                 onClick={handleSnapPhoto}
-                className="w-16 h-16 sm:w-17 sm:h-17 rounded-full border-2 border-white/80 p-1 flex items-center justify-center cursor-pointer transition active:scale-95 hover:border-white shadow-lg shadow-[#E0246A]/25"
-                title="Capture Photo"
+                className="size-16 cursor-pointer rounded-full border-2 border-[#efe9de]/80 p-1 transition-[transform,border-color] duration-100 hover:border-[#efe9de] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
+                aria-label="Capture photo"
+                title="Capture photo"
               >
-                <div className="w-full h-full rounded-full bg-[#E0246A] hover:bg-[#BE185D] active:scale-90 transition flex items-center justify-center text-white">
-                  <Camera className="w-6 h-6 text-white" strokeWidth={2} />
-                </div>
+                <span className="block size-full rounded-full bg-[#efe9de] transition-colors hover:bg-white" />
               </button>
 
-              {/* Flip Camera */}
               <button
                 type="button"
                 onClick={handleToggleFacingMode}
-                className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition cursor-pointer active:scale-95"
-                title="Flip Camera"
+                className="grid size-11 cursor-pointer place-items-center rounded-xl border border-[#efe9de]/10 bg-[#262421] text-[#efe9de] transition-colors hover:bg-[#312e2a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
+                aria-label="Flip camera"
+                title="Flip camera"
               >
-                <FlipHorizontal className="w-5 h-5" />
+                <FlipHorizontal className="size-[18px]" strokeWidth={1.5} />
               </button>
             </div>
           ) : (
-            /* Starting or Error footer */
-            <div className="flex items-center justify-between text-xs text-white/60">
+            <div className="flex items-center justify-between text-xs font-medium text-[#aaa398]">
               <button
                 type="button"
                 onClick={() => fileFallbackInputRef.current?.click()}
-                className="hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition"
+                className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2 transition-colors hover:text-[#efe9de] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
               >
-                <UploadCloud className="w-4 h-4" />
+                <UploadCloud className="size-4" strokeWidth={1.5} />
                 <span>Upload from device</span>
               </button>
 
@@ -505,7 +444,7 @@ export function HandCameraCaptureModal({
                   stopStream();
                   onClose();
                 }}
-                className="hover:text-white transition cursor-pointer"
+                className="h-9 cursor-pointer rounded-lg px-2 transition-colors hover:text-[#efe9de] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0246A]"
               >
                 Cancel
               </button>
