@@ -8,6 +8,7 @@ import {
 import { readAiRequest, resolveAiImage } from '@/lib/server/ai-image-input';
 import { brandTryOnImage } from '@/lib/server/brand-tryon-image';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
+import { FREE_SIGNUP_CREDITS } from '@/lib/credit-pricing';
 import { MAX_MANICURE_PROMPT_LENGTH } from '@/lib/manicure-prompt';
 import {
   checkDistributedRateLimit,
@@ -25,6 +26,7 @@ import { finishGuestTryOn, reserveGuestTryOn, verifyGuestChallenge } from '@/lib
 import {
   coalesceInFlight,
   executeVertexWithFailover,
+  getAiCandidateKeys,
   getVertexImage,
   hashRequestSignature,
   optimizeGeneratedImageOutput,
@@ -54,7 +56,7 @@ const creditUnavailable = { error: 'We couldn’t check your credits right now. 
 const generationUnavailable = { error: 'We couldn’t finish this manicure. Please try again.' };
 const guestUnavailable = { error: 'Free previews are temporarily unavailable. Please try again soon.' };
 const guestUsedResponse = {
-  error: 'Free guest preview used. Create a free account for 3 complimentary try-on credits.',
+  error: `Sorry, you’ve used your free preview. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`,
   paywall: true,
   isGuestFirstTry: true,
   credits: 0,
@@ -206,7 +208,7 @@ export async function POST(request: Request) {
         );
       }
       try {
-        if (!(await verifyGuestChallenge(guestChallengeToken, request))) {
+        if (!(await verifyGuestChallenge(guestChallengeToken, request, guestId))) {
           return NextResponse.json({ error: guestCheckRequired.error }, { status: 403 });
         }
       } catch {
@@ -226,12 +228,10 @@ export async function POST(request: Request) {
       }
     }
 
-    const key1 = process.env.GEMINI_API_KEY;
-    const key2 = process.env.VERTEX_API_KEY_2 || process.env.GEMINI_FALLBACK_KEY;
-    const candidateKeys = [...new Set([key1, key2].filter((key): key is string => Boolean(key)))];
+    const candidateKeys = getAiCandidateKeys();
 
     if (!candidateKeys.length) {
-      console.error('[Finglora generate-nail-art] Missing Vertex API credentials');
+      console.error('[Finglora generate-nail-art] Missing AI provider credentials');
       return NextResponse.json(
         { error: 'The manicure service is temporarily unavailable. Please try again later.' },
         { status: 503 }
@@ -342,7 +342,17 @@ Apply the manicure to every fingernail actually visible in the target, keeping p
           const reservation = await reserveGuestTryOn(guestId, leaseId, guestChallengeToken);
           if (reservation === 'used') return { status: 402, body: guestUsedResponse };
           if (reservation === 'busy') return { status: 409, body: { error: 'A preview is already applying. Please wait a moment.' } };
-          if (reservation === 'daily_limit') return { status: 503, body: { error: 'Today’s free previews are full. Your free preview will be available tomorrow.' } };
+          if (reservation === 'daily_limit') {
+            return {
+              status: 429,
+              body: {
+                error: `Sorry, there are no free guest previews left today. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`,
+                paywall: true,
+                isGuestFirstTry: true,
+                guestDailyLimitReached: true,
+              },
+            };
+          }
           if (reservation === 'challenge_used') return { status: 403, body: { error: guestCheckRequired.error } };
           guestLease = { id: guestId, leaseId };
         } catch (error) {
@@ -374,7 +384,7 @@ Apply the manicure to every fingernail actually visible in the target, keeping p
         const startedAt = Date.now();
         const vertexResult = await executeVertexWithFailover({
           candidateKeys,
-          candidateModels: ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-2.5-flash-image'],
+          candidateModels: ['gemini-3.1-flash-image', 'gemini-2.5-flash-image', 'gemini-3-pro-image'],
           timeoutMs: 26000,
           totalTimeoutMs: Math.max(1000, Math.min(49000, generationDeadline - Date.now())),
           fallbackReserveMs: 18000,

@@ -54,8 +54,7 @@ export async function POST(request: Request) {
           },
         ],
         customer: { email: user.email },
-        billing_currency: 'USD',
-        feature_flags: { allow_discount_code: false, allow_currency_selection: false },
+        feature_flags: { allow_discount_code: false, allow_currency_selection: true },
         return_url: `${config.siteUrl}/profile?billing=${config.mode === 'live' ? 'return' : 'test-return'}`,
         cancel_url: `${config.siteUrl}/pricing`,
         metadata: {

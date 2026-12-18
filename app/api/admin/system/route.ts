@@ -12,13 +12,14 @@ export async function GET(req: NextRequest) {
 
     const hasGeminiKey = !!process.env.GEMINI_API_KEY;
     const hasVertexKey2 = !!process.env.VERTEX_API_KEY_2;
+    const hasOpenRouterKey = !!process.env.OPENROUTER_API_KEY;
     const hasResendKey = !!process.env.RESEND_API_KEY;
     const hasSupabaseUrl = !!process.env.NEXT_PUBLIC_SUPABASE_URL;
     const hasSupabaseAnon = !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const resendFromEmail = DEFAULT_FROM_EMAIL;
 
-    // Test Gemini / Vertex connectivity without exposing keys
-    let geminiStatus = hasGeminiKey ? 'unknown' : 'unconfigured';
+    // Test Gemini / Vertex / OpenRouter connectivity without exposing keys
+    let geminiStatus = hasGeminiKey || hasOpenRouterKey ? 'unknown' : 'unconfigured';
     if (hasGeminiKey) {
       try {
         const gRes = await fetch(
@@ -36,6 +37,21 @@ export async function GET(req: NextRequest) {
         geminiStatus = gRes.ok ? 'connected' : 'error';
       } catch {
         geminiStatus = 'unreachable';
+      }
+    }
+    let openRouterStatus = hasOpenRouterKey ? 'unknown' : 'unconfigured';
+    if (hasOpenRouterKey) {
+      try {
+        const orRes = await fetch('https://openrouter.ai/api/v1/key', {
+          headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY!}` },
+          signal: AbortSignal.timeout(4000),
+        });
+        openRouterStatus = orRes.ok ? 'connected' : 'error';
+        if (geminiStatus !== 'connected' && orRes.ok) {
+          geminiStatus = 'connected';
+        }
+      } catch {
+        openRouterStatus = 'unreachable';
       }
     }
 
@@ -70,12 +86,16 @@ export async function GET(req: NextRequest) {
         },
         services: {
           geminiVision: {
-            configured: hasGeminiKey,
+            configured: hasGeminiKey || hasOpenRouterKey,
             status: geminiStatus,
             model: 'google-gemini-3.1-flash-lite / 3.8-flash',
           },
           vertexSecondary: {
             configured: hasVertexKey2,
+          },
+          openRouter: {
+            configured: hasOpenRouterKey,
+            status: openRouterStatus,
           },
           supabaseDb: {
             configured: hasSupabaseUrl && hasSupabaseAnon,

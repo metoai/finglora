@@ -223,9 +223,15 @@ export function FreeTryOn() {
         }
         setResult({ url: data.imageUrl, guest: isGuestResult, localUnlimited: data.localUnlimited === true });
         requestAnimationFrame(() => heading.current?.focus());
-      } else if (response.status === 402 && data.isGuestFirstTry) {
+      } else if (data.guestDailyLimitReached || (response.status === 402 && data.isGuestFirstTry)) {
         setUsed(true);
-        setError(`You’ve used your free guest preview. Create a free account to get ${FREE_SIGNUP_CREDITS} complimentary try-on credits. No card required.`);
+        setError(
+          data.guestDailyLimitReached
+            ? typeof data.error === 'string' && data.error
+              ? data.error
+              : `Sorry, there are no free guest previews left today. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`
+            : `Sorry, you’ve used your free preview. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`
+        );
       } else {
         setError(typeof data.error === 'string' ? data.error : 'Couldn’t apply your look. Please try again.');
       }
@@ -405,7 +411,11 @@ export function FreeTryOn() {
                   </div>
                 )}
                 {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900">{error}</p>}
-                {used ? <Link href="/?signup=1" className={`${PRIMARY} w-full`}>Create a free account</Link> : (
+                {used ? (
+                  <Link href="/?signup=1" className={`${PRIMARY} w-full`}>
+                    Sign Up &amp; Get {FREE_SIGNUP_CREDITS} Free Try-Ons <ArrowRight aria-hidden="true" className="size-4" />
+                  </Link>
+                ) : (
                   <button type="button" onClick={() => void apply()} disabled={applying} className={`${PRIMARY} w-full`}>
                     {applying ? 'Applying…' : error ? 'Try Again' : 'Apply My Look'}
                   </button>

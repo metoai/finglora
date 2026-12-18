@@ -18,7 +18,7 @@ const publicAssetCache = new Map<string, CachedImageAsset>();
 const remoteAssetCache = new Map<string, CachedImageAsset>();
 const modelKeyCooldowns = new Map<string, { until: number; status: number }>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
-let preferredKeyIndex = 0;
+
 
 function trimMapCache<K, V>(map: Map<K, V>, maxEntries: number) {
   if (map.size <= maxEntries) return;
@@ -198,16 +198,264 @@ export interface VertexFailoverResult {
   attempts?: { model: string; credentialSlot: number; status: number }[];
 }
 
-function readRetryAfterMs(value: string | null): number {
-  if (!value) return 5000;
+function readRetryAfterMs(value: string | null, defaultMs = 20_000): number {
+  if (!value) return defaultMs;
   const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
-  return Number.isFinite(ms) ? Math.max(1000, ms) : 5000;
+  return Number.isFinite(ms) ? Math.min(60_000, Math.max(1000, ms)) : defaultMs;
 }
 
 const contentBlockedReasons = new Set([
   'SAFETY', 'IMAGE_SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'IMAGE_PROHIBITED_CONTENT',
   'SPII', 'RECITATION', 'IMAGE_RECITATION',
 ]);
+
+export function getAiCandidateKeys(): string[] {
+  const vertexPrimary = process.env.GEMINI_API_KEY?.trim();
+  const vertexSecondary = process.env.VERTEX_API_KEY_2?.trim();
+  const vertexFallback = process.env.GEMINI_FALLBACK_KEY?.trim();
+  const openRouter = process.env.OPENROUTER_API_KEY?.trim();
+  const openRouterFirst = process.env.AI_PRIMARY_PROVIDER?.trim().toLowerCase() === 'openrouter';
+  const ordered = openRouterFirst
+    ? [openRouter, vertexPrimary, vertexSecondary, vertexFallback]
+    : [vertexPrimary, vertexSecondary, vertexFallback, openRouter];
+  return [...new Set(ordered.filter((key): key is string => Boolean(key)))];
+}
+
+function isOpenRouterKey(key: string): boolean {
+  return key.startsWith('sk-or-');
+}
+
+async function classifyOpenRouterError(
+  res: Response,
+  isImage: boolean
+): Promise<{ status: number; retryAfter: string | null; blocked?: boolean; cooldownAllModels?: boolean }> {
+  const retryAfter = res.headers.get('retry-after');
+  const errText = await res.text().catch(() => '');
+  if (isImage && /safety|moderated|content policy|prohibited/i.test(errText)) {
+    return { status: 422, retryAfter, blocked: true };
+  }
+  if (res.status === 402) {
+    let limitSource: string | undefined;
+    try {
+      const parsed = JSON.parse(errText) as { error?: { metadata?: { limit_source?: string } } };
+      limitSource = parsed?.error?.metadata?.limit_source;
+    } catch {
+      // Fall back to string matching if non-JSON error body is returned
+    }
+    const isTransientHold =
+      limitSource === 'openrouter_in_flight_budget' || /in_flight_budget/i.test(errText);
+    return {
+      status: 429,
+      retryAfter: isTransientHold ? retryAfter || '3' : '60',
+      cooldownAllModels: !isTransientHold,
+    };
+  }
+  return { status: res.status, retryAfter };
+}
+
+function convertGeminiSchemaToJsonSchema(schema: unknown): unknown {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return schema;
+  const src = schema as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(src)) {
+    if (k === 'type' && typeof v === 'string') {
+      out.type = v.toLowerCase();
+    } else if (k === 'properties' && v && typeof v === 'object') {
+      const props: Record<string, unknown> = {};
+      for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
+        props[pk] = convertGeminiSchemaToJsonSchema(pv);
+      }
+      out.properties = props;
+    } else if (k === 'items') {
+      out.items = convertGeminiSchemaToJsonSchema(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  if (out.type === 'object' && out.additionalProperties === undefined) {
+    out.additionalProperties = false;
+  }
+  return out;
+}
+
+type GeminiLikePart = { text?: string; inlineData?: { mimeType?: string; data?: string } };
+type GeminiLikeBody = {
+  contents?: Array<{ role?: string; parts?: GeminiLikePart[] }>;
+  generationConfig?: {
+    responseModalities?: string[];
+    imageConfig?: { aspectRatio?: string };
+    temperature?: number;
+    maxOutputTokens?: number;
+    responseMimeType?: string;
+    responseSchema?: Record<string, unknown>;
+  };
+};
+
+async function invokeProviderAttempt({
+  credentialKey,
+  model,
+  payload,
+  timeoutMs,
+}: {
+  credentialKey: string;
+  model: string;
+  payload: Record<string, unknown>;
+  timeoutMs: number;
+}): Promise<{
+  status: number;
+  retryAfter: string | null;
+  json?: VertexResponse;
+  blocked?: boolean;
+  cooldownAllModels?: boolean;
+}> {
+  if (!isOpenRouterKey(credentialKey)) {
+    const url = new URL(`https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': credentialKey },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const retryAfter = res.headers.get('retry-after');
+    if (!res.ok) {
+      await res.body?.cancel();
+      return { status: res.status, retryAfter };
+    }
+    const json: VertexResponse = await res.json();
+    const blockReason = json?.promptFeedback?.blockReason;
+    const blocked = Boolean(
+      (blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') ||
+      contentBlockedReasons.has(json?.candidates?.[0]?.finishReason || '')
+    );
+    return { status: 200, retryAfter, json, blocked };
+  }
+
+  const typed = payload as GeminiLikeBody;
+  const parts = typed.contents?.[0]?.parts || [];
+  const genCfg = typed.generationConfig;
+  const isImageRequest = Boolean(genCfg?.responseModalities?.includes('IMAGE'));
+  const openRouterModel = model.includes('/') ? model : `google/${model}`;
+  const openRouterHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${credentialKey}`,
+    'HTTP-Referer': 'https://finglora.com',
+    'X-Title': 'Finglora',
+  };
+
+  if (isImageRequest) {
+    const prompt = parts
+      .map((p) => (typeof p.text === 'string' ? p.text.trim() : ''))
+      .filter(Boolean)
+      .join('\n\n');
+    const inputReferences = parts
+      .filter((p) => p.inlineData?.data)
+      .map((p) => ({
+        type: 'image_url',
+        image_url: {
+          url: `data:${p.inlineData?.mimeType || 'image/jpeg'};base64,${p.inlineData!.data}`,
+        },
+      }));
+    const aspectRatio = genCfg?.imageConfig?.aspectRatio;
+    const imageBody: Record<string, unknown> = {
+      model: openRouterModel,
+      prompt,
+      response_format: 'b64_json',
+      n: 1,
+      ...(inputReferences.length > 0 ? { input_references: inputReferences } : {}),
+      ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+      ...(model !== 'gemini-2.5-flash-image' ? { resolution: '1K' } : {}),
+    };
+    const res = await fetch('https://openrouter.ai/api/v1/images', {
+      method: 'POST',
+      headers: openRouterHeaders,
+      body: JSON.stringify(imageBody),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      return classifyOpenRouterError(res, true);
+    }
+    const retryAfter = res.headers.get('retry-after');
+    const raw = (await res.json()) as {
+      data?: Array<{ b64_json?: string; url?: string; media_type?: string }>;
+    };
+    const first = raw?.data?.[0];
+    let b64 = first?.b64_json;
+    let mimeType = first?.media_type || 'image/png';
+    if (!b64 && first?.url?.startsWith('https://')) {
+      const imgRes = await fetch(first.url, { signal: AbortSignal.timeout(8000) });
+      if (imgRes.ok) {
+        const buf = Buffer.from(await imgRes.arrayBuffer());
+        b64 = buf.toString('base64');
+        mimeType = imgRes.headers.get('content-type')?.split(';')[0] || mimeType;
+      }
+    }
+    if (!b64) return { status: 502, retryAfter };
+    return {
+      status: 200,
+      retryAfter,
+      json: {
+        candidates: [{ finishReason: 'STOP', content: { parts: [{ inlineData: { mimeType, data: b64 } }] } }],
+      },
+    };
+  }
+
+  type OpenRouterContentPart =
+    | { type: 'text'; text: string }
+    | { type: 'image_url'; image_url: { url: string } };
+  const content = parts.flatMap<OpenRouterContentPart>((p) => {
+    if (typeof p.text === 'string' && p.text) return [{ type: 'text', text: p.text }];
+    if (p.inlineData?.data) {
+      return [{
+        type: 'image_url',
+        image_url: { url: `data:${p.inlineData.mimeType || 'image/jpeg'};base64,${p.inlineData.data}` },
+      }];
+    }
+    return [];
+  });
+  const chatBody: Record<string, unknown> = {
+    model: openRouterModel,
+    messages: [{ role: 'user', content }],
+    ...(typeof genCfg?.temperature === 'number' ? { temperature: genCfg.temperature } : {}),
+    ...(typeof genCfg?.maxOutputTokens === 'number' ? { max_tokens: genCfg.maxOutputTokens } : {}),
+  };
+  if (genCfg?.responseSchema) {
+    chatBody.response_format = {
+      type: 'json_schema',
+      json_schema: {
+        name: 'manicure_extraction',
+        strict: true,
+        schema: convertGeminiSchemaToJsonSchema(genCfg.responseSchema),
+      },
+    };
+  } else if (genCfg?.responseMimeType === 'application/json') {
+    chatBody.response_format = { type: 'json_object' };
+  }
+
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: openRouterHeaders,
+    body: JSON.stringify(chatBody),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) {
+    return classifyOpenRouterError(res, false);
+  }
+  const retryAfter = res.headers.get('retry-after');
+  const raw = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
+  };
+  const msgContent = raw?.choices?.[0]?.message?.content;
+  const text = typeof msgContent === 'string'
+    ? msgContent
+    : Array.isArray(msgContent)
+      ? msgContent.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('')
+      : '';
+  return {
+    status: 200,
+    retryAfter,
+    json: { candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }] },
+  };
+}
 
 /** Tries the preferred model first across credentials within one overall deadline. */
 export async function executeVertexWithFailover({
@@ -246,90 +494,109 @@ export async function executeVertexWithFailover({
   });
 
   if (candidateKeys.length === 0 || candidateModels.length === 0) {
-    return fail(500, 'Vertex AI credentials or models not configured');
+    return fail(500, 'AI credentials or models not configured');
   }
 
   const deadline = Date.now() + totalTimeoutMs;
   const credentials = candidateKeys.map((key) => ({
     key,
     cacheKey: crypto.createHash('sha256').update(key).digest('hex'),
+    isOpenRouter: isOpenRouterKey(key),
   }));
-  const keyOrder = credentials.map((_, offset) => (preferredKeyIndex + offset) % credentials.length);
-  const candidate = (model: string, keyIdx: number) => ({
-    model,
-    keyIdx,
-    cooldownKey: `${credentials[keyIdx].cacheKey}:${model}`,
-  });
-  const candidates = fallbackReserveMs > 0
-    ? keyOrder.flatMap((keyIdx) => candidateModels.map((model) => candidate(model, keyIdx)))
-    : candidateModels.flatMap((model) => keyOrder.map((keyIdx) => candidate(model, keyIdx)));
-  let lastFailure = fail(503, 'No available Vertex model');
+  // Always walk models first across strict key priority (Vertex keys -> OpenRouter) so
+  // rate-limited Vertex keys jump straight to OpenRouter without falling down to slower models.
+  const candidates = candidateModels.flatMap((model) =>
+    credentials.map((cred, keyIdx) => ({
+      model,
+      keyIdx,
+      cooldownKey: `${cred.cacheKey}:${model}`,
+    }))
+  );
+  let lastFailure = fail(503, 'No available AI model');
   let earliestRetry = Number.POSITIVE_INFINITY;
 
-  for (const [index, candidate] of candidates.entries()) {
-    const { model, keyIdx, cooldownKey } = candidate;
-    const remaining = deadline - Date.now();
+  for (const [index, entry] of candidates.entries()) {
+    const { model, keyIdx, cooldownKey } = entry;
+    const now = Date.now();
+    const remaining = deadline - now;
     if (remaining <= 0) break;
 
     const credential = credentials[keyIdx];
     const cooldown = modelKeyCooldowns.get(cooldownKey);
-    if (cooldown && cooldown.until > Date.now()) {
+    if (cooldown && cooldown.until > now) {
       if (cooldown.status === 429) earliestRetry = Math.min(earliestRetry, cooldown.until);
       continue;
     }
 
-    const hasFallback = fallbackReserveMs > 0 && candidates.slice(index + 1).some(({ cooldownKey }) =>
-      (modelKeyCooldowns.get(cooldownKey)?.until ?? 0) <= Date.now()
+    const uncooledLater = candidates.slice(index + 1).filter(
+      (next) => (modelKeyCooldowns.get(next.cooldownKey)?.until ?? 0) <= now
     );
-    const attemptTimeout = hasFallback && remaining > fallbackReserveMs + 5000
-      ? Math.min(timeoutMs, remaining - fallbackReserveMs)
-      : Math.min(timeoutMs, remaining);
+    const openRouterReserveIndex = uncooledLater.findIndex((next) => credentials[next.keyIdx].isOpenRouter);
+    if (fallbackReserveMs > 0 && !credential.isOpenRouter && openRouterReserveIndex >= 0 && remaining <= fallbackReserveMs) {
+      continue;
+    }
+
+    let attemptTimeout = Math.min(timeoutMs, remaining);
+    if (fallbackReserveMs > 0 && !credential.isOpenRouter && uncooledLater.length > 0 && remaining > fallbackReserveMs + 4000) {
+      const preReserveCount = openRouterReserveIndex >= 0 ? openRouterReserveIndex + 1 : 1;
+      const slackMs = remaining - fallbackReserveMs;
+      attemptTimeout = Math.min(timeoutMs, Math.max(4000, Math.floor(slackMs / preReserveCount)));
+    }
 
     try {
-      const url = new URL(`https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`);
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': credential.key },
-        body: JSON.stringify(bodyForModel ? bodyForModel(model) : body || {}),
-        signal: AbortSignal.timeout(attemptTimeout),
+      const payload = bodyForModel ? bodyForModel(model) : body || {};
+      const res = await invokeProviderAttempt({
+        credentialKey: credential.key,
+        model,
+        payload,
+        timeoutMs: attemptTimeout,
       });
       attempts.push({ model, credentialSlot: keyIdx + 1, status: res.status });
 
-      if (res.ok) {
-        const json: VertexResponse = await res.json();
-        const blockReason = json?.promptFeedback?.blockReason;
-        if ((blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') ||
-            contentBlockedReasons.has(json?.candidates?.[0]?.finishReason || '')) {
-          return fail(422, 'Vertex could not use the image', model);
+      if (res.status === 200 && res.json) {
+        if (res.blocked) {
+          return fail(422, 'Provider could not use the image', model);
         }
-        if (!acceptResult || acceptResult(json)) {
-          preferredKeyIndex = keyIdx;
+        if (!acceptResult || acceptResult(res.json)) {
           modelKeyCooldowns.delete(cooldownKey);
-          return { ok: true, status: 200, model, json, error: '', publicError: '', isRateLimited: false };
+          return { ok: true, status: 200, model, json: res.json, error: '', publicError: '', isRateLimited: false };
         }
-        lastFailure = fail(502, 'Vertex returned an incomplete result', model);
+        lastFailure = fail(502, 'Provider returned an incomplete result', model);
         continue;
       }
 
-      await res.body?.cancel();
-      const cooldownMs = res.status === 429 ? readRetryAfterMs(res.headers.get('retry-after')) : res.status === 404 ? 15 * 60 * 1000 : 8000;
+      if (res.blocked) {
+        return fail(422, 'Provider could not use the image', model);
+      }
+      const isAuthRejected = res.status === 401 || res.status === 403;
+      const cooldownMs = res.status === 429
+        ? readRetryAfterMs(res.retryAfter, credential.isOpenRouter ? 4000 : 20_000)
+        : res.status === 404 || isAuthRejected
+          ? 15 * 60 * 1000
+          : 8000;
       const until = Date.now() + cooldownMs;
-      modelKeyCooldowns.set(cooldownKey, { until, status: res.status });
+      if (isAuthRejected || res.cooldownAllModels) {
+        for (const candidateModel of candidateModels) {
+          modelKeyCooldowns.set(`${credential.cacheKey}:${candidateModel}`, { until, status: res.status });
+        }
+      } else {
+        modelKeyCooldowns.set(cooldownKey, { until, status: res.status });
+      }
       if (res.status === 429) earliestRetry = Math.min(earliestRetry, until);
-      lastFailure = fail(res.status, `Vertex HTTP ${res.status}`, model);
+      lastFailure = fail(res.status, `AI provider HTTP ${res.status}`, model);
     } catch (error) {
       const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
       if (timedOut) {
         modelKeyCooldowns.set(cooldownKey, { until: Date.now() + 15000, status: 504 });
       }
       attempts.push({ model, credentialSlot: keyIdx + 1, status: timedOut ? 504 : 502 });
-      lastFailure = fail(timedOut ? 504 : 502, timedOut ? 'Vertex request timed out' : 'Vertex request failed', model);
+      lastFailure = fail(timedOut ? 504 : 502, timedOut ? 'AI request timed out' : 'AI request failed', model);
     }
   }
 
   if (Number.isFinite(earliestRetry)) {
     return {
-      ...fail(429, 'Vertex resource exhausted', lastFailure.model),
+      ...fail(429, 'AI resource exhausted', lastFailure.model),
       retryAfterSec: Math.max(1, Math.ceil((earliestRetry - Date.now()) / 1000)),
     };
   }

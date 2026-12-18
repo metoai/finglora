@@ -211,6 +211,7 @@ export function CustomerApp({
   const [isDesktopSignOutOpen, setIsDesktopSignOutOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [isGuestFirstTry, setIsGuestFirstTry] = useState(false);
+  const [guestDailyLimitReached, setGuestDailyLimitReached] = useState(false);
   const [aiCreationBaseImage, setAiCreationBaseImage] = useState<string | null>(null);
   const [autoApplyNonce, setAutoApplyNonce] = useState(0);
   const [askFriendsNonce, setAskFriendsNonce] = useState(0);
@@ -565,8 +566,9 @@ export function CustomerApp({
                 setAiCreationBaseImage(handUrl);
                 setCustomerRoute('ai-create');
               }}
-              onCreditPaywall={(isGuestFirst: boolean) => {
+              onCreditPaywall={(isGuestFirst: boolean, isDailyLimit = false) => {
                 setIsGuestFirstTry(isGuestFirst);
+                setGuestDailyLimitReached(isDailyLimit);
                 setPaywallOpen(true);
               }}
               onSignUpClick={() => setCustomerRoute('signup')}
@@ -748,8 +750,12 @@ export function CustomerApp({
       {/* Credit Pricing Modal */}
       <CreditPricingModal
         isOpen={paywallOpen}
-        onClose={() => setPaywallOpen(false)}
+        onClose={() => {
+          setPaywallOpen(false);
+          setGuestDailyLimitReached(false);
+        }}
         isGuestFirstTry={isGuestFirstTry}
+        guestDailyLimitReached={guestDailyLimitReached}
         onSignUpClick={() => setCustomerRoute('signup')}
       />
 

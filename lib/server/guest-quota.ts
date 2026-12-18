@@ -7,7 +7,7 @@ const GUEST_COOKIE_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
 
 const EPHEMERAL_GUEST_SECRET = crypto.randomBytes(32).toString('hex');
 
-function getGuestSigningSecret(): string {
+export function getGuestSigningSecret(): string {
   return (
     process.env.ADMIN_SESSION_SECRET ||
     process.env.ADMIN_RPC_SECRET ||

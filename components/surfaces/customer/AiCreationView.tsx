@@ -101,6 +101,7 @@ export function AiCreationView({
   const [isIterating, setIsIterating] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [isGuestFirstTry, setIsGuestFirstTry] = useState(false);
+  const [guestDailyLimitReached, setGuestDailyLimitReached] = useState(false);
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null);
   const [showBareInInspector, setShowBareInInspector] = useState(false);
   const [progressMessageIndex, setProgressMessageIndex] = useState(0);
@@ -250,13 +251,23 @@ export function AiCreationView({
       const data = await res.json().catch(() => ({}));
       if (controller.signal.aborted) return;
 
-      if (res.status === 402) {
+      if (res.status === 402 || data?.paywall) {
         const errData = data;
         const isGuestBlocked = Boolean(errData.isGuestFirstTry || creditStatus.isGuest);
-        if (typeof errData.credits === 'number') {
+        const isDailyLimit = Boolean(errData.guestDailyLimitReached);
+        if (res.status === 402 && typeof errData.credits === 'number') {
           syncCreditsFromProfile(Boolean(errData.isPro), errData.credits, isGuestBlocked);
         }
+        if (isDailyLimit && typeof errData.error === 'string' && errData.error) {
+          appendMessage({
+            id: (Date.now() + 1).toString(),
+            sender: 'gemini',
+            text: errData.error,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          });
+        }
         setIsGuestFirstTry(isGuestBlocked);
+        setGuestDailyLimitReached(isDailyLimit);
         setPaywallOpen(true);
         return;
       }
@@ -1034,8 +1045,12 @@ export function AiCreationView({
       {/* Credit Pricing Modal */}
       <CreditPricingModal
         isOpen={paywallOpen}
-        onClose={() => setPaywallOpen(false)}
+        onClose={() => {
+          setPaywallOpen(false);
+          setGuestDailyLimitReached(false);
+        }}
         isGuestFirstTry={isGuestFirstTry}
+        guestDailyLimitReached={guestDailyLimitReached}
         onSignUpClick={onSignUpClick}
       />
 

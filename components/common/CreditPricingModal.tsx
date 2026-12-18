@@ -18,6 +18,7 @@ export function CreditPricingModal({
   isOpen,
   onClose,
   isGuestFirstTry = false,
+  guestDailyLimitReached = false,
   onSignUpClick,
   onSignInClick,
   email = '',
@@ -30,6 +31,7 @@ export function CreditPricingModal({
   isOpen: boolean;
   onClose: () => void;
   isGuestFirstTry?: boolean;
+  guestDailyLimitReached?: boolean;
   onSignUpClick?: () => void;
   onSignInClick?: () => void;
   email?: string;
@@ -116,13 +118,17 @@ export function CreditPricingModal({
 
           <div className="space-y-2">
             <span className="px-3 py-1 rounded-full bg-[#E0246A]/10 text-[#E0246A] text-xs font-semibold tracking-wide">
-              Free Preview Used
+              {guestDailyLimitReached ? 'No Free Previews Left' : 'Free Preview Used'}
             </span>
             <h2 className="font-serif text-2xl font-medium text-stone-900 tracking-tight">
-              Save Your Hand &amp; Unlock {FREE_SIGNUP_CREDITS} More Looks
+              {guestDailyLimitReached
+                ? `Sorry — Sign Up for ${FREE_SIGNUP_CREDITS} Free Try-Ons`
+                : `Save Your Hand & Get ${FREE_SIGNUP_CREDITS} Free Try-Ons`}
             </h2>
             <p className="text-xs text-stone-600 max-w-xs mx-auto leading-relaxed">
-              Create a free account in seconds to save your hand photo, keep your try-on history, and unlock {FREE_SIGNUP_CREDITS} complimentary virtual try-ons.
+              {guestDailyLimitReached
+                ? `Sorry, there are no free guest previews left today. Sign up for a free account in seconds to get ${FREE_SIGNUP_CREDITS} free try-ons and save your hand photo.`
+                : `Sorry, your free guest preview is used. Sign up for a free account in seconds to get ${FREE_SIGNUP_CREDITS} free try-ons and save your hand photo.`}
             </p>
           </div>
 
@@ -135,7 +141,7 @@ export function CreditPricingModal({
               }}
               className="w-full h-12 rounded-2xl bg-[#E0246A] hover:bg-[#BE185D] text-white font-medium text-sm shadow-md shadow-[#E0246A]/25 transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2"
             >
-              <span>Create Free Account ({FREE_SIGNUP_CREDITS} Credits)</span>
+              <span>Sign Up &amp; Get {FREE_SIGNUP_CREDITS} Free Try-Ons</span>
               <ArrowRight className="w-4 h-4 text-white" />
             </button>
 
@@ -330,7 +336,7 @@ export function CreditPricingModal({
             {!isAuthenticated
               ? 'Sign in with your account before purchasing.'
               : checkoutMode === 'live'
-                ? 'Secure payment via Dodo Payments.'
+                ? 'Secure payment via Dodo Payments · Local currency shown at checkout.'
                 : checkoutMode === 'test'
                   ? 'Test mode. Use a Dodo test card.'
                   : 'Online checkout is coming soon.'}

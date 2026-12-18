@@ -13,6 +13,9 @@ type WebhookPayment = {
   currency?: string;
   total_amount?: number;
   tax?: number | null;
+  settlement_currency?: string;
+  settlement_amount?: number;
+  settlement_tax?: number | null;
   metadata?: unknown;
   subscription_id?: string | null;
   subscription_ids?: string[];
@@ -20,6 +23,36 @@ type WebhookPayment = {
   service_periods?: Array<{ subscription_id: string; proration_factor: string }>;
   product_cart?: Array<{ product_id: string; quantity: number }>;
 };
+
+/** Validates payment amounts across USD, Adaptive Currency conversions, and PPP country pricing. */
+function isExpectedOfferPayment(
+  payment: WebhookPayment,
+  offer: { cents: number; custom: boolean; monthly: boolean }
+): boolean {
+  const { currency, settlement_currency: settlementCurrency, settlement_amount: settlementAmount } = payment;
+  if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) return false;
+
+  const netPaid = (payment.total_amount ?? 0) - (payment.tax ?? 0);
+  if (!Number.isFinite(netPaid) || netPaid <= 0) return false;
+
+  if (currency === 'USD') {
+    if (offer.custom) return netPaid === offer.cents;
+    const minUsdFloor = offer.monthly ? 100 : 50;
+    const minPppCents = Math.max(minUsdFloor, Math.floor(offer.cents * 0.25));
+    return netPaid >= minPppCents;
+  }
+
+  if (typeof settlementCurrency !== 'string' || !/^[A-Z]{3}$/.test(settlementCurrency)) {
+    return false;
+  }
+  if (typeof settlementAmount !== 'number' || !Number.isFinite(settlementAmount) || settlementAmount <= 0) {
+    return false;
+  }
+  if (offer.custom && settlementCurrency === 'USD') {
+    return settlementAmount >= Math.floor(offer.cents * 0.55);
+  }
+  return true;
+}
 
 export async function POST(request: Request) {
   const config = getDodoConfig();
@@ -133,7 +166,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ignored: true });
     }
 
-    if (payment.currency !== 'USD' || (payment.total_amount ?? 0) - (payment.tax ?? 0) !== purchase.offer.cents) {
+    if (!isExpectedOfferPayment(payment, purchase.offer)) {
       return NextResponse.json({ error: 'Payment amount does not match the offer.' }, { status: 422 });
     }
 

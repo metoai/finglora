@@ -6,6 +6,7 @@ import { checkDistributedRateLimit, getClientIp, isAllowedBrowserOrigin } from '
 import {
   coalesceInFlight,
   executeVertexWithFailover,
+  getAiCandidateKeys,
   getVertexImage,
   getVertexText,
   hashRequestSignature,
@@ -136,7 +137,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const candidateKeys = [...new Set([process.env.GEMINI_API_KEY, process.env.VERTEX_API_KEY_2 || process.env.GEMINI_FALLBACK_KEY].filter((key): key is string => Boolean(key)))];
+    const candidateKeys = getAiCandidateKeys();
     if (!candidateKeys.length) {
       return NextResponse.json({ error: 'Photo analysis is temporarily unavailable.' }, { status: 503 });
     }
@@ -152,6 +153,7 @@ export async function POST(request: Request) {
         candidateModels: ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-3.1-pro-preview'],
         timeoutMs: 12000,
         totalTimeoutMs: 22000,
+        fallbackReserveMs: 8000,
         acceptResult: (json) => parseExtraction(getVertexText(json)) !== null,
         body: {
           contents: [{
@@ -187,6 +189,8 @@ export async function POST(request: Request) {
           candidateKeys,
           candidateModels: ['gemini-3.1-flash-image', 'gemini-3-pro-image'],
           timeoutMs: 14000,
+          totalTimeoutMs: 26000,
+          fallbackReserveMs: 12000,
           acceptResult: (json) => Boolean(getVertexImage(json)),
           body: {
             contents: [{

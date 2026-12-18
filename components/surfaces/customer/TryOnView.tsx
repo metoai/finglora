@@ -136,7 +136,7 @@ export function TryOnView({
   onCustomizeWithAi?: (handUrl: string) => void;
   onResetInspo?: () => void;
   onExploreClick?: () => void;
-  onCreditPaywall?: (isGuestFirstTry: boolean) => void;
+  onCreditPaywall?: (isGuestFirstTry: boolean, isDailyLimit?: boolean) => void;
   onSignUpClick?: () => void;
   onOpenAskFriends?: (imageUrl: string, title: string) => void;
   autoApplyNonce?: number;
@@ -557,7 +557,13 @@ export function TryOnView({
 
       const errJson = data;
       if (errJson?.paywall) {
-        onCreditPaywall?.(Boolean(errJson.isGuestFirstTry || creditStatus.isGuest));
+        if (errJson.guestDailyLimitReached && typeof errJson.error === 'string' && errJson.error) {
+          setSynthesisError(errJson.error);
+        }
+        onCreditPaywall?.(
+          Boolean(errJson.isGuestFirstTry || creditStatus.isGuest),
+          Boolean(errJson.guestDailyLimitReached)
+        );
         return;
       }
       const rawError = typeof errJson?.error === 'string' ? errJson.error : '';

@@ -51,7 +51,7 @@ const TERMS_SECTIONS: readonly LegalSection[] = [
   {
     title: 'Credits, Subscriptions & Billing',
     paragraphs: [
-      'New visitors may access limited free guest previews, and signed-in accounts receive complimentary starter credits subject to change. Optional one-time credit packs and monthly subscription plans are priced in USD at checkout and processed by our payment partner.',
+      'New visitors may access limited free guest previews, and signed-in accounts receive complimentary starter credits subject to change. Optional one-time credit packs and monthly subscription plans list USD reference pricing and may display and bill in your local currency at checkout via our payment partner.',
       'Monthly subscriptions renew automatically unless canceled prior to the next billing date through your account settings or by contacting support. If a confirmed payment fails to credit your account due to a technical issue, or for billing/refund inquiries, reach out to hello@finglora.com.',
     ],
   },

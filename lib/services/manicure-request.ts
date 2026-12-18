@@ -35,26 +35,17 @@ function loadTurnstile(): Promise<Turnstile> {
 }
 
 export function preloadManicureVerification(): void {
-  void loadTurnstile().catch(() => {});
+  // Verification runs silently in the background via /api/guest-tryon when a guest generates a preview.
 }
 
-async function getChallengeToken(siteKey: string, action: string, signal: AbortSignal): Promise<string> {
+async function getBackgroundTurnstileToken(siteKey: string, action: string, signal: AbortSignal): Promise<string> {
   const turnstile = await loadTurnstile();
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const dialog = document.createElement('dialog');
-    dialog.className = 'm-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-stone-200 bg-white p-5 text-stone-900 shadow-xl backdrop:bg-black/40';
-    dialog.setAttribute('aria-label', 'Free preview security check');
-    const label = document.createElement('p');
-    label.textContent = 'Checking your free preview…';
-    label.className = 'text-sm font-semibold';
-    const widget = document.createElement('div');
-    widget.className = 'mt-2';
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.textContent = 'Cancel';
-    cancel.className = 'mt-2 min-h-11 rounded-lg px-2 text-sm font-medium text-stone-600 hover:bg-stone-50';
-    dialog.append(label, widget, cancel);
+    const container = document.createElement('div');
+    container.setAttribute('aria-hidden', 'true');
+    container.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;';
+    document.body.append(container);
 
     let widgetId: string | undefined;
     let settled = false;
@@ -64,27 +55,19 @@ async function getChallengeToken(siteKey: string, action: string, signal: AbortS
       window.clearTimeout(timer);
       signal.removeEventListener('abort', onAbort);
       try { if (widgetId) turnstile.remove(widgetId); } catch {}
-      dialog.remove();
+      container.remove();
       if (token) resolve(token);
       else reject(error ?? new ManicureVerificationError('Couldn’t verify your free preview. Please try again.'));
     };
     const onAbort = () => finish(signal.reason);
-    const timer = window.setTimeout(() => finish(), 120000);
+    const timer = window.setTimeout(() => finish(), 30000);
     signal.addEventListener('abort', onAbort, { once: true });
-    const cancelVerification = () => finish(new ManicureVerificationError('Security check cancelled. Your free preview is still available.'));
-    cancel.addEventListener('click', cancelVerification);
-    dialog.addEventListener('cancel', (event) => {
-      event.preventDefault();
-      cancelVerification();
-    });
-    document.body.append(dialog);
     try {
-      dialog.showModal();
-      widgetId = turnstile.render(widget, {
+      widgetId = turnstile.render(container, {
         sitekey: siteKey,
         action,
         size: 'compact',
-        appearance: 'interaction-only',
+        appearance: 'execute',
         callback: (token: string) => queueMicrotask(() => finish(undefined, token)),
         'error-callback': () => queueMicrotask(() => finish()),
         'expired-callback': () => finish(),
@@ -114,8 +97,20 @@ export async function requestManicurePreview(
 
   const session = await fetch('/api/guest-tryon', { method: 'POST', signal });
   if (!session.ok) return session;
-  const config = await session.json();
+  const config = await session.json() as {
+    signedIn?: boolean;
+    localUnlimited?: boolean;
+    guestChallengeToken?: string;
+    siteKey?: string;
+    action?: string;
+  };
   if (config.signedIn === true || config.localUnlimited === true) return post(body);
-  const token = await getChallengeToken(config.siteKey, config.action, signal);
-  return post({ ...body, guestChallengeToken: token });
+  if (typeof config.guestChallengeToken === 'string' && config.guestChallengeToken) {
+    return post({ ...body, guestChallengeToken: config.guestChallengeToken });
+  }
+  if (typeof config.siteKey === 'string' && typeof config.action === 'string') {
+    const token = await getBackgroundTurnstileToken(config.siteKey, config.action, signal);
+    return post({ ...body, guestChallengeToken: token });
+  }
+  throw new ManicureVerificationError('Free previews are temporarily unavailable. Please try again soon.');
 }
