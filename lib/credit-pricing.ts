@@ -1,3 +1,6 @@
+export const GUEST_FREE_CREDITS = 1;
+export const FREE_SIGNUP_CREDITS = 3;
+
 export const CREDIT_PACKS = [
   { id: 'pack-12', name: 'Mini', credits: 12, cents: 399 },
   { id: 'pack-35', name: 'Classic', credits: 35, cents: 999 },

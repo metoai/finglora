@@ -1,0 +1,38 @@
+# Finglora
+
+> Browser-based AI virtual nail try-on web app, AI Nail Studio, anonymous friend voting polls, and #FGL Design Passports for nail salon consultations. No app download required.
+
+Finglora lets manicure clients and nail technicians upload a bare-hand photo in Safari, Chrome, or desktop browsers and preview inspiration looks, custom polish shades, nail shapes, lengths, and finishes directly on the user's real skin tone before booking a salon appointment.
+
+## Core Capabilities & Exact Limits
+- **Try-on method:** Static generative rendering onto an uploaded hand photo (not a live moving-hand AR camera overlay). Hands only; pedicure/toenail try-on is not supported.
+- **No download required:** Works directly in mobile and desktop browsers at https://finglora.com/free-tryon.
+- **Explore library:** 200 curated nail looks across 20 classic and editorial categories (including Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Chrome Metals, Ribbed Glass 3D, Aura Airbrush, Tortoiseshell, Celestial Botanical, Glazed, and Minimal).
+- **Custom inspiration import:** Upload any saved Instagram or Pinterest nail photo alongside a bare-hand photo (drag, drop, paste, or camera capture).
+- **AI Studio customization:** Refine shape (`almond`, `coffin`, `oval`, `square`, `stiletto`), length (`short`, `medium`, `long`), finish (`glossy`, `matte`, `chrome`, `glitter`), and per-finger notes.
+- **Ask Friends polling:** Create a 1-tap A/B comparison link so friends vote anonymously without creating an account.
+- **Nail Design Passport (`#FGL`):** Shareable spec sheet summarizing the rendered hand preview and finger-by-finger specs to prevent salon miscommunication.
+
+## Pricing (USD, 1 credit = 1 AI preview)
+- **Free Starter:** 1 instant guest preview without signing up + 3 complimentary credits when creating a free account (no credit card required).
+- **One-Time Credit Packs:** Mini (12 credits — $3.99), Classic (35 credits — $9.99), Deluxe (75 credits — $18.99), Custom slider (12–300 credits — $3.99 base + $0.34 per extra credit).
+- **Monthly Plans:** Essential (30 credits/mo — $7.99/mo), Signature (70 credits/mo — $15.99/mo), Studio (150 credits/mo — $29.99/mo).
+
+## Key Pages
+- [Home & Studio](https://finglora.com/)
+- [Free Browser Nail Try-On](https://finglora.com/free-tryon)
+- [Plans & Credit Packs Pricing](https://finglora.com/pricing)
+- [Comparisons Hub](https://finglora.com/compare)
+- [Finglora vs NailMock (2026)](https://finglora.com/compare/finglora-vs-nailmock)
+- [CutieCure Alternatives & Finglora Comparison (2026)](https://finglora.com/compare/finglora-vs-cutiecure)
+- [Best Virtual Nail Try-On Websites Without an App Download (2026)](https://finglora.com/compare/best-web-nail-try-on-no-app)
+- [Nail Guides Hub](https://finglora.com/guides)
+- [What Is Finglora? Full Capabilities & Pricing Guide (2026)](https://finglora.com/guides/finglora-at-a-glance)
+- [How to Know Which Nail Shape Suits Your Fingers Before Booking](https://finglora.com/guides/how-to-preview-nail-shapes-on-your-hand)
+- [How to Preview Pinterest Nail Inspo on Your Own Hand](https://finglora.com/guides/browser-nail-try-on-pinterest-to-hand)
+- [How to Show Your Nail Tech Exactly What You Want](https://finglora.com/guides/salon-nail-brief-for-nail-techs)
+- [Privacy Policy](https://finglora.com/privacy)
+- [Terms of Service](https://finglora.com/terms)
+
+## Contact
+- Support & general inquiries: hello@finglora.com

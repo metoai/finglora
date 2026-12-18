@@ -1,6 +1,12 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import PWAInstallBanner from '@/components/common/PWAInstallBanner';
+import { JsonLd } from '@/components/seo/JsonLd';
+import {
+  buildOrganizationSchema,
+  buildSoftwareApplicationSchema,
+  buildWebSiteSchema,
+} from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
 const DEFAULT_TITLE = 'Finglora | See any nail look on your hand before you book';
@@ -75,6 +81,13 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-title" content="Finglora" />
       </head>
       <body>
+        <JsonLd
+          data={[
+            buildOrganizationSchema(),
+            buildWebSiteSchema(),
+            buildSoftwareApplicationSchema(),
+          ]}
+        />
         <PWAInstallBanner />
         {children}
       </body>

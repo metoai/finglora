@@ -1,4 +1,7 @@
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { FREE_SIGNUP_CREDITS, GUEST_FREE_CREDITS } from '@/lib/credit-pricing';
+
+export { FREE_SIGNUP_CREDITS, GUEST_FREE_CREDITS };
 
 const CREDITS_STORAGE_KEY = 'finglora_tryon_credits';
 const SIGNUP_BONUS_KEY = 'finglora_signup_bonus_granted';
@@ -7,9 +10,6 @@ const PRO_STATUS_KEY = 'finglora_is_pro_subscriber';
 const PRO_PLAN_KEY = 'finglora_pro_plan';
 const USER_EMAIL_KEY = 'finglora_user_email';
 const SESSION_OWNER_KEY = 'finglora_session_owner_id';
-
-export const GUEST_FREE_CREDITS = 1;
-export const FREE_SIGNUP_CREDITS = 3;
 
 export const VIP_EMAILS = [
   'finglora.vip.pro@gmail.com',

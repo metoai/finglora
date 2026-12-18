@@ -449,6 +449,12 @@ export function PricingSurface() {
             <Link href="/free-tryon" className="hover:text-berry">
               Free Try-On
             </Link>
+            <Link href="/guides" className="hover:text-berry">
+              Guides
+            </Link>
+            <Link href="/compare" className="hover:text-berry">
+              Compare
+            </Link>
             <Link href="/privacy" className="hover:text-berry">
               Privacy
             </Link>

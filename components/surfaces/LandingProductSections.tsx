@@ -1582,6 +1582,76 @@ function ClosingBrandCta({
   );
 }
 
+const HOME_FAQS = [
+  {
+    q: 'Do I need to download an iOS or Android app to use Finglora?',
+    a: 'No. Finglora works directly in Safari, Chrome, and desktop browsers with zero download. Try 1 instant preview without signing up, then claim 3 free credits when you create an account.',
+  },
+  {
+    q: 'How is Finglora different from live AR nail cameras or NailMock?',
+    a: 'Live AR filters paint flat colors onto moving video without changing nail length. Finglora renders realistic extensions and custom Pinterest/Instagram art onto a still bare-hand photo, adds per-finger AI Studio refinement, includes 1-tap Ask Friends comparison polls, and exports a #FGL Design Passport for your nail tech (hands only; NailMock also previews feet).',
+  },
+  {
+    q: 'How much do extra nail previews cost after free credits?',
+    a: 'One-time packs start at $3.99 (12 credits — $0.33 each), Classic 35 ($9.99), Deluxe 75 ($18.99), or custom 12–300 credits. Monthly plans start at $7.99/mo (Essential 30 credits). 1 credit = 1 preview.',
+  },
+  {
+    q: 'What nail shapes, lengths, and finishes can I preview?',
+    a: 'Preview almond, oval, coffin, square, and stiletto silhouettes across short, medium, and long lengths in glossy, matte, chrome glaze, velvet cat-eye, and glitter finishes.',
+  },
+] as const;
+
+function HomeQuickFactsSection() {
+  return (
+    <section
+      aria-label="Finglora quick facts and guides"
+      className="border-t border-stone-200/70 bg-[#FAF7F2]/60 py-10 sm:py-12"
+    >
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-16">
+        <div className="mx-auto max-w-4xl grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-5 space-y-2.5">
+            <p className="text-xs font-semibold text-[#B51652]">At a glance</p>
+            <h2 className="font-serif text-xl sm:text-2xl text-[#181216] font-normal">
+              Answers before you preview.
+            </h2>
+            <p className="text-xs leading-relaxed text-stone-600">
+              Built for browser speed with transparent credit packs, static hand-photo realism, and visual salon briefs.
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-2 text-xs font-medium text-stone-700">
+              <Link href="/compare/best-web-nail-try-on-no-app" className="underline underline-offset-2 hover:text-berry">
+                Web Try-On Comparison (2026)
+              </Link>
+              <Link href="/compare/finglora-vs-nailmock" className="underline underline-offset-2 hover:text-berry">
+                Finglora vs NailMock
+              </Link>
+              <Link href="/guides/how-to-preview-nail-shapes-on-your-hand" className="underline underline-offset-2 hover:text-berry">
+                Nail Shape Guide
+              </Link>
+              <Link href="/guides/salon-nail-brief-for-nail-techs" className="underline underline-offset-2 hover:text-berry">
+                Salon Brief Guide
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 divide-y divide-stone-200/80 rounded-2xl border border-stone-200/80 bg-white">
+            {HOME_FAQS.map((item) => (
+              <details key={item.q} className="group px-4 py-3.5 sm:px-5">
+                <summary className="cursor-pointer list-none text-xs sm:text-[13px] font-semibold text-[#181216] flex items-center justify-between gap-3">
+                  <span>{item.q}</span>
+                  <span aria-hidden="true" className="text-stone-400 group-open:rotate-45 transition-transform text-base leading-none">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-2 text-xs leading-relaxed text-stone-600">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function LandingProductSections({
   onSignInClick,
   onSignUpClick,
@@ -1602,6 +1672,7 @@ export function LandingProductSections({
       <AskFriendsShowcase onOpenAskFriends={onOpenAskFriends} />
       <NailTechBriefShowcase onOpenPassport={onOpenPassport} />
       <ClosingBrandCta onSignInClick={onSignInClick} onSignUpClick={onSignUpClick} />
+      <HomeQuickFactsSection />
     </div>
   );
 }

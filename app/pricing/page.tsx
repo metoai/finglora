@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { PricingSurface } from '@/components/surfaces/PricingSurface';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { buildPricingCatalogSchema } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
 const PAGE_TITLE = 'Plans & Credits | Finglora';
@@ -29,5 +31,10 @@ export const metadata: Metadata = {
 };
 
 export default function PricingPage() {
-  return <PricingSurface />;
+  return (
+    <>
+      <JsonLd data={buildPricingCatalogSchema()} />
+      <PricingSurface />
+    </>
+  );
 }

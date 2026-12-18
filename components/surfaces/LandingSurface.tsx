@@ -797,6 +797,18 @@ export function LandingSurface({
                   Pricing
                 </Link>
                 <Link
+                  href="/guides"
+                  className="text-[12.5px] md:text-xs text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                >
+                  Guides
+                </Link>
+                <Link
+                  href="/compare"
+                  className="text-[12.5px] md:text-xs text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                >
+                  Compare
+                </Link>
+                <Link
                   href="/privacy"
                   className="text-[12.5px] md:text-xs text-stone-500 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                 >
