@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import PWAInstallBanner from '@/components/common/PWAInstallBanner';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { PostHogProvider } from '@/components/analytics/PostHogProvider';
 import {
   buildOrganizationSchema,
   buildSoftwareApplicationSchema,
@@ -88,8 +89,10 @@ export default function RootLayout({
             buildSoftwareApplicationSchema(),
           ]}
         />
-        <PWAInstallBanner />
-        {children}
+        <PostHogProvider>
+          <PWAInstallBanner />
+          {children}
+        </PostHogProvider>
       </body>
     </html>
   );
