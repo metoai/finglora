@@ -1746,9 +1746,10 @@ export default function FingloraApp() {
             onCopyShareLink={copyShareLink}
             onCustomerSignUpSubmit={() => {
               grantSignupCreditBonus();
-              showToast(`Account created, ${userName}! ${FREE_SIGNUP_CREDITS} try-on credits unlocked.`);
+              showToast(`Account created, ${userName || 'welcome'}! ${FREE_SIGNUP_CREDITS} try-on credits unlocked.`);
               setPostSignupPromptOpen(true);
-              navigateCustomer(customTryOnHandUrl ? 'tryon' : 'home');
+              pendingCustomerRouteRef.current = customTryOnHandUrl ? 'tryon' : 'home';
+              void completeAuthenticatedNavigation();
             }}
           />
         )}

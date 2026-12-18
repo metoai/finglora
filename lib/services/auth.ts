@@ -39,7 +39,6 @@ export function clearUserLocalSessionData(preserveGuestHand = false) {
 }
 
 export async function signUpWithEmail(email: string, password: string, displayName?: string, nextPath = '/home') {
-  const supabase = getSupabaseBrowserClient();
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = (displayName || '').trim() || cleanEmail.split('@')[0];
 
@@ -50,6 +49,31 @@ export async function signUpWithEmail(email: string, password: string, displayNa
     throw new Error('Password must be at least 8 characters long.');
   }
 
+  const signupRes = await fetch('/api/auth/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: cleanEmail, password, name: cleanName }),
+  });
+
+  if (signupRes.ok) {
+    const signedIn = await signInWithEmail(cleanEmail, password);
+    return {
+      user: signedIn.user,
+      session: signedIn.session,
+      needsEmailVerification: false,
+    };
+  }
+
+  const errPayload = (await signupRes.json().catch(() => null)) as {
+    error?: string;
+    fallbackToClientSignup?: boolean;
+  } | null;
+
+  if (signupRes.status !== 503 || !errPayload?.fallbackToClientSignup) {
+    throw new Error(errPayload?.error || 'Could not create your account. Please try again.');
+  }
+
+  const supabase = getSupabaseBrowserClient();
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/home';
   const { data, error } = await supabase.auth.signUp({
