@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import posthog from 'posthog-js';
 import { attemptAutoChunkReload, isChunkLoadError, reloadAppWindow } from '@/lib/chunkError';
 
 export default function AppError({
@@ -14,6 +15,7 @@ export default function AppError({
 
   useEffect(() => {
     console.error('[Finglora App Error]:', error);
+    posthog.captureException(error);
     attemptAutoChunkReload(error);
   }, [error]);
 

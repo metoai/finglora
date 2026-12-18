@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, Hand } from 'lucide-react';
+import posthog from 'posthog-js';
 import { BrandLogo } from '@/components/common/BrandLogo';
 
 interface PollVoteClientProps {
@@ -40,6 +41,7 @@ export default function PollVoteClient({
         body: JSON.stringify({ choice }),
       });
       if (res.ok) {
+        posthog.capture('poll_voted', { poll_id: pollId, choice });
         setMyVote(choice);
         localStorage.setItem(`finglora_poll_vote_${pollId}`, choice);
       }

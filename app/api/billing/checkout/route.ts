@@ -3,6 +3,8 @@ import { getVerifiedRequestUser } from '@/lib/server/admin-auth';
 import { checkDistributedRateLimit, isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { readBoundedJson } from '@/lib/server/read-json';
 import { getDodoConfig, getDodoOffer, signPurchase } from '@/lib/server/dodo-billing';
+import { captureServerEvent } from '@/lib/server/posthog';
+import { logToPostHog } from '@/lib/server/posthog-logs';
 
 export async function GET() {
   const config = getDodoConfig();
@@ -76,8 +78,21 @@ export async function POST(request: Request) {
     if (url.protocol !== 'https:' || url.hostname !== config.checkoutHost || url.username || url.password) {
       throw new Error('Unexpected checkout URL');
     }
+    await captureServerEvent({
+      distinctId: user.id,
+      event: 'checkout_started',
+      properties: {
+        offer_id: offer.id,
+        credits: offer.credits,
+        amount_cents: offer.cents,
+        is_subscription: Boolean(offer.monthly),
+        billing_mode: config.mode,
+      },
+    });
+    logToPostHog('info', 'Dodo checkout session created', { offer_id: offer.id, billing_mode: config.mode });
     return NextResponse.json({ url: url.href });
   } catch {
+    logToPostHog('warn', 'Dodo checkout could not be opened');
     return NextResponse.json({ error: 'Could not open Dodo checkout. Try again.' }, { status: 502 });
   }
 }

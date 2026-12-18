@@ -35,3 +35,4 @@ scripts/
 # local OpenAEO workspace and helper skills
 /aeo/
 /.taste-skill/
+.env.local

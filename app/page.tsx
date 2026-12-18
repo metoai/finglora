@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
+import posthog from 'posthog-js';
 import { useRouter } from 'next/navigation';
 import { createPassportCode } from '@/utils/passport-code';
 import {
@@ -278,6 +279,10 @@ export default function FingloraApp() {
   const pendingPollResultIdRef = useRef<string | null>(null);
 
   const resetReactUserState = (reloadPublicSets = false) => {
+    if (hydratedUserIdRef.current) {
+      // Leaving an identified session: start the next visitor clean.
+      posthog.reset();
+    }
     hydratedUserIdRef.current = null;
     hydratingAuthRef.current = null;
     supabaseUserRef.current = null;
@@ -378,6 +383,19 @@ export default function FingloraApp() {
       supabaseUserRef.current = authUser;
       setSupabaseUser(authUser);
       hydratedUserIdRef.current = authUser.id;
+      try {
+        // Switching directly between accounts: reset before identifying the new one.
+        if (posthog.get_property('$user_state') === 'identified' && posthog.get_distinct_id() !== authUser.id) {
+          posthog.reset();
+        }
+        const personProps: Record<string, string> = {};
+        if (authUser.email) personProps.email = authUser.email;
+        const authName = authUser.user_metadata?.full_name || authUser.user_metadata?.name;
+        if (authName) personProps.name = authName;
+        posthog.identify(authUser.id, personProps);
+      } catch {
+        // Analytics must never break sign-in
+      }
       hasCustomSetEditsRef.current = false;
 
       const cachedSets = getCachedExploreSets(authUser.id);
@@ -1277,6 +1295,7 @@ export default function FingloraApp() {
       } catch {}
     }
     grantSignupCreditBonus();
+    posthog.capture('user_signed_up', { method: 'email_password' });
     showToast(`Account created, ${chosenName}! ${FREE_SIGNUP_CREDITS} Free Try-On Credits added.`);
     void completeAuthenticatedNavigation();
   };
@@ -1288,11 +1307,13 @@ export default function FingloraApp() {
         localStorage.setItem('finglora_user_email', email);
       } catch {}
     }
+    posthog.capture('user_logged_in');
     showToast('Welcome back! Loading your profile...');
     void completeAuthenticatedNavigation();
   };
 
   const handleSignOutReset = async () => {
+    posthog.capture('user_signed_out');
     try {
       await signOutUser();
     } catch {
@@ -1366,6 +1387,9 @@ export default function FingloraApp() {
       setFingerHistory({});
       setSelectedFinger('ring');
       setTryOnView('before');
+      posthog.capture('inspiration_photo_analyzed', {
+        inferred_finger_count: Array.isArray(result.data.inferredFingers) ? result.data.inferredFingers.length : 0,
+      });
       if (Array.isArray(result.data.inferredFingers) && result.data.inferredFingers.length > 0) {
         showToast('Some nails were hidden. Finglora will use the visible nails as a guide.');
       }
@@ -1523,6 +1547,7 @@ export default function FingloraApp() {
     const origin = getRuntimeOrigin();
     const url = `${origin}/p/${activePassportCode}`;
     navigator.clipboard?.writeText(url).catch(() => {});
+    posthog.capture('passport_link_copied');
     showToast(`Copied shareable link: ${url}`);
   };
 

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ExploreDesignSet } from '@/types/nail';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import posthog from 'posthog-js';
 import {
   CreatedPollItem,
   mergePollItems,
@@ -664,6 +665,7 @@ export function AskFriendsView({
           return;
         }
         url = `${window.location.origin}${data.path}`;
+        posthog.capture('poll_created', { poll_id: data.id ?? null });
         setPollUrl(url);
 
         if (data.id) {

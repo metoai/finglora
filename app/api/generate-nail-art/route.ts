@@ -8,6 +8,7 @@ import {
 import { readAiRequest, resolveAiImage } from '@/lib/server/ai-image-input';
 import { brandTryOnImage } from '@/lib/server/brand-tryon-image';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
+import { captureServerEvent } from '@/lib/server/posthog';
 import { MAX_MANICURE_PROMPT_LENGTH } from '@/lib/manicure-prompt';
 import {
   checkDistributedRateLimit,
@@ -378,6 +379,11 @@ Apply the manicure to every fingernail actually visible in the target, keeping p
           timeoutMs: 26000,
           totalTimeoutMs: Math.max(1000, Math.min(49000, generationDeadline - Date.now())),
           fallbackReserveMs: 18000,
+          observe: {
+            traceId: randomUUID(),
+            spanName: studioEdit ? `studio_${studioEdit}` : mode === '5-nail-set' ? 'nail_set_generation' : 'hand_tryon_generation',
+            distinctId: user?.id,
+          },
           body: buildGenerationBody(),
           acceptResult: (json) => {
             const img = getVertexImage(json);
@@ -436,6 +442,21 @@ Apply the manicure to every fingernail actually visible in the target, keeping p
           if (!finished) return { status: 503, body: guestUnavailable };
           guestLease = null;
         }
+        await captureServerEvent({
+          // Guests have no account: send a personless event.
+          distinctId: user?.id,
+          event: 'tryon_generated',
+          properties: {
+            mode,
+            nail_shape: nailShape,
+            studio_edit: studioEdit ?? null,
+            has_reference_image: Boolean(reference),
+            has_hand_image: Boolean(hand),
+            model_used: vertexResult.model,
+            is_guest: !user,
+            duration_ms: Date.now() - startedAt,
+          },
+        });
         return {
           status: 200,
           body: {

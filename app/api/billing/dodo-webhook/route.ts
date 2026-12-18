@@ -6,6 +6,8 @@ import {
   readPurchase,
 } from '@/lib/server/dodo-billing';
 import { readBoundedText } from '@/lib/server/read-json';
+import { captureServerEvent } from '@/lib/server/posthog';
+import { logToPostHog } from '@/lib/server/posthog-logs';
 
 type WebhookPayment = {
   payment_id?: string;
@@ -79,6 +81,11 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(8000),
       });
       if (!reply.ok) throw new Error('Subscription sync unavailable');
+      await captureServerEvent({
+        distinctId: purchase.userId,
+        event: 'subscription_ended',
+        properties: { reason: event.type, offer_id: purchase.offer.id, billing_mode: config.mode },
+      });
       return NextResponse.json({ updated: await reply.json() });
     } catch {
       console.warn('Dodo subscription status sync failed:', subscriptionId);
@@ -160,9 +167,28 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(8000),
     });
     if (!reply.ok) throw new Error('Credit grant unavailable');
+    await captureServerEvent({
+      distinctId: purchase.userId,
+      event: 'purchase_completed',
+      properties: {
+        offer_id: purchase.offer.id,
+        credits: purchase.offer.credits,
+        amount_cents: purchase.offer.cents,
+        currency: payment.currency,
+        is_subscription: Boolean(purchase.offer.monthly),
+        is_renewal: payment.charge_type === 'renewal',
+        billing_mode: config.mode,
+      },
+    });
+    logToPostHog('info', 'Dodo payment credits granted', {
+      offer_id: purchase.offer.id,
+      billing_mode: config.mode,
+      is_renewal: payment.charge_type === 'renewal',
+    });
     return NextResponse.json({ granted: await reply.json() });
   } catch {
     console.warn('Dodo payment could not be processed:', payment.payment_id);
+    logToPostHog('error', 'Dodo payment could not be processed', { billing_mode: config.mode });
     return NextResponse.json({ error: 'Credit delivery will be retried.' }, { status: 503 });
   }
 }
