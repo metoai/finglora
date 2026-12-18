@@ -51,6 +51,9 @@ export function EditorialPageShell({
           </Link>
 
           <nav aria-label="Guide navigation" className="flex items-center gap-4 text-xs font-medium">
+            <Link href="/styles" className="hidden sm:inline text-stone-600 hover:text-berry transition-colors">
+              Styles
+            </Link>
             <Link href="/guides" className="hidden sm:inline text-stone-600 hover:text-berry transition-colors">
               Guides
             </Link>

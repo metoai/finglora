@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { EXPLORE_CATEGORIES } from '@/constants/explore-categories';
 import { ALL_COMPARE_SLUGS, ALL_GUIDE_SLUGS, getCompareArticle, getGuideArticle } from '@/lib/aeo-articles';
 import { SITE_URL } from '@/lib/site';
 
@@ -12,6 +13,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/free-tryon`,
+      lastModified: '2026-12-18',
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/styles`,
       lastModified: '2026-12-18',
       changeFrequency: 'weekly',
       priority: 0.9,
@@ -48,6 +55,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
+  const styleRoutes: MetadataRoute.Sitemap = EXPLORE_CATEGORIES.map((cat) => ({
+    url: `${SITE_URL}/styles/${cat.id}`,
+    lastModified: '2026-12-18',
+    changeFrequency: 'weekly',
+    priority: 0.85,
+  }));
+
   const compareRoutes: MetadataRoute.Sitemap = ALL_COMPARE_SLUGS.map((slug) => ({
     url: `${SITE_URL}/compare/${slug}`,
     lastModified: getCompareArticle(slug)?.dateModified || '2026-12-18',
@@ -62,5 +76,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.75,
   }));
 
-  return [...coreRoutes, ...compareRoutes, ...guideRoutes];
+  return [...coreRoutes, ...styleRoutes, ...compareRoutes, ...guideRoutes];
 }

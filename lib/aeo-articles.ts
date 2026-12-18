@@ -324,6 +324,124 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       },
     ],
   },
+  {
+    slug: 'best-ai-nail-try-on',
+    section: 'compare',
+    eyebrow: '12-Tool Benchmark · 2026',
+    title: 'Best AI Nail Try-On Websites & Apps Compared (2026)',
+    seoTitle: 'Best AI Nail Try-On Websites & Apps Compared (2026) | Finglora',
+    description:
+      'Compare the 12 most-recommended AI nail try-on tools (Nail-Designs.ai, NailMock, Finglora, Agalaz, Nail Blooms, Outwow, AnyTry, Designkit, NailMirror, CutieCure, Glamy, YouCam Nails) on free tier, pricing, custom inspo uploads, and salon briefs.',
+    datePublished: '2026-12-18',
+    dateModified: '2026-12-18',
+    directAnswer:
+      'For free quick no-signup previews, Nail-Designs.ai (800+ preset ideas), Nail Blooms (7 shapes), and Agalaz stand out. For full pre-salon decisions with lower pay-as-you-go pricing ($3.99 credit packs / $7.99 monthly vs $9/mo–$29 packs on NailMock or $3.99/wk subscriptions on Glamy), Finglora pairs custom Pinterest upload, per-finger AI Studio editing, anonymous friend polls, and a #FGL nail-tech brief with 1 free guest + 3 signup credits.',
+    disclosure:
+      'Published by Finglora. Third-party catalog counts and starting prices reflect public listings and vendor pages checked December 18, 2026.',
+    table: {
+      headers: ['Tool', 'Platform', 'Free Entry', 'Paid Price (Dec 2026)', 'Custom Inspo & Key Niche'],
+      rows: [
+        { feature: 'Finglora', values: ['Web (browser)', '1 guest + 3 free signup credits', 'Packs from $3.99 · $7.99/mo', 'IG/Pinterest upload, per-finger AI Studio, Ask Friends polls, #FGL salon passport'] },
+        { feature: 'Nail-Designs.ai', values: ['Web (browser)', 'Free starter, no signup', 'Web plans on site', '800+ browseable nail design styles & shape picker'] },
+        { feature: 'NailMock', values: ['Web (browser)', 'Free tier on site', 'Starter $9/mo · Pro $29/mo · packs from $29', 'Still mockups for both hands and pedicure/toenails'] },
+        { feature: 'Agalaz', values: ['Web (browser)', 'Free first render, no download/card', 'Credit tiers on site', 'Clean girl & custom Pinterest inspiration upload'] },
+        { feature: 'Nail Blooms', values: ['Web (browser)', 'Free, no login', 'Free web simulator', '7 shapes and 4 length comparisons'] },
+        { feature: 'Outwow', values: ['Web (browser)', 'Free template previews', 'Credits / platform tiers', 'Fast template-driven AI try-on swaps'] },
+        { feature: 'AnyTry', values: ['Web (browser)', 'Free no-signup test', 'Web credit tiers', 'Quick single-photo browser try-on'] },
+        { feature: 'Designkit', values: ['Web (browser)', 'Free trial generator', 'Subscription / credits', 'Prompt-based AI nail image generator'] },
+        { feature: 'NailMirror / Nail Mirror', values: ['iOS app', 'Free download / limited', 'In-app subscriptions', 'iPhone photo mockup generator'] },
+        { feature: 'CutieCure', values: ['iOS & Android', 'Free download', 'In-app purchases', 'AI try-on + 0–100 nail health check + salon booking'] },
+        { feature: 'Glamy', values: ['iOS app', '3 free try-ons', 'Pro $3.99/wk · $49.99–$79.99/yr', 'Weekly mobile subscription + appointment reminders'] },
+        { feature: 'YouCam Nails', values: ['iOS & Android', 'Free base shades', '$5.99–$31.99 in-app', 'Real-time live AR camera mirror using built-in 1,000+ catalog'] },
+      ],
+    },
+    sections: [
+      {
+        heading: 'Picks by actual buyer job',
+        paragraphs: [
+          'Pick YouCam Nails if you only want real-time moving camera color checks on your existing nail length. Pick NailMock if you specifically want pedicure/toenail previews on feet photos. Pick Nail-Designs.ai or Nail Blooms for quick unauthenticated shape/style browsing.',
+          'Pick Finglora when you are preparing for a real $60–$120 salon appointment and want to upload any Pinterest screenshot, adjust individual fingers (almond, oval, coffin, square, stiletto), run a 1-tap vote with friends, or hand your tech an exact #FGL Design Passport without paying weekly App Store fees.',
+        ],
+      },
+    ],
+    whenCompetitorWins: {
+      heading: 'Where other options beat Finglora',
+      items: [
+        { name: 'Nail-Designs.ai', reason: 'Offers a larger 800+ preset library and zero-signup quick style filtering when you just want fast browsing ideas.' },
+        { name: 'NailMock', reason: 'Supports feet/pedicure try-on previews; Finglora supports hands only.' },
+        { name: 'YouCam Nails', reason: 'Runs true live-camera video AR rather than static photo rendering.' },
+      ],
+    },
+    honestLimits: [
+      'Finglora supports still hand photos only (no live AR video and no pedicures).',
+      'Finglora requires account signup after your first guest preview to claim your 3 free signup credits.',
+    ],
+    faqs: [
+      {
+        question: 'Which AI nail try-on website avoids weekly App Store subscriptions?',
+        answer:
+          'Finglora, Nail-Designs.ai, Nail Blooms, Agalaz, and NailMock all work in the browser without weekly app subscriptions. Finglora offers pay-as-you-go credit packs starting at $3.99 alongside $7.99/mo plans.',
+      },
+      {
+        question: 'Which tools accept your own Instagram or Pinterest nail photo?',
+        answer:
+          'Finglora, NailMock, Agalaz, Nailuna, and Pincel accept custom inspiration uploads onto your own hand photo, whereas YouCam Nails relies mainly on its built-in catalog.',
+      },
+    ],
+  },
+  {
+    slug: 'finglora-vs-nail-designs-ai',
+    section: 'compare',
+    eyebrow: 'Comparison · 2026',
+    title: 'Nail-Designs.ai Alternatives & Finglora Comparison (2026)',
+    seoTitle: 'Nail-Designs.ai Alternatives & Finglora Comparison (2026) | Finglora',
+    description:
+      'Compare Nail-Designs.ai (800+ preset styles) vs Finglora (Pinterest inspo upload, per-finger AI Studio editing, friend polls, and #FGL nail-tech Design Passports).',
+    datePublished: '2026-12-18',
+    dateModified: '2026-12-18',
+    directAnswer:
+      'Nail-Designs.ai stands out for fast no-signup browsing across 800+ preset nail ideas, whereas Finglora pairs 200+ curated styles across 20 editorial collections with per-finger AI Studio edits, anonymous Ask Friends voting polls, and shareable #FGL nail-tech briefs starting with 1 guest + 3 free signup previews and $3.99 packs.',
+    disclosure:
+      'Published by Finglora. Nail-Designs.ai notes reflect public listings checked December 18, 2026.',
+    table: {
+      headers: ['Criteria', 'Finglora', 'Nail-Designs.ai'],
+      rows: [
+        { feature: 'No-download browser try-on', values: ['Yes', 'Yes'] },
+        { feature: 'Preset style library', values: ['200+ looks across 20 curated categories (/styles)', '800+ design ideas & generator'] },
+        { feature: 'Per-finger editing & specs', values: ['Yes (AI Studio per-finger shape/finish/notes)', 'Full-set preset & prompt focus'] },
+        { feature: 'Built-in friend voting poll', values: ['Yes (1-tap anonymous Ask Friends link)', 'Not built in'] },
+        { feature: 'Salon brief / passport card', values: ['Yes (#FGL Design Passport)', 'Download preview image'] },
+        { feature: 'Entry price', values: ['1 guest + 3 signup credits free; $3.99 mini pack', 'Free to start, no card needed'] },
+      ],
+    },
+    sections: [
+      {
+        heading: 'Choosing between a large preset gallery and a salon consultation workflow',
+        paragraphs: [
+          'If you strictly want to scroll a massive inspiration gallery and test quick text ideas with zero registration, Nail-Designs.ai is fast and convenient. Once you narrow down to two finalists or want exact per-finger specifications—such as shortening one accent finger, testing chrome glaze vs velvet cat-eye, or letting friends vote before paying for gel extensions—Finglora covers the complete consultation loop through to your salon chair.',
+        ],
+      },
+    ],
+    whenCompetitorWins: {
+      heading: 'When Nail-Designs.ai is the better choice',
+      items: [
+        {
+          name: 'Nail-Designs.ai (nail-designs.ai)',
+          reason: 'Choose Nail-Designs.ai when you want 800+ preset templates and quick open browsing with no signup step.',
+        },
+      ],
+    },
+    honestLimits: [
+      'Finglora offers 200+ curated styles (fewer preset templates than Nail-Designs.ai’s 800+), prioritizing depth via custom IG/Pinterest upload and per-finger AI Studio customization.',
+    ],
+    faqs: [
+      {
+        question: 'Can I preview quiet luxury soap, micro French, and velvet cat-eye styles on Finglora?',
+        answer:
+          'Yes. Explore all 20 curated collections at finglora.com/styles and try any look directly on your bare-hand photo at finglora.com/free-tryon.',
+      },
+    ],
+  },
 ];
 
 export const GUIDE_ARTICLES: readonly AeoArticle[] = [
@@ -522,6 +640,120 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
         question: 'Do my friends or nail artist need an account to view a poll or brief?',
         answer:
           'No. Ask Friends comparison votes and shared #FGL Design Passport previews open via a link with zero signup wall for recipients.',
+      },
+    ],
+  },
+  {
+    slug: 'how-to-let-friends-vote-on-nail-sets',
+    section: 'guide',
+    eyebrow: 'Decision Guide · 2026',
+    title: 'How to Let Friends Vote on Two Different Nail Set Ideas Before Your Appointment',
+    seoTitle: 'How to Let Friends Vote on Two Nail Sets Before Your Appointment | Finglora',
+    description:
+      'Generate two manicure previews on your own hand photo and share a 1-tap anonymous comparison poll—instead of manually saving screenshots into Instagram Stories.',
+    datePublished: '2026-12-18',
+    dateModified: '2026-12-18',
+    directAnswer:
+      'To get friends to vote on two nail sets before booking, either preview both looks on the same bare-hand photo and send a built-in A/B voting link (using Finglora Ask Friends, where friends vote anonymously in one tap with zero login), or download both mockup images and build a manual poll in Instagram Stories or WhatsApp.',
+    table: {
+      headers: ['Method', 'Steps Required', 'Voter Login Needed?', 'Who Sees Live Tally?'],
+      rows: [
+        {
+          feature: 'Finglora Ask Friends',
+          values: [
+            'Generate Look A & Look B on your hand, tap Share Poll Link',
+            'No signup or app required for friends',
+            'Only you see the live vote count or Story compare card',
+          ],
+        },
+        {
+          feature: 'Manual App + Instagram Stories Poll',
+          values: [
+            'Generate two looks in NailMirror or PixGrid, save both photos, crop side-by-side, add IG Poll sticker',
+            'Requires Instagram/WhatsApp account',
+            'Public followers (IG Stories) or group chat thread',
+          ],
+        },
+      ],
+    },
+    sections: [
+      {
+        heading: 'Why side-by-side voting beats sending Pinterest links in group chats',
+        paragraphs: [
+          'Sending two separate Pinterest links only tells friends which stranger’s hand looks nicer. Generating both finishes (for example Milky Soap Oval vs Cherry Mocha Almond) onto your own hand photo first keeps skin undertone and finger width constant, so votes reflect how the set will actually look on you.',
+        ],
+      },
+    ],
+    honestLimits: [
+      'Anonymous vote tally links require sharing the generated poll URL with friends in iMessage, WhatsApp, or Instagram Stories.',
+    ],
+    faqs: [
+      {
+        question: 'Do friends have to create a Finglora account to vote on my manicure poll?',
+        answer:
+          'No. Anyone with your Ask Friends poll link can tap Look A or Look B immediately in their phone browser without signing up.',
+      },
+      {
+        question: 'Can I compare different nail shapes in the same vote?',
+        answer:
+          'Yes. Look A and Look B can use completely different shapes, lengths, colors, or curated categories on your same uploaded hand photo.',
+      },
+    ],
+  },
+  {
+    slug: 'live-ar-vs-ai-photo-nail-try-on-realism',
+    section: 'guide',
+    eyebrow: 'Tech Explained · 2026',
+    title: 'Live AR Nail Camera vs AI Hand-Photo Try-On: Which Looks More Realistic?',
+    seoTitle: 'Live AR Nail Camera vs AI Hand-Photo Try-On Realism (2026) | Finglora',
+    description:
+      'Compare real-time AR camera nail filters (YouCam Nails) against generative AI photo rendering (Finglora, NailMock, CutieCure) across polish shades, length extensions, and fine art.',
+    datePublished: '2026-12-18',
+    dateModified: '2026-12-18',
+    directAnswer:
+      'Live AR camera apps look fastest and most interactive for testing solid polish shades on your existing natural nail length as you move your hand, while static AI hand-photo tools look far more realistic when changing nail shapes (short oval to medium almond or coffin) or previewing complex chrome, cat-eye, and custom Pinterest art.',
+    table: {
+      headers: ['Factor', 'Live Camera AR (e.g. YouCam Nails)', 'Static Hand-Photo AI (e.g. Finglora, NailMock)'],
+      rows: [
+        {
+          feature: 'Speed & interactivity',
+          values: ['Instant real-time overlay while moving hand', 'A few seconds to render a high-res still photo'],
+        },
+        {
+          feature: 'Changing nail shape & length',
+          values: ['Often wobbles or clips past edges on extensions', 'Rebuilds natural apex curvature, shadows & longer tips'],
+        },
+        {
+          feature: 'Custom IG / Pinterest upload',
+          values: ['Usually locked to built-in catalog swatches', 'Supports uploading arbitrary inspo photos onto your hand'],
+        },
+        {
+          feature: 'Glossy, matte & sheer colors',
+          values: ['Very accurate under good room lighting', 'Realistic highlights; slight variation between renders'],
+        },
+      ],
+    },
+    sections: [
+      {
+        heading: 'What looks closest to salon reality vs what still varies',
+        paragraphs: [
+          'Solid cremes, sheer milky soaps, classic French tips, and subtle glazed chromes typically render closest to real gel polish in both systems. Ultra-fine hand-painted botanicals, heavy 3D water droplets, and multichrome glitters should always be treated as a styling guide rather than an exact pixel guarantee—especially under indoor vs outdoor lighting.',
+        ],
+      },
+    ],
+    honestLimits: [
+      'AI photo rendering produces slight variations across runs and cannot show physical thickness or 3D charm height from side angles unless photographed carefully.',
+    ],
+    faqs: [
+      {
+        question: 'Which try-on method gives a better picture to show a nail tech?',
+        answer:
+          'Static hand-photo AI generators produce cleaner high-resolution still images with accurate extension proportions, especially when paired with written specs like shape, length, and finish (#FGL Design Passport on Finglora).',
+      },
+      {
+        question: 'Is live AR better if I already know my nail shape and just want a color check?',
+        answer:
+          'Yes. If you keep your natural nail length and only want to flip quickly through solid colors, live AR tools like YouCam Nails are faster than generating still renders.',
       },
     ],
   },
