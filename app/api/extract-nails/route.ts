@@ -146,12 +146,14 @@ export async function POST(request: Request) {
 
     const shouldGenerateImages = Boolean(user && body.generateImages === true);
     const dedupKey = hashRequestSignature(['extract', user?.id || clientIp, image.base64, String(shouldGenerateImages)]);
+    const aiTraceId = crypto.randomUUID();
     const result = await coalesceInFlight(dedupKey, async () => {
       const analysis = await executeVertexWithFailover({
         candidateKeys,
         candidateModels: ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-3.1-pro-preview'],
         timeoutMs: 12000,
         totalTimeoutMs: 22000,
+        observe: { traceId: aiTraceId, spanName: 'extract_nails_analysis', distinctId: user?.id },
         acceptResult: (json) => parseExtraction(getVertexText(json)) !== null,
         body: {
           contents: [{
@@ -187,6 +189,7 @@ export async function POST(request: Request) {
           candidateKeys,
           candidateModels: ['gemini-3.1-flash-image', 'gemini-3-pro-image'],
           timeoutMs: 14000,
+          observe: { traceId: aiTraceId, spanName: 'extract_nails_master_image', distinctId: user?.id },
           acceptResult: (json) => Boolean(getVertexImage(json)),
           body: {
             contents: [{

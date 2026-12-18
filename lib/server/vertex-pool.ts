@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'path';
 import sharp from 'sharp';
 import { safeFetchRemoteImageBase64 } from '@/lib/server/api-guard';
+import { captureAiGeneration } from '@/lib/server/posthog';
 
 interface CachedImageAsset {
   base64: string;
@@ -167,6 +168,7 @@ interface VertexPart {
 
 interface VertexResponse {
   promptFeedback?: { blockReason?: string };
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
   candidates?: {
     finishReason?: string;
     content?: { parts?: VertexPart[] };
@@ -198,6 +200,29 @@ export interface VertexFailoverResult {
   attempts?: { model: string; credentialSlot: number; status: number }[];
 }
 
+/** Identity for PostHog AI Observability: one trace id per request, shared by every attempt in it. */
+export interface VertexObserve {
+  traceId: string;
+  spanName: string;
+  distinctId?: string;
+  sessionId?: string | null;
+}
+
+// Prompts and outputs are captured as text; image bytes are replaced by a placeholder.
+function describeParts(parts: unknown): unknown[] {
+  if (!Array.isArray(parts)) return [];
+  return parts.map((part: VertexPart) =>
+    part?.inlineData
+      ? { type: 'image', image: `[${part.inlineData.mimeType || 'image'} omitted]` }
+      : { type: 'text', text: typeof part?.text === 'string' ? part.text : '' }
+  );
+}
+
+function describeRequest(body: Record<string, unknown>): unknown[] {
+  const contents = Array.isArray(body.contents) ? (body.contents as { role?: string; parts?: unknown }[]) : [];
+  return contents.map((content) => ({ role: content.role || 'user', content: describeParts(content.parts) }));
+}
+
 function readRetryAfterMs(value: string | null): number {
   if (!value) return 5000;
   const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
@@ -219,6 +244,7 @@ export async function executeVertexWithFailover({
   timeoutMs = 18000,
   totalTimeoutMs = timeoutMs,
   fallbackReserveMs = 0,
+  observe,
 }: {
   candidateKeys: string[];
   candidateModels: string[];
@@ -228,6 +254,7 @@ export async function executeVertexWithFailover({
   timeoutMs?: number;
   totalTimeoutMs?: number;
   fallbackReserveMs?: number;
+  observe?: VertexObserve;
 }): Promise<VertexFailoverResult> {
   const firstModel = candidateModels[0] || '';
   const attempts: NonNullable<VertexFailoverResult['attempts']> = [];
@@ -285,18 +312,54 @@ export async function executeVertexWithFailover({
       ? Math.min(timeoutMs, remaining - fallbackReserveMs)
       : Math.min(timeoutMs, remaining);
 
+    const attemptStartedAt = Date.now();
+    const requestBody = bodyForModel ? bodyForModel(model) : body || {};
+    const recordGeneration = (httpStatus: number, json?: VertexResponse, error?: string) => {
+      if (!observe) return;
+      try {
+        const generationConfig = (requestBody.generationConfig || {}) as { temperature?: number; maxOutputTokens?: number };
+        const usage = json?.usageMetadata;
+        const text = getVertexText(json);
+        const image = getVertexImage(json);
+        const output = [
+          ...(text ? [{ type: 'text', text }] : []),
+          ...(image ? [{ type: 'image', image: `[${image.mimeType || 'image'} omitted]` }] : []),
+        ];
+        captureAiGeneration({
+          distinctId: observe.distinctId,
+          traceId: observe.traceId,
+          sessionId: observe.sessionId,
+          spanName: observe.spanName,
+          model,
+          provider: 'gemini',
+          input: describeRequest(requestBody),
+          output: output.length ? [{ role: 'assistant', content: output }] : undefined,
+          inputTokens: usage?.promptTokenCount,
+          outputTokens: usage ? (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) : undefined,
+          latencySeconds: (Date.now() - attemptStartedAt) / 1000,
+          httpStatus,
+          error,
+          temperature: generationConfig.temperature,
+          maxTokens: generationConfig.maxOutputTokens,
+        });
+      } catch {
+        // Analytics must never affect the model call.
+      }
+    };
+
     try {
       const url = new URL(`https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`);
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': credential.key },
-        body: JSON.stringify(bodyForModel ? bodyForModel(model) : body || {}),
+        body: JSON.stringify(requestBody),
         signal: AbortSignal.timeout(attemptTimeout),
       });
       attempts.push({ model, credentialSlot: keyIdx + 1, status: res.status });
 
       if (res.ok) {
         const json: VertexResponse = await res.json();
+        recordGeneration(res.status, json);
         const blockReason = json?.promptFeedback?.blockReason;
         if ((blockReason && blockReason !== 'BLOCK_REASON_UNSPECIFIED') ||
             contentBlockedReasons.has(json?.candidates?.[0]?.finishReason || '')) {
@@ -311,6 +374,7 @@ export async function executeVertexWithFailover({
         continue;
       }
 
+      recordGeneration(res.status, undefined, `Vertex HTTP ${res.status}`);
       await res.body?.cancel();
       const cooldownMs = res.status === 429 ? readRetryAfterMs(res.headers.get('retry-after')) : res.status === 404 ? 15 * 60 * 1000 : 8000;
       const until = Date.now() + cooldownMs;
@@ -322,6 +386,7 @@ export async function executeVertexWithFailover({
       if (timedOut) {
         modelKeyCooldowns.set(cooldownKey, { until: Date.now() + 15000, status: 504 });
       }
+      recordGeneration(timedOut ? 504 : 502, undefined, timedOut ? 'Vertex request timed out' : 'Vertex request failed');
       attempts.push({ model, credentialSlot: keyIdx + 1, status: timedOut ? 504 : 502 });
       lastFailure = fail(timedOut ? 504 : 502, timedOut ? 'Vertex request timed out' : 'Vertex request failed', model);
     }

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import posthog from 'posthog-js';
 
 export function SupportForm({ email, initialMessage = '', onClose }: { email: string; initialMessage?: string; onClose: () => void }) {
   const [pending, setPending] = useState(false);
@@ -23,6 +24,7 @@ export function SupportForm({ email, initialMessage = '', onClose }: { email: st
         body: JSON.stringify({ email: data.get('email'), message: data.get('message') }),
       });
       if (response.ok) {
+        posthog.capture('support_request_submitted');
         setSent(true);
       } else {
         const result = await response.json().catch(() => null);
