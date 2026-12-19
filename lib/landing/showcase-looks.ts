@@ -65,6 +65,40 @@ export const SHOWCASE_LOOKS: TryOnShowcaseLook[] = [
   },
 ];
 
+export interface FreeTryOnTrendLook {
+  id: string;
+  title: string;
+  inspoUrl: string;
+  sampleTryOnUrl: string;
+}
+
+export const FREE_TRYON_TREND_LOOKS: FreeTryOnTrendLook[] = [
+  {
+    id: 'velvet-cateye-dots',
+    title: 'Velvet Cat-Eye Dots',
+    inspoUrl: '/assets/showcase/inspo-trend-cateye-dots.webp',
+    sampleTryOnUrl: '/assets/showcase/tryon-trend-cateye-dots.webp',
+  },
+  {
+    id: 'jelly-plaid',
+    title: 'Jelly Plaid',
+    inspoUrl: '/assets/showcase/inspo-trend-jelly-plaid.webp',
+    sampleTryOnUrl: '/assets/showcase/tryon-trend-jelly-plaid.webp',
+  },
+  {
+    id: 'molten-3d-chrome',
+    title: '3D Molten Chrome',
+    inspoUrl: '/assets/showcase/inspo-trend-molten-chrome.webp',
+    sampleTryOnUrl: '/assets/showcase/tryon-trend-molten-chrome.webp',
+  },
+  {
+    id: 'oxblood-starburst',
+    title: 'Oxblood Starburst',
+    inspoUrl: '/assets/showcase/inspo-trend-oxblood-starburst.webp',
+    sampleTryOnUrl: '/assets/showcase/tryon-trend-oxblood-starburst.webp',
+  },
+];
+
 export interface StudioPromptResult {
   id: string;
   imageUrl: string;

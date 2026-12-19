@@ -18,7 +18,7 @@ import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
 import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
 import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer } from '@/lib/imageUpload';
-import { BARE_HAND_URL, SHOWCASE_LOOKS } from '@/lib/landing/showcase-looks';
+import { BARE_HAND_URL } from '@/lib/landing/showcase-looks';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
 import { trackEvent } from '@/lib/analytics/track';
 import { BrandLogoCursor } from '@/components/landing/BrandLogoCursor';
@@ -70,7 +70,6 @@ export function LandingSurface({
   const objectUrlRef = useRef<string | null>(null);
 
   const [uploadedHandUrl, setUploadedHandUrl] = useState<string | null>(null);
-  const [heroPreviewId, setHeroPreviewId] = useState<string>(SHOWCASE_LOOKS[3].id);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isPreparingHand, setIsPreparingHand] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -350,8 +349,8 @@ export function LandingSurface({
 
         {/* Unified Sticky Header: wordmark + 1-row backgroundless links on mobile, single row on desktop */}
         <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
-          {/* Mobile Top Brand + CTA Row (mobile only) */}
-          <div className="flex items-center justify-between gap-2 px-4 pt-2.5 pb-1 md:hidden">
+          {/* Mobile Top Brand + Sign In Row (mobile only) */}
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5 md:hidden">
             <a
               href="#top"
               onClick={(e) => handleSectionNav(e, 'top')}
@@ -360,59 +359,16 @@ export function LandingSurface({
             >
               <BrandLogo size="sm" />
             </a>
-            <div className="flex items-center gap-1.5">
-              {onSignInClick && (
-                <button
-                  type="button"
-                  onClick={onSignInClick}
-                  className="inline-flex min-h-8 items-center px-2.5 text-xs font-medium text-stone-700 whitespace-nowrap transition-colors hover:text-[#181216] cursor-pointer"
-                >
-                  {isAuthenticated ? 'Open Studio' : 'Sign In'}
-                </button>
-              )}
-              <Link
-                href="/free-tryon?sample=1"
-                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-berry px-3.5 text-xs font-semibold text-white whitespace-nowrap shadow-xs transition-colors hover:bg-berry-dark"
+            {onSignInClick && (
+              <button
+                type="button"
+                onClick={onSignInClick}
+                className="inline-flex min-h-9 items-center rounded-full border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-800 whitespace-nowrap transition-colors hover:border-stone-300 hover:text-[#181216] cursor-pointer"
               >
-                <span>Try Free</span>
-                <ArrowRight className="size-3" strokeWidth={2} />
-              </Link>
-            </div>
+                {isAuthenticated ? 'Open Studio' : 'Sign In'}
+              </button>
+            )}
           </div>
-
-          {/* Mobile 1-Row Clean Link Bar */}
-          <nav
-            aria-label="Mobile sections"
-            className="mx-auto flex h-10 max-w-md items-center justify-around px-4 md:hidden"
-          >
-            {DESKTOP_SECTION_LINKS.map((item) => {
-              const isActive = activeNavId === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => handleSectionNav(e, item.id)}
-                  className={`group relative py-1.5 text-xs whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-berry ${
-                    isActive
-                      ? 'font-semibold text-[#181216]'
-                      : 'font-medium text-stone-600 hover:text-[#181216]'
-                  }`}
-                >
-                  <span>{item.mobileLabel}</span>
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute inset-x-0 -bottom-0.5 origin-left transition-all duration-200 ${
-                      isActive
-                        ? 'scale-x-100 opacity-100'
-                        : 'scale-x-75 opacity-0 group-hover:scale-x-100 group-hover:opacity-100'
-                    }`}
-                  >
-                    <LacquerUnderline compact />
-                  </span>
-                </a>
-              );
-            })}
-          </nav>
 
           {/* Desktop Navigation Row */}
           <div className="hidden md:flex mx-auto h-[68px] max-w-[1440px] items-center justify-between gap-6 px-5 sm:px-10 lg:px-16">
@@ -500,19 +456,18 @@ export function LandingSurface({
               >
                 <div className="space-y-4 md:space-y-6 text-center lg:text-left">
                   <div className="space-y-2.5 md:space-y-5">
-                    <div className="flex justify-center lg:justify-start">
+                    <div className="hidden md:flex justify-center lg:justify-start">
                       <a
                         href="#top"
                         onClick={(e) => handleSectionNav(e, 'top')}
                         aria-label="Finglora home"
                         className="inline-flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                       >
-                        <BrandLogoIcon size="lg" className="md:hidden" />
-                        <BrandLogo size="md" className="hidden md:inline-flex" />
+                        <BrandLogo size="md" />
                       </a>
                     </div>
 
-                    <h1 className="font-display font-semibold text-[40px] sm:text-[54px] lg:text-[58px] xl:text-[64px] leading-[1.04] tracking-[-0.03em] text-[#181216]">
+                    <h1 className="font-display font-semibold text-[38px] sm:text-[54px] lg:text-[58px] xl:text-[64px] leading-[1.04] tracking-[-0.03em] text-[#181216]">
                       See any nail look
                       <br />
                       on your hand
@@ -528,19 +483,18 @@ export function LandingSurface({
                     </h1>
                   </div>
 
-                  <p className="mx-auto max-w-lg text-sm sm:text-[17px] leading-relaxed text-stone-600 lg:mx-0">
-                    Preview any shade, shape, or Pinterest inspo on your hand before you book.
+                  <p className="mx-auto max-w-lg text-[15px] sm:text-[17px] leading-relaxed text-stone-600 lg:mx-0">
+                    Try viral looks on your own fingers first.
                   </p>
 
-                  <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 pt-0.5 md:pt-1 lg:justify-start">
+                  <div className="hidden md:flex flex-wrap items-center justify-center gap-3.5 pt-1 lg:justify-start">
                     <Link
                       href={uploadedHandUrl ? '/free-tryon?hand=ready' : '/free-tryon'}
                       onClick={() => trackEvent('hero_cta_clicked', { target: 'free_tryon' })}
-                      className="inline-flex min-h-11 sm:min-h-[52px] items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-berry px-5 sm:px-8 text-[13.5px] sm:text-[15px] font-semibold text-white whitespace-nowrap shadow-[0_12px_28px_-8px_rgba(224,36,106,0.42)] transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                      className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-berry px-8 text-[15px] font-semibold text-white whitespace-nowrap shadow-[0_12px_28px_-8px_rgba(224,36,106,0.42)] transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                     >
-                      <span className="sm:hidden">Try On Free</span>
-                      <span className="hidden sm:inline">Try On My Hand Free</span>
-                      <ArrowRight className="size-3.5 sm:size-4" strokeWidth={1.85} />
+                      <span>Try On My Hand Free</span>
+                      <ArrowRight className="size-4" strokeWidth={1.85} />
                     </Link>
                     <button
                       type="button"
@@ -552,14 +506,14 @@ export function LandingSurface({
                           (onSignUpClick || onSignInClick || handleOpenStudio)();
                         }
                       }}
-                      className="inline-flex min-h-11 sm:min-h-[52px] items-center justify-center rounded-full border border-stone-200 bg-white px-5 sm:px-7 text-[13.5px] sm:text-[15px] font-semibold text-stone-800 whitespace-nowrap shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+                      className="inline-flex min-h-[52px] items-center justify-center rounded-full border border-stone-200 bg-white px-7 text-[15px] font-semibold text-stone-800 whitespace-nowrap shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                     >
                       {isAuthenticated ? 'Open Studio' : 'Claim 3 Free Credits'}
                     </button>
                   </div>
 
-                  <p className="text-xs font-medium text-stone-500">
-                    1 free guest preview · +3 free credits when you sign up
+                  <p className="hidden md:block text-xs font-medium text-stone-500">
+                    No card · No signup to try · +3 free credits when you join
                   </p>
                 </div>
               </div>
@@ -669,119 +623,73 @@ export function LandingSurface({
                           </p>
                         )}
                       </div>
-                    ) : (() => {
-                      const activePreview = SHOWCASE_LOOKS.find((l) => l.id === heroPreviewId);
-                      const previewImg = heroPreviewId === 'bare' || !activePreview
-                        ? BARE_HAND_URL
-                        : activePreview.tryOnUrl;
-                      const previewLabel = heroPreviewId === 'bare' || !activePreview
-                        ? 'Clean bare hand'
-                        : activePreview.shortName;
-                      return (
-                        <div
-                          className={`relative flex flex-col items-center rounded-[26px] border border-dashed p-4 sm:p-5 text-center transition-all duration-200 ${
-                            isDraggingFile
-                              ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
-                              : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
-                          }`}
-                        >
-                          <div className="mb-2 flex w-full items-center justify-between px-1 text-[11px] font-medium text-stone-500">
-                            <span className="font-semibold text-[#B51652]">1-Tap Sample Preview</span>
-                            <span className="truncate font-semibold text-stone-800">{previewLabel}</span>
-                          </div>
-
-                          <div className="relative mx-auto aspect-[4/4.1] max-h-[210px] sm:max-h-[248px] w-full max-w-[230px] overflow-hidden rounded-t-full rounded-b-[26px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F1EAE2_86%)] pt-2 shadow-[0_14px_28px_-14px_rgba(24,18,22,0.18)]">
-                            <img
-                              src={previewImg}
-                              alt={`${previewLabel} on sample hand`}
-                              draggable={false}
-                              className="size-full object-contain object-bottom px-2 drop-shadow-[0_10px_18px_rgba(24,18,22,0.16)] select-none transition-opacity duration-200"
-                            />
-                            {isDraggingFile && (
-                              <div className="absolute inset-0 flex items-center justify-center bg-white/85 text-sm font-semibold text-berry">
-                                Drop your hand photo
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="1-tap sample nail looks">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHeroPreviewId('bare');
-                                trackEvent('landing_hero_look_tapped', { look_id: 'bare' });
-                              }}
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                                heroPreviewId === 'bare'
-                                  ? 'bg-[#181216] text-white'
-                                  : 'border border-stone-200 bg-white text-stone-700 hover:border-stone-300'
-                              }`}
-                            >
-                              Bare
-                            </button>
-                            {SHOWCASE_LOOKS.map((look) => {
-                              const selected = heroPreviewId === look.id;
-                              return (
-                                <button
-                                  key={look.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setHeroPreviewId(look.id);
-                                    trackEvent('landing_hero_look_tapped', { look_id: look.id });
-                                  }}
-                                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                                    selected
-                                      ? 'bg-berry text-white shadow-xs'
-                                      : 'border border-stone-200 bg-white text-stone-700 hover:border-berry/40'
-                                  }`}
-                                >
-                                  {look.shortName}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isPreparingHand}
-                              onClick={() => handInputRef.current?.click()}
-                              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-berry px-4 text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
-                            >
-                              <UploadCloud className="size-4" strokeWidth={1.75} />
-                              {isPreparingHand ? 'Checking…' : 'Upload Hand'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isPreparingHand}
-                              onClick={() => setCameraOpen(true)}
-                              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-stone-200 bg-white px-4 text-xs sm:text-sm font-semibold text-stone-800 shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
-                            >
-                              <Camera className="size-4 text-berry" strokeWidth={1.75} />
-                              Camera
-                            </button>
-                          </div>
-
-                          <Link
-                            href="/free-tryon?sample=1"
-                            onClick={() => trackEvent('hero_sample_hand_clicked')}
-                            className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-berry-dark hover:underline"
-                          >
-                            <span>No photo ready? Try 1-tap with our sample hand</span>
-                            <ArrowRight className="size-3.5" strokeWidth={2} />
-                          </Link>
-
-                          {uploadError && (
-                            <p
-                              role="alert"
-                              className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800"
-                            >
-                              {uploadError}
-                            </p>
+                    ) : (
+                      <div
+                        className={`relative flex flex-col items-center rounded-[26px] border border-dashed p-5 sm:p-6 text-center transition-all duration-200 ${
+                          isDraggingFile
+                            ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
+                            : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
+                        }`}
+                      >
+                        <div className="relative mx-auto aspect-[4/4.2] max-h-[240px] sm:max-h-[272px] w-full max-w-[250px] overflow-hidden rounded-t-full rounded-b-[28px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F1EAE2_86%)] pt-2 shadow-[0_14px_28px_-14px_rgba(24,18,22,0.18)]">
+                          <img
+                            src={BARE_HAND_URL}
+                            alt="Clean bare hand ready to try nail designs"
+                            draggable={false}
+                            className="size-full object-contain object-bottom px-2 drop-shadow-[0_10px_18px_rgba(24,18,22,0.16)] select-none"
+                          />
+                          {isDraggingFile && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-white/85 text-sm font-semibold text-berry">
+                              Drop your hand photo
+                            </div>
                           )}
                         </div>
-                      );
-                    })()}
+
+                        <Link
+                          href="/free-tryon?sample=1"
+                          onClick={() => trackEvent('hero_sample_hand_clicked')}
+                          className="mt-5 inline-flex min-h-12 w-full max-w-[290px] items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white shadow-[0_12px_24px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                        >
+                          <span>Try Demo Hand</span>
+                          <ArrowRight className="size-4" strokeWidth={2.2} />
+                        </Link>
+
+                        <div className="mt-3 flex items-center justify-center gap-2.5 text-xs font-semibold text-berry-dark">
+                          <button
+                            type="button"
+                            disabled={isPreparingHand}
+                            onClick={() => handInputRef.current?.click()}
+                            className="inline-flex items-center gap-1 whitespace-nowrap hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                          >
+                            <UploadCloud className="size-3.5 shrink-0" strokeWidth={1.85} />
+                            <span>{isPreparingHand ? 'Checking…' : 'Upload my hand'}</span>
+                          </button>
+                          <span aria-hidden="true" className="text-stone-400">·</span>
+                          <button
+                            type="button"
+                            disabled={isPreparingHand}
+                            onClick={() => setCameraOpen(true)}
+                            className="inline-flex items-center gap-1 whitespace-nowrap hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                          >
+                            <Camera className="size-3.5 shrink-0" strokeWidth={1.85} />
+                            <span>Snap my hand</span>
+                          </button>
+                        </div>
+
+                        <p className="mt-2.5 text-[11px] font-medium text-stone-500 md:hidden">
+                          No card · No signup to try
+                        </p>
+
+                        {uploadError && (
+                          <p
+                            role="alert"
+                            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800"
+                          >
+                            {uploadError}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

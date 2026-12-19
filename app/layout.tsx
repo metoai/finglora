@@ -59,6 +59,11 @@ export const metadata: Metadata = {
     },
   },
   manifest: '/manifest.json',
+  verification: {
+    other: {
+      'msvalidate.01': '955F87C2C946B8129E485C03A43CBFD6',
+    },
+  },
   icons: {
     icon: '/assets/finglora-o-icon.png',
     apple: '/assets/finglora-o-icon-192.png',
