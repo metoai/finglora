@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { callSupabaseServerRpc, getAdminRpcSecret, verifyAdminRequest } from '@/lib/server/admin-auth';
+import {
+  callSupabaseServerRpc,
+  getAdminRpcSecret,
+  getSupabaseServiceClient,
+  verifyAdminRequest,
+} from '@/lib/server/admin-auth';
+import { deleteCompleteUser } from '@/lib/server/admin-user-delete';
 import { isAllowedBrowserOrigin } from '@/lib/server/api-guard';
 import { readBoundedJson } from '@/lib/server/read-json';
 
@@ -133,6 +139,109 @@ export async function PATCH(req: NextRequest) {
   } catch {
     return NextResponse.json(
       { error: 'Failed to update user profile' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!isAllowedBrowserOrigin(req, true)) {
+    return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 });
+  }
+
+  try {
+    const auth = await verifyAdminRequest(req);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const queryUserId = searchParams.get('userId')?.trim() || '';
+    const body = queryUserId
+      ? null
+      : ((await readBoundedJson(req, 16 * 1024).catch(() => null)) as {
+          userId?: unknown;
+          userIds?: unknown;
+        } | null);
+
+    const rawIds: string[] = [];
+    if (queryUserId) {
+      rawIds.push(queryUserId);
+    } else if (typeof body?.userId === 'string' && body.userId.trim()) {
+      rawIds.push(body.userId.trim());
+    } else if (Array.isArray(body?.userIds)) {
+      for (const item of body.userIds) {
+        if (typeof item === 'string' && item.trim()) {
+          rawIds.push(item.trim());
+        }
+      }
+    }
+
+    const uniqueIds = Array.from(new Set(rawIds)).slice(0, 50);
+    if (uniqueIds.length === 0 || uniqueIds.some((id) => !UUID_REGEX.test(id))) {
+      return NextResponse.json(
+        { error: 'At least one valid user UUID is required' },
+        { status: 400 }
+      );
+    }
+
+    const supabase = getSupabaseServiceClient();
+    if (!supabase) {
+      return NextResponse.json(
+        { error: 'Supabase service role is not configured on the server' },
+        { status: 503 }
+      );
+    }
+
+    const outcomes = [];
+    for (const userId of uniqueIds) {
+      const outcome = await deleteCompleteUser(supabase, {
+        userId,
+        actorEmail: auth.email,
+      });
+      outcomes.push(outcome);
+    }
+
+    if (uniqueIds.length === 1) {
+      const single = outcomes[0];
+      if (single.status !== 'deleted') {
+        return NextResponse.json(
+          { error: single.error || 'Failed to delete user', status: single.status },
+          { status: single.httpStatus }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        deletedIds: [single.userId],
+        deletedCount: 1,
+        removedStorageCount: single.removedStorageCount ?? 0,
+      });
+    }
+
+    const deletedIds = outcomes.filter((o) => o.status === 'deleted').map((o) => o.userId);
+    const failed = outcomes.filter((o) => o.status !== 'deleted');
+    const removedStorageCount = outcomes.reduce((acc, o) => acc + (o.removedStorageCount ?? 0), 0);
+
+    if (deletedIds.length === 0) {
+      return NextResponse.json(
+        {
+          error: failed[0]?.error || 'No users could be deleted',
+          failed,
+        },
+        { status: failed[0]?.httpStatus || 503 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      deletedIds,
+      deletedCount: deletedIds.length,
+      removedStorageCount,
+      failed,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: 'Failed to delete user account' },
       { status: 500 }
     );
   }

@@ -5,6 +5,7 @@ import { FREE_SIGNUP_CREDITS } from '@/lib/services/credits';
 import { SupportInbox } from './SupportInbox';
 import { CatalogManager, AdminManicureSet } from './CatalogManager';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { isAuthorizedAdmin } from '@/lib/services/admin';
 import React, { useState, useEffect } from 'react';
 import {
   Users,
@@ -34,6 +35,8 @@ import {
   Edit3,
   Save,
   Check,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { NailCanvasPreview } from '@/components/visuals/NailCanvasPreview';
@@ -111,6 +114,13 @@ export default function AdminPortal() {
   const [editIsPro, setEditIsPro] = useState<boolean>(false);
   const [isSavingUser, setIsSavingUser] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [pendingDeleteUser, setPendingDeleteUser] = useState<UserProfile | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
+  const [deleteUserError, setDeleteUserError] = useState<string | null>(null);
+  const [userActionFeedback, setUserActionFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   // Email test modal
   const [testEmailAddress, setTestEmailAddress] = useState('');
@@ -298,6 +308,75 @@ export default function AdminPortal() {
       console.error('Failed to update user profile:', err);
     } finally {
       setIsSavingUser(false);
+    }
+  };
+
+  const isProtectedUserAccount = (user: Pick<UserProfile, 'email'>) => {
+    const email = user.email?.trim().toLowerCase() || '';
+    if (!email) return false;
+    return isAuthorizedAdmin(email) || (Boolean(adminEmail) && email === adminEmail.trim().toLowerCase());
+  };
+
+  const openDeleteUserModal = (user: UserProfile) => {
+    setDeleteUserError(null);
+    setPendingDeleteUser(user);
+  };
+
+  const handleConfirmDeleteUser = async () => {
+    if (!pendingDeleteUser || !isAuthenticated) return;
+    const target = pendingDeleteUser;
+    setDeletingUserId(target.id);
+    setDeleteUserError(null);
+    setUserActionFeedback(null);
+
+    try {
+      const res = await fetch(`/api/admin/users?userId=${encodeURIComponent(target.id)}`, {
+        method: 'DELETE',
+      });
+
+      if (res.status === 401) {
+        setPendingDeleteUser(null);
+        setIsAuthenticated(false);
+        return;
+      }
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const message = data?.error || 'Failed to delete user account.';
+        setDeleteUserError(message);
+        setUserActionFeedback({ type: 'error', text: message });
+        return;
+      }
+
+      setUsers((prev) => prev.filter((item) => item.id !== target.id));
+      setStats((prev) =>
+        prev
+          ? {
+              ...prev,
+              totalUsers: Math.max(0, prev.totalUsers - 1),
+              recentUsers: Array.isArray(prev.recentUsers)
+                ? prev.recentUsers.filter((item: any) => item.id !== target.id)
+                : prev.recentUsers,
+            }
+          : prev
+      );
+      if (selectedUser?.id === target.id) {
+        setSelectedUser(null);
+      }
+      setPendingDeleteUser(null);
+
+      const label = target.email || target.display_name || target.id;
+      const filesCount = typeof data?.removedStorageCount === 'number' ? data.removedStorageCount : 0;
+      setUserActionFeedback({
+        type: 'success',
+        text: `Deleted ${label} from Supabase Auth, database, and storage${filesCount > 0 ? ` (${filesCount} files removed)` : ''}.`,
+      });
+    } catch {
+      const message = 'Network error while deleting user account.';
+      setDeleteUserError(message);
+      setUserActionFeedback({ type: 'error', text: message });
+    } finally {
+      setDeletingUserId(null);
     }
   };
 
@@ -794,6 +873,26 @@ export default function AdminPortal() {
                             >
                               Email
                             </button>
+                            {isProtectedUserAccount(u) ? (
+                              <span
+                                title="Protected administrator account"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-stone-100 text-stone-400 text-[11px] font-medium"
+                              >
+                                <Lock className="w-3 h-3" />
+                                <span>Admin</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openDeleteUserModal(u)}
+                                disabled={deletingUserId === u.id}
+                                title="Delete user from Auth, database, and storage"
+                                className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-md inline-flex items-center gap-1 transition cursor-pointer disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1306,6 +1405,18 @@ export default function AdminPortal() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {!isProtectedUserAccount(selectedUser) && (
+                      <button
+                        type="button"
+                        onClick={() => openDeleteUserModal(selectedUser)}
+                        disabled={deletingUserId === selectedUser.id}
+                        className="h-9 px-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete User</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -1324,6 +1435,118 @@ export default function AdminPortal() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Permanent User Deletion Confirmation Modal */}
+      {pendingDeleteUser && (
+        <div
+          className="fixed inset-0 z-[70] bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => {
+            if (!deletingUserId) setPendingDeleteUser(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-stone-200 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-serif text-base font-bold text-stone-900">
+                    Delete client permanently?
+                  </h3>
+                  <p className="text-xs text-stone-500">
+                    {pendingDeleteUser.display_name || 'Client'}
+                    {pendingDeleteUser.email ? ` · ${pendingDeleteUser.email}` : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={Boolean(deletingUserId)}
+                onClick={() => setPendingDeleteUser(null)}
+                className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 transition cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-stone-50 border border-stone-200/80 p-3 text-xs text-stone-600 leading-relaxed space-y-1">
+              <p>
+                This permanently removes the user from <strong className="text-stone-900">Supabase Auth</strong>,
+                their profile, try-on history, favorites, AI creations, created sets, polls, and uploaded Storage photos.
+              </p>
+              <p className="text-[11px] text-stone-400 font-mono truncate">
+                ID: {pendingDeleteUser.id}
+              </p>
+            </div>
+
+            {deleteUserError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700 font-medium">
+                {deleteUserError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={Boolean(deletingUserId)}
+                onClick={() => setPendingDeleteUser(null)}
+                className="h-9 px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingUserId === pendingDeleteUser.id}
+                onClick={handleConfirmDeleteUser}
+                className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-60"
+              >
+                {deletingUserId === pendingDeleteUser.id ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Forever</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* User Action Result Toast */}
+      {userActionFeedback && (
+        <div className="fixed bottom-5 right-5 z-[80] max-w-md animate-in fade-in duration-150">
+          <div
+            className={`rounded-xl px-4 py-3 shadow-lg border text-xs flex items-start gap-2.5 ${
+              userActionFeedback.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            {userActionFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            )}
+            <p className="flex-1 leading-snug font-medium">{userActionFeedback.text}</p>
+            <button
+              type="button"
+              onClick={() => setUserActionFeedback(null)}
+              className="text-current/60 hover:text-current p-0.5 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       )}
