@@ -9,6 +9,7 @@ import {
   signInWithGoogle,
   resendVerificationEmail,
 } from '@/lib/services/auth';
+import { trackEvent } from '@/lib/analytics/track';
 
 export interface AuthModalProps {
   isOpen: boolean;
@@ -94,6 +95,7 @@ export function AuthModal({
         }
 
         setIsSubmitting(false);
+        trackEvent('signup_completed', { method: 'email', surface: 'auth_modal' });
         onClose();
         onSignUpSuccess({ name: cleanName, email: cleanEmail });
       } else {

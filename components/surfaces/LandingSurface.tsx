@@ -20,6 +20,7 @@ import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
 import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer } from '@/lib/imageUpload';
 import { BARE_HAND_URL, SHOWCASE_LOOKS } from '@/lib/landing/showcase-looks';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
+import { trackEvent } from '@/lib/analytics/track';
 import { BrandLogoCursor } from '@/components/landing/BrandLogoCursor';
 import { LandingScrollRail } from '@/components/landing/LandingScrollRail';
 import {
@@ -69,6 +70,7 @@ export function LandingSurface({
   const objectUrlRef = useRef<string | null>(null);
 
   const [uploadedHandUrl, setUploadedHandUrl] = useState<string | null>(null);
+  const [heroPreviewId, setHeroPreviewId] = useState<string>(SHOWCASE_LOOKS[3].id);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isPreparingHand, setIsPreparingHand] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -348,8 +350,8 @@ export function LandingSurface({
 
         {/* Unified Sticky Header: wordmark + 1-row backgroundless links on mobile, single row on desktop */}
         <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
-          {/* Mobile Top Brand Row (mobile only) */}
-          <div className="flex justify-center pt-2.5 pb-0.5 md:hidden">
+          {/* Mobile Top Brand + CTA Row (mobile only) */}
+          <div className="flex items-center justify-between gap-2 px-4 pt-2.5 pb-1 md:hidden">
             <a
               href="#top"
               onClick={(e) => handleSectionNav(e, 'top')}
@@ -358,6 +360,24 @@ export function LandingSurface({
             >
               <BrandLogo size="sm" />
             </a>
+            <div className="flex items-center gap-1.5">
+              {onSignInClick && (
+                <button
+                  type="button"
+                  onClick={onSignInClick}
+                  className="inline-flex min-h-8 items-center px-2.5 text-xs font-medium text-stone-700 whitespace-nowrap transition-colors hover:text-[#181216] cursor-pointer"
+                >
+                  {isAuthenticated ? 'Open Studio' : 'Sign In'}
+                </button>
+              )}
+              <Link
+                href="/free-tryon?sample=1"
+                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-berry px-3.5 text-xs font-semibold text-white whitespace-nowrap shadow-xs transition-colors hover:bg-berry-dark"
+              >
+                <span>Try Free</span>
+                <ArrowRight className="size-3" strokeWidth={2} />
+              </Link>
+            </div>
           </div>
 
           {/* Mobile 1-Row Clean Link Bar */}
@@ -508,13 +528,14 @@ export function LandingSurface({
                     </h1>
                   </div>
 
-                  <p className="hidden md:block mx-auto max-w-lg text-base sm:text-[17px] leading-relaxed text-stone-600 lg:mx-0">
-                    Upload a bare-hand photo, pick an inspiration look, and preview shades and shapes on your skin, free.
+                  <p className="mx-auto max-w-lg text-sm sm:text-[17px] leading-relaxed text-stone-600 lg:mx-0">
+                    Preview any shade, shape, or Pinterest inspo on your hand before you book.
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 pt-0.5 md:pt-1 lg:justify-start">
                     <Link
                       href={uploadedHandUrl ? '/free-tryon?hand=ready' : '/free-tryon'}
+                      onClick={() => trackEvent('hero_cta_clicked', { target: 'free_tryon' })}
                       className="inline-flex min-h-11 sm:min-h-[52px] items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-berry px-5 sm:px-8 text-[13.5px] sm:text-[15px] font-semibold text-white whitespace-nowrap shadow-[0_12px_28px_-8px_rgba(224,36,106,0.42)] transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                     >
                       <span className="sm:hidden">Try On Free</span>
@@ -523,12 +544,23 @@ export function LandingSurface({
                     </Link>
                     <button
                       type="button"
-                      onClick={onSignInClick || handleOpenStudio}
+                      onClick={() => {
+                        trackEvent('hero_secondary_clicked', { authenticated: isAuthenticated });
+                        if (isAuthenticated) {
+                          (onSignInClick || handleOpenStudio)();
+                        } else {
+                          (onSignUpClick || onSignInClick || handleOpenStudio)();
+                        }
+                      }}
                       className="inline-flex min-h-11 sm:min-h-[52px] items-center justify-center rounded-full border border-stone-200 bg-white px-5 sm:px-7 text-[13.5px] sm:text-[15px] font-semibold text-stone-800 whitespace-nowrap shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                     >
-                      {isAuthenticated ? 'Open Studio' : 'Sign In'}
+                      {isAuthenticated ? 'Open Studio' : 'Claim 3 Free Credits'}
                     </button>
                   </div>
+
+                  <p className="text-xs font-medium text-stone-500">
+                    1 free guest preview · +3 free credits when you sign up
+                  </p>
                 </div>
               </div>
 
@@ -637,87 +669,119 @@ export function LandingSurface({
                           </p>
                         )}
                       </div>
-                    ) : (
-                      <div
-                        className={`relative flex min-h-[258px] sm:min-h-[304px] flex-col items-center justify-center rounded-[26px] border border-dashed p-5 sm:p-7 text-center transition-all duration-200 ${
-                          isDraggingFile
-                            ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
-                            : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
-                        }`}
-                      >
-                        {/* Fine viewfinder brackets */}
-                        <span aria-hidden="true" className="pointer-events-none absolute left-4 top-4 size-3 border-l-2 border-t-2 border-stone-300/80 rounded-tl-md" />
-                        <span aria-hidden="true" className="pointer-events-none absolute right-4 top-4 size-3 border-r-2 border-t-2 border-stone-300/80 rounded-tr-md" />
-                        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 size-3 border-b-2 border-l-2 border-stone-300/80 rounded-bl-md" />
-                        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 right-4 size-3 border-b-2 border-r-2 border-stone-300/80 rounded-br-md" />
+                    ) : (() => {
+                      const activePreview = SHOWCASE_LOOKS.find((l) => l.id === heroPreviewId);
+                      const previewImg = heroPreviewId === 'bare' || !activePreview
+                        ? BARE_HAND_URL
+                        : activePreview.tryOnUrl;
+                      const previewLabel = heroPreviewId === 'bare' || !activePreview
+                        ? 'Clean bare hand'
+                        : activePreview.shortName;
+                      return (
+                        <div
+                          className={`relative flex flex-col items-center rounded-[26px] border border-dashed p-4 sm:p-5 text-center transition-all duration-200 ${
+                            isDraggingFile
+                              ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
+                              : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
+                          }`}
+                        >
+                          <div className="mb-2 flex w-full items-center justify-between px-1 text-[11px] font-medium text-stone-500">
+                            <span className="font-semibold text-[#B51652]">1-Tap Sample Preview</span>
+                            <span className="truncate font-semibold text-stone-800">{previewLabel}</span>
+                          </div>
 
-                        {/* Fanned Arched Cameo Plinths with Background-Free Floating Hands */}
-                        <div className="relative mb-5 flex items-end justify-center pt-1">
-                          <div
-                            data-hero-left-fan=""
-                            className="relative h-28 w-24 sm:h-32 sm:w-28 -rotate-6 overflow-hidden rounded-t-full rounded-b-2xl border border-stone-200/90 bg-[radial-gradient(circle_at_50%_38%,#FFFFFF_0%,#F1EAE2_88%)] pt-2 shadow-[0_12px_26px_-10px_rgba(24,18,22,0.2)] will-change-transform"
-                          >
+                          <div className="relative mx-auto aspect-[4/4.1] max-h-[210px] sm:max-h-[248px] w-full max-w-[230px] overflow-hidden rounded-t-full rounded-b-[26px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F1EAE2_86%)] pt-2 shadow-[0_14px_28px_-14px_rgba(24,18,22,0.18)]">
                             <img
-                              src={BARE_HAND_URL}
-                              alt="Clean bare hand reference"
+                              src={previewImg}
+                              alt={`${previewLabel} on sample hand`}
                               draggable={false}
-                              className="size-full object-contain object-bottom px-1 drop-shadow-[0_8px_12px_rgba(24,18,22,0.18)] select-none"
+                              className="size-full object-contain object-bottom px-2 drop-shadow-[0_10px_18px_rgba(24,18,22,0.16)] select-none transition-opacity duration-200"
                             />
+                            {isDraggingFile && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-white/85 text-sm font-semibold text-berry">
+                                Drop your hand photo
+                              </div>
+                            )}
                           </div>
-                          <div
-                            data-hero-center-fan=""
-                            className="relative z-10 -mx-3 mb-7 grid size-11 sm:size-12 place-items-center rounded-full bg-berry text-white shadow-lg ring-4 ring-white will-change-transform"
+
+                          <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="1-tap sample nail looks">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHeroPreviewId('bare');
+                                trackEvent('landing_hero_look_tapped', { look_id: 'bare' });
+                              }}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                heroPreviewId === 'bare'
+                                  ? 'bg-[#181216] text-white'
+                                  : 'border border-stone-200 bg-white text-stone-700 hover:border-stone-300'
+                              }`}
+                            >
+                              Bare
+                            </button>
+                            {SHOWCASE_LOOKS.map((look) => {
+                              const selected = heroPreviewId === look.id;
+                              return (
+                                <button
+                                  key={look.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setHeroPreviewId(look.id);
+                                    trackEvent('landing_hero_look_tapped', { look_id: look.id });
+                                  }}
+                                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'bg-berry text-white shadow-xs'
+                                      : 'border border-stone-200 bg-white text-stone-700 hover:border-berry/40'
+                                  }`}
+                                >
+                                  {look.shortName}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isPreparingHand}
+                              onClick={() => handInputRef.current?.click()}
+                              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-berry px-4 text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                            >
+                              <UploadCloud className="size-4" strokeWidth={1.75} />
+                              {isPreparingHand ? 'Checking…' : 'Upload Hand'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPreparingHand}
+                              onClick={() => setCameraOpen(true)}
+                              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-stone-200 bg-white px-4 text-xs sm:text-sm font-semibold text-stone-800 shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                            >
+                              <Camera className="size-4 text-berry" strokeWidth={1.75} />
+                              Camera
+                            </button>
+                          </div>
+
+                          <Link
+                            href="/free-tryon?sample=1"
+                            onClick={() => trackEvent('hero_sample_hand_clicked')}
+                            className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-berry-dark hover:underline"
                           >
-                            <UploadCloud className="size-5" strokeWidth={1.85} />
-                          </div>
-                          <div
-                            data-hero-right-fan=""
-                            className="relative h-28 w-24 sm:h-32 sm:w-28 rotate-6 overflow-hidden rounded-t-full rounded-b-2xl border border-stone-200/90 bg-[radial-gradient(circle_at_50%_38%,#FFFFFF_0%,#F1EAE2_88%)] pt-2 shadow-[0_12px_26px_-10px_rgba(24,18,22,0.2)] will-change-transform"
-                          >
-                            <img
-                              src={SHOWCASE_LOOKS[0].tryOnUrl}
-                              alt="Manicure preview result"
-                              draggable={false}
-                              className="size-full object-contain object-bottom px-1 drop-shadow-[0_8px_12px_rgba(24,18,22,0.18)] select-none"
-                            />
-                          </div>
+                            <span>No photo ready? Try 1-tap with our sample hand</span>
+                            <ArrowRight className="size-3.5" strokeWidth={2} />
+                          </Link>
+
+                          {uploadError && (
+                            <p
+                              role="alert"
+                              className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800"
+                            >
+                              {uploadError}
+                            </p>
+                          )}
                         </div>
-
-                        <p className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#181216]">
-                          {isDraggingFile ? 'Drop to preview' : 'Drop your hand photo'}
-                        </p>
-
-                        <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                          <button
-                            type="button"
-                            disabled={isPreparingHand}
-                            onClick={() => handInputRef.current?.click()}
-                            className="inline-flex min-h-10 items-center gap-2 rounded-full bg-berry px-5 text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
-                          >
-                            <UploadCloud className="size-4" strokeWidth={1.75} />
-                            {isPreparingHand ? 'Checking…' : 'Upload Photo'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isPreparingHand}
-                            onClick={() => setCameraOpen(true)}
-                            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-stone-200 bg-white px-4 text-xs sm:text-sm font-semibold text-stone-800 shadow-sm transition-colors hover:border-stone-300 hover:text-[#181216] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
-                          >
-                            <Camera className="size-4 text-berry" strokeWidth={1.75} />
-                            Camera
-                          </button>
-                        </div>
-
-                        {uploadError && (
-                          <p
-                            role="alert"
-                            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800"
-                          >
-                            {uploadError}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 </div>
               </div>

@@ -10,6 +10,7 @@ import {
   signInWithGoogle,
   resendVerificationEmail,
 } from '@/lib/services/auth';
+import { trackEvent } from '@/lib/analytics/track';
 
 export interface CustomerSignupViewProps {
   userName: string;
@@ -82,6 +83,7 @@ export function CustomerSignupView({
         }
 
         setIsSubmitting(false);
+        trackEvent('signup_completed', { method: 'email', surface: 'customer_signup' });
         onSubmit();
       } else {
         const cleanEmail = email.trim().toLowerCase();

@@ -10,6 +10,8 @@ import { UpgradePromptModal } from '@/components/common/UpgradePromptModal';
 import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
 import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer, validateImageUploadFile } from '@/lib/imageUpload';
 import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
+import { BARE_HAND_URL } from '@/lib/landing/showcase-looks';
+import { trackEvent } from '@/lib/analytics/track';
 import { FREE_SIGNUP_CREDITS, getUserCreditStatus, syncCreditsFromProfile } from '@/lib/services/credits';
 import { ManicureVerificationError, preloadManicureVerification, requestManicurePreview } from '@/lib/services/manicure-request';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
@@ -51,13 +53,17 @@ export function FreeTryOn() {
 
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('sample') === '1') {
+        setHand(preparePhoto(BARE_HAND_URL, 'Sample bare hand'));
+      }
       const storedHand =
         localStorage.getItem('finglora_custom_hand_photo') ||
         localStorage.getItem('finglora_user_hand_photo');
       const owner = localStorage.getItem('finglora_session_owner_id');
       if (storedHand && (!owner || owner === 'guest')) {
         setSavedHand(storedHand);
-        if (window.location.search.includes('hand=ready')) {
+        if (params.get('hand') === 'ready') {
           setHand(preparePhoto(storedHand, 'Your hand'));
         }
       }
@@ -92,8 +98,8 @@ export function FreeTryOn() {
     requestAnimationFrame(() => heading.current?.focus());
   };
 
-  const acceptHand = (url: string) => {
-    setHand(preparePhoto(url, 'Your hand'));
+  const acceptHand = (url: string, label = 'Your hand') => {
+    setHand(preparePhoto(url, label));
     setCameraOpen(false);
     setError('');
   };
@@ -191,6 +197,8 @@ export function FreeTryOn() {
         return;
       }
       const status = getUserCreditStatus();
+      const handSource = hand.url === BARE_HAND_URL ? 'sample' : 'upload';
+      trackEvent('free_tryon_submitted', { hand_source: handSource });
       const response = await requestManicurePreview({
         mode: 'hand-tryon',
         nailShape: 'match-reference',
@@ -205,11 +213,12 @@ export function FreeTryOn() {
       if (response.ok && typeof data.imageUrl === 'string' && data.imageUrl) {
         if (data.creditStatus) syncCreditsFromProfile(Boolean(data.creditStatus.isPro), data.creditStatus.credits, Boolean(data.creditStatus.isGuest));
         const isGuestResult = data.creditStatus?.isGuest ?? status.isGuest;
+        trackEvent('free_tryon_completed', { hand_source: handSource, is_guest: isGuestResult });
         if (isGuestResult && data.localUnlimited !== true) {
           try {
             localStorage.setItem('finglora_session_owner_id', 'guest');
             const handForMigration = handPhoto.imageBase64 || handPhoto.imageUrl;
-            if (handForMigration) {
+            if (handForMigration && hand.url !== BARE_HAND_URL) {
               localStorage.setItem('finglora_user_hand_photo', handForMigration);
               localStorage.setItem('finglora_custom_hand_photo', handForMigration);
               localStorage.setItem('finglora_guest_hand_pending', 'true');
@@ -305,7 +314,7 @@ export function FreeTryOn() {
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-berry/20 bg-berry-soft/60 px-3 py-2 text-xs font-medium text-berry-dark">
                   <span className="inline-flex items-center gap-2 truncate">
                     <img src={hand.url} alt="" className="size-8 shrink-0 rounded-md object-cover" />
-                    Bare hand ready from Hero
+                    {hand.url === BARE_HAND_URL ? 'Sample hand ready — pick any nail look' : 'Bare hand ready from Hero'}
                   </span>
                   <button
                     type="button"
@@ -352,7 +361,15 @@ export function FreeTryOn() {
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => goTo(hand ? 2 : 1)} disabled={!inspo || preparingPhoto} className={`${PRIMARY} w-full`}>
+              <button
+                type="button"
+                onClick={() => {
+                  trackEvent('free_tryon_step_completed', { step: 'inspo', has_hand: Boolean(hand) });
+                  goTo(hand ? 2 : 1);
+                }}
+                disabled={!inspo || preparingPhoto}
+                className={`${PRIMARY} w-full`}
+              >
                 {hand ? 'Continue to Preview' : 'Next'} <ArrowRight aria-hidden="true" className="size-4" />
               </button>
             </>
@@ -386,6 +403,35 @@ export function FreeTryOn() {
                   </button>
                 </div>
               </div>
+              <button
+                type="button"
+                disabled={preparingPhoto}
+                onClick={() => {
+                  acceptHand(BARE_HAND_URL, 'Sample bare hand');
+                  trackEvent('free_tryon_step_completed', { step: 'sample_hand' });
+                  goTo(2);
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-berry/50 hover:bg-berry-soft/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-50 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={BARE_HAND_URL}
+                    alt=""
+                    className="size-11 shrink-0 rounded-xl bg-stone-100 object-contain p-0.5"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-stone-900">
+                      Try with Sample Hand
+                    </span>
+                    <span className="block text-xs text-stone-500">
+                      1-tap option — no photo upload needed
+                    </span>
+                  </span>
+                </span>
+                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-berry-soft px-2.5 py-1 text-xs font-semibold text-berry-dark">
+                  1-Tap <ArrowRight aria-hidden="true" className="size-3.5" />
+                </span>
+              </button>
               {savedHand && !hand && <button type="button" onClick={() => acceptHand(savedHand)} className={`${SECONDARY} w-full`}>Use Saved Photo</button>}
               <button type="button" onClick={() => goTo(2)} disabled={!hand || preparingPhoto} className={`${PRIMARY} w-full`}>
                 Next <ArrowRight aria-hidden="true" className="size-4" />
