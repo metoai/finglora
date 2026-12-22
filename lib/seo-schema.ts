@@ -64,9 +64,9 @@ export function buildSoftwareApplicationSchema() {
     browserRequirements: 'Modern HTML5 web browser. No native app download required.',
     screenshot: `${SITE_URL}${DEFAULT_OG_IMAGE.url}`,
     description:
-      'Browser-based AI virtual nail try-on web app. Upload a bare-hand photo, preview custom or curated manicures across 20 styles, customize individual nails, run anonymous friend voting polls, and share #FGL Nail Design Passports with a nail technician.',
+      'Browser-based AI virtual nail try-on web app. Upload an existing Pinterest, Instagram, or camera-roll nail photo alongside a bare-hand photo to transfer that exact manicure design, shade, shape, and nail art onto your own hand. Also customize individual nails in AI Studio, run anonymous friend voting polls, and share #FGL Nail Design Passports with a nail technician.',
     featureList: [
-      'Upload a bare-hand photo to preview nail colors, shapes, and inspiration looks in seconds',
+      'Upload an existing Pinterest or Instagram nail photo alongside a bare-hand photo and transfer that exact design, polish, shape, and nail art onto your hand in seconds',
       '200+ curated manicure sets across 20 editorial and classic styles',
       'AI Studio per-finger refinement for shape (almond, coffin, oval, square, stiletto), length, and finish (glossy, matte, chrome, glitter)',
       '1-tap Ask Friends anonymous voting polls for comparing two nail looks',

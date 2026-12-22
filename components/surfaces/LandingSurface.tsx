@@ -10,6 +10,7 @@ import {
   ArrowUp,
   Camera,
   Check,
+  ImagePlus,
   RotateCcw,
   UploadCloud,
 } from 'lucide-react';
@@ -17,7 +18,7 @@ import type { ExploreDesignSet, Finger } from '@/types/nail';
 import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
 import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
-import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer } from '@/lib/imageUpload';
+import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer, validateImageUploadFile } from '@/lib/imageUpload';
 import { BARE_HAND_URL } from '@/lib/landing/showcase-looks';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
 import { trackEvent } from '@/lib/analytics/track';
@@ -67,11 +68,16 @@ export function LandingSurface({
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const foldArrowIconRef = useRef<HTMLSpanElement | null>(null);
   const handInputRef = useRef<HTMLInputElement | null>(null);
+  const inspoInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const inspoObjectUrlRef = useRef<string | null>(null);
 
   const [uploadedHandUrl, setUploadedHandUrl] = useState<string | null>(null);
+  const [uploadedInspoUrl, setUploadedInspoUrl] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [isDraggingInspo, setIsDraggingInspo] = useState(false);
   const [isPreparingHand, setIsPreparingHand] = useState(false);
+  const [isPreparingInspo, setIsPreparingInspo] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [activeNavId, setActiveNavId] = useState<string>('top');
@@ -148,6 +154,7 @@ export function LandingSurface({
     return () => {
       window.removeEventListener('scroll', updateActiveSection);
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      if (inspoObjectUrlRef.current) URL.revokeObjectURL(inspoObjectUrlRef.current);
     };
   }, []);
 
@@ -325,6 +332,79 @@ export function LandingSurface({
     }
     setUploadedHandUrl(null);
     setUploadError('');
+    try {
+      localStorage.removeItem('finglora_custom_hand_photo');
+    } catch {}
+  };
+
+  const persistHeroInspo = async (sourceUrl: string, ownedObjectUrl?: string) => {
+    if (inspoObjectUrlRef.current && inspoObjectUrlRef.current !== ownedObjectUrl) {
+      URL.revokeObjectURL(inspoObjectUrlRef.current);
+    }
+    inspoObjectUrlRef.current = ownedObjectUrl ?? null;
+    setUploadedInspoUrl(sourceUrl);
+    setUploadError('');
+
+    try {
+      const prepared = await prepareVisionImagePayload(sourceUrl, 1280, 0.9);
+      const persistable = prepared.imageBase64 || prepared.imageUrl;
+      if (persistable) {
+        if (!localStorage.getItem('finglora_session_owner_id')) {
+          localStorage.setItem('finglora_session_owner_id', 'guest');
+        }
+        localStorage.setItem('finglora_guest_inspo_photo', persistable);
+      }
+    } catch {
+      // Preview still works cleanly in-session even if storage quota is restricted
+    }
+  };
+
+  const handleInspoFile = async (file: File) => {
+    setIsPreparingInspo(true);
+    setUploadError('');
+    try {
+      const validation = await validateImageUploadFile(file, {
+        minDimension: 120,
+        subject: 'nail inspiration photo',
+      });
+      if (!validation.valid) {
+        setUploadError(validation.reason);
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      await persistHeroInspo(url, url);
+    } catch {
+      setUploadError('Could not open that inspo photo. Please try another.');
+    } finally {
+      setIsPreparingInspo(false);
+    }
+  };
+
+  const handleInspoDataTransfer = (dataTransfer: DataTransfer | null | undefined, rejectTextWithoutFiles: boolean) => {
+    const { file, rejectedNonImage } = extractImageFileFromDataTransfer(dataTransfer, {
+      rejectTextWithoutFiles,
+    });
+    if (file) {
+      void handleInspoFile(file);
+      return true;
+    }
+    if (rejectedNonImage) {
+      setUploadError(IMAGE_ONLY_ERROR);
+      return true;
+    }
+    return false;
+  };
+
+  const handleResetInspo = () => {
+    if (inspoObjectUrlRef.current) {
+      URL.revokeObjectURL(inspoObjectUrlRef.current);
+      inspoObjectUrlRef.current = null;
+    }
+    setUploadedInspoUrl(null);
+    setUploadError('');
+    try {
+      localStorage.removeItem('finglora_guest_inspo_photo');
+    } catch {}
   };
 
   return (
@@ -544,151 +624,236 @@ export function LandingSurface({
                     <InkSparkTicks className="size-7 sm:size-9" />
                   </div>
 
-                  <div
-                    tabIndex={0}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDraggingFile(true);
-                    }}
-                    onDragLeave={(e) => {
-                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                        setIsDraggingFile(false);
-                      }
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setIsDraggingFile(false);
-                      handleHandDataTransfer(e.dataTransfer, true);
-                    }}
-                    onPaste={(e) => {
-                      e.stopPropagation();
-                      if (handleHandDataTransfer(e.clipboardData, true)) {
-                        e.preventDefault();
-                      }
-                    }}
-                    className={`relative z-10 rounded-[34px] border bg-white/95 p-3.5 sm:p-4 shadow-[0_24px_56px_-18px_rgba(24,18,22,0.12)] outline-none focus-visible:ring-2 focus-visible:ring-berry ${
-                      isDraggingFile ? 'border-berry ring-4 ring-berry/15' : 'border-stone-200/90'
-                    }`}
-                  >
-                    {uploadedHandUrl ? (
-                      <div className="space-y-3.5">
-                        <div className="flex items-center justify-between gap-3 px-1">
-                          <span className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-[#FAF9F7] px-3 py-1 text-xs font-semibold text-[#181216]">
-                            <span className="grid size-4 place-items-center rounded-full bg-berry text-white">
-                              <Check className="size-2.5" strokeWidth={2.75} />
-                            </span>
-                            Bare hand ready
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={handleResetHand}
-                            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-stone-200 bg-white px-2.5 text-[11px] font-medium text-stone-700 transition-colors hover:border-stone-300 hover:text-stone-900 cursor-pointer"
-                          >
-                            <RotateCcw className="size-3" strokeWidth={1.75} />
-                            Change
-                          </button>
-                        </div>
-
-                        <div className="relative mx-auto aspect-[4/4.2] max-h-[300px] w-full max-w-[270px] overflow-hidden rounded-t-full rounded-b-[28px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F4EDE6_78%,#ECE3D9_100%)] p-3">
-                          <img
-                            src={uploadedHandUrl}
-                            alt="Uploaded bare hand preview"
-                            className="size-full object-contain object-bottom drop-shadow-[0_14px_24px_rgba(24,18,22,0.18)]"
-                          />
-                        </div>
-
-                        <div className="flex flex-col gap-2.5 pt-0.5 sm:flex-row">
-                          <Link
-                            href="/free-tryon?hand=ready"
-                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-berry px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-                          >
-                            Choose Nail Look
-                            <ArrowRight className="size-4" strokeWidth={1.75} />
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={handleOpenStudio}
-                            className="inline-flex min-h-11 items-center justify-center rounded-full border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-800 transition-colors hover:border-berry/40 hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
-                          >
-                            AI Studio
-                          </button>
-                        </div>
-                        {uploadError && (
-                          <p
-                            role="alert"
-                            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-center text-xs font-medium text-rose-800"
-                          >
-                            {uploadError}
-                          </p>
-                        )}
-                      </div>
-                    ) : (
+                  <div className="relative z-10 rounded-[34px] border border-stone-200/90 bg-white/95 p-3.5 sm:p-4 shadow-[0_24px_56px_-18px_rgba(24,18,22,0.12)]">
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                      {/* Left side: Upload Inspo (Pinterest / IG / Gallery) */}
                       <div
-                        className={`relative flex flex-col items-center rounded-[26px] border border-dashed p-5 sm:p-6 text-center transition-all duration-200 ${
-                          isDraggingFile
+                        tabIndex={0}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setIsDraggingInspo(true);
+                        }}
+                        onDragLeave={(e) => {
+                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                            setIsDraggingInspo(false);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setIsDraggingInspo(false);
+                          handleInspoDataTransfer(e.dataTransfer, true);
+                        }}
+                        onPaste={(e) => {
+                          e.stopPropagation();
+                          if (handleInspoDataTransfer(e.clipboardData, true)) {
+                            e.preventDefault();
+                          }
+                        }}
+                        className={`relative flex flex-col rounded-[24px] border border-dashed p-2.5 sm:p-3 text-center transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-berry ${
+                          isDraggingInspo
                             ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
-                            : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
+                            : uploadedInspoUrl
+                              ? 'border-berry/40 bg-[#FAF7F3]'
+                              : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
                         }`}
                       >
-                        <div className="relative mx-auto aspect-[4/4.2] max-h-[240px] sm:max-h-[272px] w-full max-w-[250px] overflow-hidden rounded-t-full rounded-b-[28px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F1EAE2_86%)] pt-2 shadow-[0_14px_28px_-14px_rgba(24,18,22,0.18)]">
+                        <div className="mb-1.5 flex items-center justify-between gap-1 px-0.5">
+                          <span className="text-[10.5px] sm:text-[11px] font-semibold text-stone-700 truncate">
+                            {uploadedInspoUrl ? 'Inspo ready' : '1. Nail inspo'}
+                          </span>
+                          {uploadedInspoUrl && (
+                            <button
+                              type="button"
+                              onClick={handleResetInspo}
+                              className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-stone-200 bg-white px-1.5 text-[10px] font-medium text-stone-600 hover:border-stone-300 hover:text-stone-900 cursor-pointer"
+                            >
+                              <RotateCcw className="size-2.5" strokeWidth={1.75} />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={isPreparingInspo}
+                          onClick={() => inspoInputRef.current?.click()}
+                          className="group relative flex aspect-[4/4.6] w-full flex-col items-center justify-center overflow-hidden rounded-[18px] border border-stone-200/80 bg-white/85 transition-colors hover:border-berry/40 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                        >
+                          {uploadedInspoUrl ? (
+                            <>
+                              <img
+                                src={uploadedInspoUrl}
+                                alt="Uploaded nail inspiration preview"
+                                className="size-full object-cover"
+                              />
+                              <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-berry text-white shadow-xs">
+                                <Check className="size-3" strokeWidth={2.75} />
+                              </span>
+                            </>
+                          ) : (
+                            <div className="flex flex-col items-center gap-1.5 px-2">
+                              <span className="grid size-10 place-items-center rounded-full bg-berry-soft text-berry transition-transform group-hover:scale-105">
+                                <ImagePlus className="size-5" strokeWidth={1.75} />
+                              </span>
+                              <span className="text-xs sm:text-[13px] font-semibold text-stone-900">
+                                {isPreparingInspo ? 'Checking…' : 'Upload inspo'}
+                              </span>
+                              <span className="text-[10px] sm:text-[10.5px] leading-tight text-stone-500">
+                                Pinterest, IG, or photo
+                              </span>
+                            </div>
+                          )}
+                          {isDraggingInspo && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-white/90 text-xs font-semibold text-berry">
+                              Drop inspo photo
+                            </div>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isPreparingInspo}
+                          onClick={() => inspoInputRef.current?.click()}
+                          className="mt-2 inline-flex min-h-6 items-center justify-center gap-1 text-[11px] font-semibold text-berry-dark hover:underline disabled:opacity-60 cursor-pointer"
+                        >
+                          <UploadCloud className="size-3 shrink-0" strokeWidth={1.9} />
+                          <span>{uploadedInspoUrl ? 'Change inspo' : 'Upload photo'}</span>
+                        </button>
+                      </div>
+
+                      {/* Right side: Demo Hand / Upload or Snap Your Hand */}
+                      <div
+                        tabIndex={0}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setIsDraggingFile(true);
+                        }}
+                        onDragLeave={(e) => {
+                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                            setIsDraggingFile(false);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setIsDraggingFile(false);
+                          handleHandDataTransfer(e.dataTransfer, true);
+                        }}
+                        onPaste={(e) => {
+                          e.stopPropagation();
+                          if (handleHandDataTransfer(e.clipboardData, true)) {
+                            e.preventDefault();
+                          }
+                        }}
+                        className={`relative flex flex-col rounded-[24px] border border-dashed p-2.5 sm:p-3 text-center transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-berry ${
+                          isDraggingFile
+                            ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
+                            : uploadedHandUrl
+                              ? 'border-berry/40 bg-[#FAF7F3]'
+                              : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
+                        }`}
+                      >
+                        <div className="mb-1.5 flex items-center justify-between gap-1 px-0.5">
+                          <span className="text-[10.5px] sm:text-[11px] font-semibold text-stone-700 truncate">
+                            {uploadedHandUrl ? 'Your hand' : '2. Demo hand'}
+                          </span>
+                          {uploadedHandUrl && (
+                            <button
+                              type="button"
+                              onClick={handleResetHand}
+                              className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-stone-200 bg-white px-1.5 text-[10px] font-medium text-stone-600 hover:border-stone-300 hover:text-stone-900 cursor-pointer"
+                            >
+                              <RotateCcw className="size-2.5" strokeWidth={1.75} />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="relative aspect-[4/4.6] w-full overflow-hidden rounded-t-full rounded-b-[18px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F1EAE2_86%)] pt-1.5">
                           <img
-                            src={BARE_HAND_URL}
-                            alt="Clean bare hand ready to try nail designs"
+                            src={uploadedHandUrl || BARE_HAND_URL}
+                            alt={uploadedHandUrl ? 'Uploaded bare hand preview' : 'Clean demo hand ready to try nail designs'}
                             draggable={false}
-                            className="size-full object-contain object-bottom px-2 drop-shadow-[0_10px_18px_rgba(24,18,22,0.16)] select-none"
+                            className="size-full object-contain object-bottom px-1 drop-shadow-[0_8px_14px_rgba(24,18,22,0.16)] select-none"
                           />
+                          {uploadedHandUrl && (
+                            <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-berry text-white shadow-xs">
+                              <Check className="size-3" strokeWidth={2.75} />
+                            </span>
+                          )}
                           {isDraggingFile && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-white/85 text-sm font-semibold text-berry">
-                              Drop your hand photo
+                            <div className="absolute inset-0 flex items-center justify-center bg-white/90 text-xs font-semibold text-berry">
+                              Drop hand photo
                             </div>
                           )}
                         </div>
 
-                        <Link
-                          href="/free-tryon?sample=1"
-                          onClick={() => trackEvent('hero_sample_hand_clicked')}
-                          className="mt-5 inline-flex min-h-12 w-full max-w-[290px] items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white shadow-[0_12px_24px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-                        >
-                          <span>Try Demo Hand</span>
-                          <ArrowRight className="size-4" strokeWidth={2.2} />
-                        </Link>
-
-                        <div className="mt-3 flex items-center justify-center gap-2.5 text-xs font-semibold text-berry-dark">
+                        <div className="mt-2 flex min-h-6 items-center justify-center gap-1.5 text-[11px] font-semibold text-berry-dark">
                           <button
                             type="button"
                             disabled={isPreparingHand}
                             onClick={() => handInputRef.current?.click()}
-                            className="inline-flex items-center gap-1 whitespace-nowrap hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                            className="inline-flex items-center gap-0.5 whitespace-nowrap hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
                           >
-                            <UploadCloud className="size-3.5 shrink-0" strokeWidth={1.85} />
-                            <span>{isPreparingHand ? 'Checking…' : 'Upload my hand'}</span>
+                            <UploadCloud className="size-3 shrink-0" strokeWidth={1.9} />
+                            <span>{isPreparingHand ? 'Checking…' : 'Upload'}</span>
                           </button>
                           <span aria-hidden="true" className="text-stone-400">·</span>
                           <button
                             type="button"
                             disabled={isPreparingHand}
                             onClick={() => setCameraOpen(true)}
-                            className="inline-flex items-center gap-1 whitespace-nowrap hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                            className="inline-flex items-center gap-0.5 whitespace-nowrap hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
                           >
-                            <Camera className="size-3.5 shrink-0" strokeWidth={1.85} />
-                            <span>Snap my hand</span>
+                            <Camera className="size-3 shrink-0" strokeWidth={1.9} />
+                            <span>Snap</span>
                           </button>
                         </div>
-
-                        <p className="mt-2.5 text-[11px] font-medium text-stone-500 md:hidden">
-                          No card · No signup to try
-                        </p>
-
-                        {uploadError && (
-                          <p
-                            role="alert"
-                            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800"
-                          >
-                            {uploadError}
-                          </p>
-                        )}
                       </div>
+                    </div>
+
+                    {(() => {
+                      const params = new URLSearchParams();
+                      params.set(uploadedHandUrl ? 'hand' : 'sample', uploadedHandUrl ? 'ready' : '1');
+                      if (uploadedInspoUrl) params.set('inspo', 'ready');
+                      const ctaHref = `/free-tryon?${params.toString()}`;
+                      const ctaLabel = uploadedInspoUrl
+                        ? uploadedHandUrl
+                          ? 'Preview on My Hand'
+                          : 'Try This Inspo'
+                        : uploadedHandUrl
+                          ? 'Choose Nail Look'
+                          : 'Try Demo Hand';
+                      return (
+                        <div className="mt-3.5 text-center">
+                          <Link
+                            href={ctaHref}
+                            onClick={() =>
+                              trackEvent('hero_sample_hand_clicked', {
+                                has_inspo: Boolean(uploadedInspoUrl),
+                                has_hand: Boolean(uploadedHandUrl),
+                              })
+                            }
+                            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white shadow-[0_12px_24px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                          >
+                            <span>{ctaLabel}</span>
+                            <ArrowRight className="size-4" strokeWidth={2.2} />
+                          </Link>
+                          <p className="mt-2 text-[11px] font-medium text-stone-500 md:hidden">
+                            No card · No signup to try
+                          </p>
+                        </div>
+                      );
+                    })()}
+
+                    {uploadError && (
+                      <p
+                        role="alert"
+                        className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-center text-xs font-medium text-rose-800"
+                      >
+                        {uploadError}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -830,6 +995,19 @@ export function LandingSurface({
             const file = e.currentTarget.files?.[0];
             e.currentTarget.value = '';
             if (file) void handleHandFile(file);
+          }}
+        />
+
+        <input
+          ref={inspoInputRef}
+          type="file"
+          accept="image/*"
+          aria-label="Upload nail inspiration photo"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (file) void handleInspoFile(file);
           }}
         />
 

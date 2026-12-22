@@ -12,7 +12,7 @@ import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
 const DEFAULT_TITLE = 'Finglora | See any nail look on your hand before you book';
 const DEFAULT_DESCRIPTION =
-  'Try any manicure on your own hand, design custom shades and shapes in AI Studio, ask friends to vote, and share a brief with your nail tech.';
+  'Upload any existing Pinterest or Instagram nail photo and transfer that exact design onto your own hand photo in seconds. Customize shades and shapes in AI Studio, ask friends to vote, and share a brief with your nail tech.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   keywords: [
     'virtual nail try on',
+    'Pinterest nail try on',
+    'upload nail inspiration photo',
     'AI nail design',
     'manicure preview',
     'nail art try on',

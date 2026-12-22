@@ -2,13 +2,13 @@
 
 > Browser-based AI virtual nail try-on web app, AI Nail Studio, anonymous friend voting polls, and #FGL Design Passports for nail salon consultations. No app download required.
 
-Finglora lets manicure clients and nail technicians upload a bare-hand photo in Safari, Chrome, or desktop browsers and preview inspiration looks, custom polish shades, nail shapes, lengths, and finishes directly on the user's real skin tone before booking a salon appointment.
+Finglora lets manicure clients and nail technicians upload an existing Pinterest, Instagram, or camera-roll nail photo alongside a bare-hand photo in Safari, Chrome, or desktop browsers and transfer that exact manicure design, polish shade, shape, length, and finish directly onto the user's real hand before booking a salon appointment.
 
 ## Core Capabilities & Exact Limits
 - **Try-on method:** Static generative rendering onto an uploaded hand photo (not a live moving-hand AR camera overlay). Hands only; pedicure/toenail try-on is not supported.
 - **No download required:** Works directly in mobile and desktop browsers at https://finglora.com/free-tryon.
 - **Explore library:** 200 curated nail looks across 20 classic and editorial categories (including Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Chrome Metals, Ribbed Glass 3D, Aura Airbrush, Tortoiseshell, Celestial Botanical, Glazed, and Minimal).
-- **Custom inspiration import:** Upload any saved Instagram or Pinterest nail photo alongside a bare-hand photo (drag, drop, paste, or camera capture).
+- **Pinterest & Instagram design transfer:** Upload, drag, drop, or paste any existing Pinterest, Instagram, or saved manicure photo alongside your bare-hand photo to transfer that exact nail design, art, color, and finish directly onto your fingers.
 - **AI Studio customization:** Refine shape (`almond`, `coffin`, `oval`, `square`, `stiletto`), length (`short`, `medium`, `long`), finish (`glossy`, `matte`, `chrome`, `glitter`), and per-finger notes.
 - **Ask Friends polling:** Create a 1-tap A/B comparison link so friends vote anonymously without creating an account.
 - **Nail Design Passport (`#FGL`):** Shareable spec sheet summarizing the rendered hand preview and finger-by-finger specs to prevent salon miscommunication.

@@ -14,6 +14,8 @@ import {
   Send,
 } from 'lucide-react';
 import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { buildFaqSchema } from '@/lib/seo-schema';
 import { BARE_HAND_URL, SHOWCASE_LOOKS } from '@/lib/landing/showcase-looks';
 import {
   ensureGsapPlugins,
@@ -412,7 +414,7 @@ function VirtualTryOnShowcase() {
               <LacquerUnderline drawOnScroll className="mt-1.5 w-36 sm:w-44" />
             </div>
             <p className="hidden md:block text-sm sm:text-base leading-relaxed text-stone-600">
-              Pick any saved nail inspiration photo and preview the exact shade, length, and finish on real hands in seconds, before committing at the salon.
+              Upload any existing Pinterest or Instagram nail photo (or pick a curated look) and transfer that exact shade, nail art, length, and finish onto your real hand in seconds, before committing at the salon.
             </p>
           </div>
 
@@ -1584,6 +1586,10 @@ function ClosingBrandCta({
 
 const HOME_FAQS = [
   {
+    q: 'Can I upload a Pinterest or Instagram nail photo and transfer that exact design onto my hand?',
+    a: 'Yes. In Free Try-On or Upload Inspiration mode, upload, drag, or paste any existing Pinterest, Instagram, or camera-roll manicure photo alongside a photo of your own bare hand. Finglora extracts the exact polish colors, nail art details, finish, and silhouette and transfers that design onto your own fingers.',
+  },
+  {
     q: 'Do I need to download an iOS or Android app to use Finglora?',
     a: 'No. Finglora works directly in Safari, Chrome, and desktop browsers with zero download. Try 1 instant preview without signing up, then claim 3 free credits when you create an account.',
   },
@@ -1607,6 +1613,11 @@ function HomeQuickFactsSection() {
       aria-label="Finglora quick facts and guides"
       className="border-t border-stone-200/70 bg-[#FAF7F2]/60 py-10 sm:py-12"
     >
+      <JsonLd
+        data={buildFaqSchema(
+          HOME_FAQS.map((item) => ({ question: item.q, answer: item.a }))
+        )}
+      />
       <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-16">
         <div className="mx-auto max-w-4xl grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="lg:col-span-5 space-y-2.5">
@@ -1618,6 +1629,9 @@ function HomeQuickFactsSection() {
               Built for browser speed with transparent credit packs, static hand-photo realism, and visual salon briefs.
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-2 text-xs font-medium text-stone-700">
+              <Link href="/guides/browser-nail-try-on-pinterest-to-hand" className="underline underline-offset-2 hover:text-berry">
+                Pinterest-to-Hand Guide
+              </Link>
               <Link href="/compare/best-web-nail-try-on-no-app" className="underline underline-offset-2 hover:text-berry">
                 Web Try-On Comparison (2026)
               </Link>

@@ -59,18 +59,36 @@ export function FreeTryOn() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
+      let hasInitialHand = false;
+      let hasInitialInspo = false;
+
       if (params.get('sample') === '1') {
         setHand(preparePhoto(BARE_HAND_URL, 'Sample bare hand'));
+        hasInitialHand = true;
       }
+
+      const owner = localStorage.getItem('finglora_session_owner_id');
+      const isGuestOwner = !owner || owner === 'guest';
+
       const storedHand =
         localStorage.getItem('finglora_custom_hand_photo') ||
         localStorage.getItem('finglora_user_hand_photo');
-      const owner = localStorage.getItem('finglora_session_owner_id');
-      if (storedHand && (!owner || owner === 'guest')) {
+      if (storedHand && isGuestOwner) {
         setSavedHand(storedHand);
         if (params.get('hand') === 'ready') {
           setHand(preparePhoto(storedHand, 'Your hand'));
+          hasInitialHand = true;
         }
+      }
+
+      const storedInspo = localStorage.getItem('finglora_guest_inspo_photo');
+      if (storedInspo && isGuestOwner && params.get('inspo') === 'ready') {
+        setInspo(preparePhoto(storedInspo, 'Uploaded nail look'));
+        hasInitialInspo = true;
+      }
+
+      if (hasInitialHand && hasInitialInspo) {
+        setStep(2);
       }
     } catch {}
     const urls = objectUrls.current;
