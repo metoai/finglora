@@ -738,7 +738,7 @@ export function TryOnView({
               {hasActiveInspo && !synthesizedHandUrl ? (
                 creditSnapshot.isGuest && creditSnapshot.credits > 0 ? (
                   <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-[#E0246A] text-[10px] font-semibold">
-                    1 Free Guest Try-On
+                    {creditSnapshot.credits} Free Guest {creditSnapshot.credits === 1 ? 'Try-On' : 'Try-Ons'}
                   </span>
                 ) : (
                   <h2 className="text-sm font-semibold text-stone-900">Preview Your Look</h2>
