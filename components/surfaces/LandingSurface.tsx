@@ -867,14 +867,14 @@ export function LandingSurface({
                             {activeInspoUrl && (
                               <img
                                 src={activeInspoUrl}
-                                alt=""
+                                alt={activeInspoLabel ? `${activeInspoLabel} inspiration preview` : 'Selected nail inspiration preview'}
                                 className="size-20 sm:size-24 rounded-2xl border border-stone-200 bg-white object-cover shadow-xs"
                               />
                             )}
                             <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-berry" />
                             <img
                               src={uploadedHandUrl || BARE_HAND_URL}
-                              alt=""
+                              alt={uploadedHandUrl ? 'Uploaded bare hand photo' : 'Demo hand photo'}
                               className="size-20 sm:size-24 rounded-2xl border border-stone-200 bg-white object-contain p-1 shadow-xs"
                             />
                           </div>

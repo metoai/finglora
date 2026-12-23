@@ -9,7 +9,7 @@ import { getStyleMeta } from '@/lib/server/public-styles';
 import { buildBreadcrumbSchema } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
-const PAGE_TITLE = 'Explore 200+ Virtual Nail Styles & Categories (2026) | Finglora';
+const PAGE_TITLE = '200+ Virtual Nail Styles & Categories | Finglora';
 const PAGE_DESCRIPTION =
   'Browse 20 nail art collections—Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Chrome, and more—and preview any look on your hand free in browser.';
 

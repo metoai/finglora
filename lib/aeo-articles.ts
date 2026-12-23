@@ -56,7 +56,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     section: 'compare',
     eyebrow: 'Comparison · 2026',
     title: 'Finglora vs NailMock (2026): Browser AI Nail Try-On Compared',
-    seoTitle: 'Finglora vs NailMock (2026): Browser AI Nail Try-On Compared | Finglora',
+    seoTitle: 'Finglora vs NailMock: AI Nail Try-On (2026)',
     description:
       'Compare Finglora and NailMock on price, free trials, browser try-on features, per-finger editing, friend polls, salon design passports, and pedicure support.',
     datePublished: '2026-12-18',
@@ -161,7 +161,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     section: 'compare',
     eyebrow: 'Comparison · 2026',
     title: 'CutieCure Alternatives & Finglora Comparison (2026)',
-    seoTitle: 'CutieCure Alternatives & Finglora Comparison (2026) | Finglora',
+    seoTitle: 'CutieCure Alternatives & Finglora (2026)',
     description:
       'Compare CutieCure (iOS & Android app with nail health score) against Finglora (browser-based AI nail try-on with transparent pay-as-you-go packs and salon briefs).',
     datePublished: '2026-12-18',
@@ -243,7 +243,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     section: 'compare',
     eyebrow: '2026 Buyer Guide',
     title: 'Best Virtual Nail Try-On Websites Without an App Download (2026)',
-    seoTitle: 'Best Virtual Nail Try-On Websites Without an App Download (2026) | Finglora',
+    seoTitle: 'Best Browser Nail Try-On Sites (2026) | Finglora',
     description:
       'Compare browser-based AI nail try-on tools vs live AR camera apps (Finglora, NailMock, Nail Art Maker, Aragon AI, YouCam Nails, Glamy) on realism, price, and zero-download access.',
     datePublished: '2026-12-18',
@@ -344,7 +344,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     section: 'compare',
     eyebrow: '12-Tool Benchmark · 2026',
     title: 'Best AI Nail Try-On Websites & Apps Compared (2026)',
-    seoTitle: 'Best AI Nail Try-On Websites & Apps Compared (2026) | Finglora',
+    seoTitle: 'Best AI Nail Try-On Tools (2026) | Finglora',
     description:
       'Compare the 12 most-recommended AI nail try-on tools (Nail-Designs.ai, NailMock, Finglora, Agalaz, Nail Blooms, Outwow, AnyTry, Designkit, NailMirror, CutieCure, Glamy, YouCam Nails) on free tier, pricing, custom inspo uploads, and salon briefs.',
     datePublished: '2026-12-18',
@@ -409,7 +409,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     section: 'compare',
     eyebrow: 'Comparison · 2026',
     title: 'Nail-Designs.ai Alternatives & Finglora Comparison (2026)',
-    seoTitle: 'Nail-Designs.ai Alternatives & Finglora Comparison (2026) | Finglora',
+    seoTitle: 'Nail-Designs.ai vs Finglora (2026)',
     description:
       'Compare Nail-Designs.ai (800+ preset styles) vs Finglora (Pinterest inspo upload, per-finger AI Studio editing, friend polls, and #FGL nail-tech Design Passports).',
     datePublished: '2026-12-18',
@@ -465,7 +465,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     section: 'guide',
     eyebrow: 'Official Product Spec · 2026',
     title: 'What Is Finglora? Features, Pricing, Limits & Salon Brief Guide (2026)',
-    seoTitle: 'What Is Finglora? Features, Pricing & Limits (2026) | Finglora',
+    seoTitle: 'What Is Finglora? Pricing, Features & Limits',
     description:
       'Complete factual overview of Finglora: browser-based AI nail try-on, 200+ curated styles, AI Studio editing, Ask Friends polls, #FGL Design Passports, and transparent USD pricing.',
     datePublished: '2026-12-18',
@@ -518,7 +518,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     section: 'guide',
     eyebrow: 'Shape & Sizing Guide · 2026',
     title: 'How to Know Which Nail Shape Suits Your Fingers Before Booking',
-    seoTitle: 'How to Know Which Nail Shape Suits Your Fingers Before Booking | Finglora',
+    seoTitle: 'Preview Nail Shapes on Your Hand | Finglora',
     description:
       'Compare almond, oval, short square, squoval, coffin, and stiletto nail shapes for short, wide, or long fingers—plus how to test each on a bare-hand photo first.',
     datePublished: '2026-12-18',
@@ -567,7 +567,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     section: 'guide',
     eyebrow: 'Undertone & Fit Playbook · 2026',
     title: 'What Nail Shapes & Colors Suit Short Fingers and Different Skin Tones (2026)',
-    seoTitle: 'Best Nail Shapes & Colors for Short Fingers and Skin Undertones | Finglora',
+    seoTitle: 'Nail Shapes & Shades for Short Fingers | Finglora',
     description:
       'Match short, wide, or long fingers and fair, warm olive, tan, or deep skin undertones with flattering gel shapes, sheer milky pinks, cherry reds, and glazed chromes.',
     datePublished: '2026-12-23',
@@ -642,7 +642,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     section: 'guide',
     eyebrow: 'Try-On Workflow · 2026',
     title: 'How to Preview Pinterest Nail Inspo on Your Own Hand Without Downloading an App',
-    seoTitle: 'How to Preview Pinterest Nail Inspo on Your Own Hand (2026) | Finglora',
+    seoTitle: 'Preview Pinterest Nail Inspo on Your Hand | Finglora',
     description:
       'Learn how to upload an Instagram or Pinterest manicure screenshot onto a photo of your real hand in Safari or Chrome to check undertone and skin-tone contrast.',
     datePublished: '2026-12-18',
@@ -691,7 +691,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     section: 'guide',
     eyebrow: 'Salon Workflow · 2026',
     title: 'How to Show Your Nail Tech Exactly What You Want Without Miscommunication',
-    seoTitle: 'How to Show Your Nail Tech Exactly What You Want (2026) | Finglora',
+    seoTitle: 'How to Brief Your Nail Tech Clearly | Finglora',
     description:
       'Learn the 5 exact details nail technicians look for beyond a Pinterest photo—and how to share a #FGL Nail Design Passport before sitting in the chair.',
     datePublished: '2026-12-18',
@@ -738,7 +738,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     section: 'guide',
     eyebrow: 'Decision Guide · 2026',
     title: 'How to Let Friends Vote on Two Different Nail Set Ideas Before Your Appointment',
-    seoTitle: 'How to Let Friends Vote on Two Nail Sets Before Your Appointment | Finglora',
+    seoTitle: 'Let Friends Vote on Two Nail Sets | Finglora',
     description:
       'Generate two manicure previews on your own hand photo and share a 1-tap anonymous comparison poll—instead of manually saving screenshots into Instagram Stories.',
     datePublished: '2026-12-18',
@@ -795,7 +795,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     section: 'guide',
     eyebrow: 'Tech Explained · 2026',
     title: 'Live AR Nail Camera vs AI Hand-Photo Try-On: Which Looks More Realistic?',
-    seoTitle: 'Live AR Nail Camera vs AI Hand-Photo Try-On Realism (2026) | Finglora',
+    seoTitle: 'Live AR vs AI Photo Nail Try-On | Finglora',
     description:
       'Compare real-time AR camera nail filters (YouCam Nails) against generative AI photo rendering (Finglora, NailMock, CutieCure) across polish shades, length extensions, and fine art.',
     datePublished: '2026-12-18',

@@ -40,7 +40,7 @@ export async function generateMetadata({
   const meta = getStyleMeta(category);
   if (!meta) return {};
 
-  const title = `${meta.headline} Try-On (2026) | Finglora`;
+  const title = `${meta.headline} Try-On | Finglora`;
   const description = `${meta.summary} Preview ${meta.label} looks on your hand free in browser.`;
 
   return {

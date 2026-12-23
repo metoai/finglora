@@ -10,7 +10,7 @@ import {
 } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
-const DEFAULT_TITLE = 'Finglora | See any nail look on your hand before you book';
+const DEFAULT_TITLE = 'Finglora | Try nail looks on your hand before booking';
 const DEFAULT_DESCRIPTION =
   'Upload any Pinterest or Instagram nail photo and preview that exact shade, shape, and finish on your real hand photo in seconds before you book.';
 

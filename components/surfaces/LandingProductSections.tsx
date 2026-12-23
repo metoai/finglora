@@ -335,11 +335,7 @@ function VirtualTryOnShowcase({ onTryOnClick }: { onTryOnClick?: () => void }) {
                     <img
                       key={look.id}
                       src={look.tryOnUrl}
-                      alt={
-                        viewMode === 'after' && idx === selectedIdx
-                          ? `${look.name} previewed on bare hand`
-                          : ''
-                      }
+                      alt={`${look.name} previewed on bare hand`}
                       aria-hidden={viewMode !== 'after' || idx !== selectedIdx}
                       className={`absolute inset-0 size-full object-contain object-bottom px-4 pt-5 drop-shadow-[0_18px_28px_rgba(24,18,22,0.2)] transition-opacity duration-450 ease-out select-none ${
                         viewMode === 'after' && idx === selectedIdx ? 'opacity-100' : 'opacity-0'
@@ -734,11 +730,7 @@ function AiStudioShowcase({ onOpenStudio }: { onOpenStudio?: () => void }) {
                       <img
                         key={turn.id}
                         src={turn.imageUrl}
-                        alt={
-                          idx === activeIdx
-                            ? `${turn.name} previewed live in AI Studio`
-                            : ''
-                        }
+                        alt={`${turn.name} previewed live in AI Studio`}
                         aria-hidden={idx !== activeIdx}
                         className={`absolute inset-0 size-full object-contain object-bottom px-4 pt-5 drop-shadow-[0_18px_28px_rgba(24,18,22,0.2)] transition-opacity duration-500 ease-out select-none ${
                           idx === activeIdx ? 'opacity-100' : 'opacity-0'
@@ -1333,7 +1325,7 @@ function NailTechBriefShowcase({ onOpenPassport }: { onOpenPassport?: () => void
                       <img
                         key={item.id}
                         src={item.tryOnUrl}
-                        alt={idx === presetIdx ? `${item.name} reference preview for nail technician` : ''}
+                        alt={`${item.name} reference preview for nail technician`}
                         aria-hidden={idx !== presetIdx}
                         className={`absolute inset-0 size-full object-contain object-bottom px-3 pt-4 drop-shadow-[0_14px_22px_rgba(24,18,22,0.2)] transition-opacity duration-350 ease-out ${
                           idx === presetIdx ? 'opacity-100' : 'opacity-0'

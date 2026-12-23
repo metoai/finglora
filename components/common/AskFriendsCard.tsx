@@ -24,7 +24,7 @@ export function AskFriendsCard({
             key={index}
             className={`relative block h-12 w-8 shrink-0 overflow-hidden rounded-lg border-2 border-white bg-berry-soft shadow-sm sm:h-14 sm:w-10 ${index === 0 ? '-rotate-6' : '-ml-1 rotate-6'}`}
           >
-            <img src={photo} alt="" width={40} height={56} loading="lazy" className="size-full object-cover" />
+            <img src={photo} alt={`Nail look option ${index === 0 ? 'A' : 'B'}`} width={40} height={56} loading="lazy" className="size-full object-cover" />
             <span className="absolute bottom-0.5 left-0.5 grid size-3.5 place-items-center rounded-full bg-white text-[8px] font-bold text-berry-dark">
               {index === 0 ? 'A' : 'B'}
             </span>

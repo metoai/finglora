@@ -342,7 +342,11 @@ export function FreeTryOn() {
               {hand && (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-berry/20 bg-berry-soft/60 px-3 py-2 text-xs font-medium text-berry-dark">
                   <span className="inline-flex items-center gap-2 truncate">
-                    <img src={hand.url} alt="" className="size-8 shrink-0 rounded-md object-cover" />
+                    <img
+                      src={hand.url}
+                      alt={hand.url === BARE_HAND_URL ? 'Demo bare hand preview' : 'Uploaded hand photo'}
+                      className="size-8 shrink-0 rounded-md object-cover"
+                    />
                     {hand.url === BARE_HAND_URL ? 'Demo hand ready — pick any trend look' : 'Your hand ready — pick any look'}
                   </span>
                   <button
@@ -378,7 +382,7 @@ export function FreeTryOn() {
               </div>
               {inspo?.title === 'Uploaded nail look' && (
                 <div className="flex items-center gap-2 rounded-xl bg-berry-soft p-2 text-sm font-semibold text-berry-dark">
-                  <img src={inspo.url} alt="" className="size-11 rounded-lg object-cover" /> Uploaded nail look
+                  <img src={inspo.url} alt="Uploaded nail inspiration preview" className="size-11 rounded-lg object-cover" /> Uploaded nail look
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2.5" aria-label="Trending inspiration">
@@ -445,7 +449,7 @@ export function FreeTryOn() {
                 <span className="flex items-center gap-3 min-w-0">
                   <img
                     src={BARE_HAND_URL}
-                    alt=""
+                    alt="Demo bare hand preview"
                     className="size-11 shrink-0 rounded-xl bg-stone-100 object-contain p-0.5"
                   />
                   <span className="min-w-0">
@@ -476,7 +480,7 @@ export function FreeTryOn() {
                   ({ photo, stepIndex, actionLabel }) =>
                     photo && (
                       <figure key={stepIndex} className="min-w-0 overflow-hidden rounded-xl bg-stone-50">
-                        <img src={photo.url} alt="" className="aspect-[4/5] w-full object-cover" />
+                        <img src={photo.url} alt={photo.title} className="aspect-[4/5] w-full object-cover" />
                         <figcaption className="flex items-center justify-between gap-1.5 px-2.5 py-2 text-xs font-semibold">
                           <span className="truncate text-stone-900">{photo.title}</span>
                           <button

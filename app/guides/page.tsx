@@ -3,7 +3,7 @@ import { EditorialHubShell } from '@/components/seo/EditorialHubShell';
 import { COMPARE_ARTICLES, GUIDE_ARTICLES } from '@/lib/aeo-articles';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
-const PAGE_TITLE = 'Nail Try-On, Shape & Salon Brief Guides (2026) | Finglora';
+const PAGE_TITLE = 'Nail Try-On, Shape & Salon Guides | Finglora';
 const PAGE_DESCRIPTION =
   'Practical guides on choosing nail shapes for your fingers, testing Pinterest inspo in your browser, and building a clear spec brief for your nail technician.';
 

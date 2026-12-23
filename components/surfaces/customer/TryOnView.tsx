@@ -1039,7 +1039,8 @@ export function TryOnView({
                 <>
                   <img
                     src={handSourceImageUrl}
-                    alt={tryOnView === 'after' && synthesizedHandUrl ? '' : 'Bare hand'}
+                    alt="Bare hand"
+                    aria-hidden={tryOnView === 'after' && Boolean(synthesizedHandUrl)}
                     onClick={() => setIsZoomOpen(true)}
                     className={`absolute inset-0 h-full w-full cursor-pointer ${hasActiveInspo || synthesizedHandUrl ? 'object-contain' : 'object-cover'}`}
                   />
@@ -1067,7 +1068,7 @@ export function TryOnView({
                               onClick={() => setIsZoomOpen(true)}
                               className="pointer-events-auto relative size-12 shrink-0 overflow-hidden rounded-xl border border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-300"
                             >
-                              <img src={effectiveInspoUrl} alt="" className="h-full w-full object-cover" />
+                              <img src={effectiveInspoUrl} alt="Selected nail inspiration" className="h-full w-full object-cover" />
                               {applyStep === 'applying' && (
                                 <span aria-hidden="true" className="tryon-polish-shine pointer-events-none absolute -inset-y-2 left-0 w-2.5 bg-white/70 opacity-0 blur-[2px]" />
                               )}
