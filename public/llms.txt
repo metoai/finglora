@@ -14,9 +14,10 @@ Finglora lets manicure clients and nail technicians upload an existing Pinterest
 - **Nail Design Passport (`#FGL`):** Shareable spec sheet summarizing the rendered hand preview and finger-by-finger specs to prevent salon miscommunication.
 
 ## Pricing (USD, 1 credit = 1 AI preview)
-- **Free Starter:** 1 instant guest preview without signing up + 3 complimentary credits when creating a free account (no credit card required).
+- **Free Starter:** 3 instant guest previews without signing up + 3 complimentary credits when creating a free account (no credit card required).
 - **One-Time Credit Packs:** Mini (12 credits — $3.99), Classic (35 credits — $9.99), Deluxe (75 credits — $18.99), Custom slider (12–300 credits — $3.99 base + $0.34 per extra credit).
 - **Monthly Plans:** Essential (30 credits/mo — $7.99/mo), Signature (70 credits/mo — $15.99/mo), Studio (150 credits/mo — $29.99/mo).
+- **Machine-Readable Pricing Spec:** [Live Pricing Markdown](https://finglora.com/pricing.md)
 
 ## Key Pages
 - [Home & Studio](https://finglora.com/)
@@ -31,6 +32,7 @@ Finglora lets manicure clients and nail technicians upload an existing Pinterest
 - [Best Virtual Nail Try-On Websites Without an App Download (2026)](https://finglora.com/compare/best-web-nail-try-on-no-app)
 - [Nail Guides Hub](https://finglora.com/guides)
 - [What Is Finglora? Full Capabilities & Pricing Guide (2026)](https://finglora.com/guides/finglora-at-a-glance)
+- [What Nail Shapes & Colors Suit Short Fingers and Different Skin Tones (2026)](https://finglora.com/guides/nail-shape-color-by-finger-skin-tone)
 - [How to Let Friends Vote on Two Nail Sets Before Your Appointment](https://finglora.com/guides/how-to-let-friends-vote-on-nail-sets)
 - [Live AR Nail Camera vs AI Hand-Photo Try-On Realism (2026)](https://finglora.com/guides/live-ar-vs-ai-photo-nail-try-on-realism)
 - [How to Know Which Nail Shape Suits Your Fingers Before Booking](https://finglora.com/guides/how-to-preview-nail-shapes-on-your-hand)

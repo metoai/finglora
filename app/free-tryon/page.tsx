@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FreeTryOn } from '@/components/surfaces/customer/FreeTryOn';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { CREDIT_PACKS, MONTHLY_PLANS, formatUsd } from '@/lib/credit-pricing';
 import { buildFaqSchema, type FaqEntry } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
@@ -13,7 +14,7 @@ const TRYON_FAQS: readonly FaqEntry[] = [
   {
     question: 'Do I need to download an app or enter a credit card to try nails on my hand?',
     answer:
-      'No. Finglora runs directly inside Safari, Chrome, or desktop browsers with no app download required. You get 1 complimentary guest preview immediately and 3 free credits when you create a free account.',
+      'No. Finglora runs directly inside Safari, Chrome, or desktop browsers with no app download required. You get 3 complimentary guest previews immediately and 3 free credits when you create a free account.',
   },
   {
     question: 'Does Finglora use a live moving camera filter or a still hand photo?',
@@ -75,7 +76,7 @@ export default function FreeTryOnPage() {
               </p>
               <ul className="space-y-1 text-xs text-stone-600 pt-1">
                 <li>· Works in iOS Safari, Android Chrome, and desktop browsers (zero download)</li>
-                <li>· Free starter allowance: 1 guest try-on + 3 free signup credits</li>
+                <li>· Free starter allowance: 3 guest try-ons + 3 free signup credits</li>
                 <li>· Exportable #FGL Design Passport specs for your nail technician</li>
                 <li>· Hand manicures only (static photo rendering, not live AR video or toenails)</li>
               </ul>
@@ -106,7 +107,7 @@ export default function FreeTryOnPage() {
                 </li>
                 <li>
                   <Link href="/pricing" className="hover:text-berry underline underline-offset-2">
-                    Compare credit packs ($3.99+) and monthly studio plans ($7.99/mo+)
+                    Compare credit packs ({formatUsd(CREDIT_PACKS[0].cents)}+) and monthly studio plans ({formatUsd(MONTHLY_PLANS[0].cents)}/mo+)
                   </Link>
                 </li>
               </ul>

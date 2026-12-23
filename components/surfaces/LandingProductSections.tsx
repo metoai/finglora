@@ -103,7 +103,7 @@ const AI_STUDIO_TURNS: AutonomousStudioTurn[] = [
   },
 ];
 
-function VirtualTryOnShowcase() {
+function VirtualTryOnShowcase({ onTryOnClick }: { onTryOnClick?: () => void }) {
   const sectionRef = useRef<HTMLElement>(null);
   const sweepRef = useRef<HTMLDivElement>(null);
   const sparkRef = useRef<HTMLDivElement>(null);
@@ -419,13 +419,24 @@ function VirtualTryOnShowcase() {
           </div>
 
           <div className="hidden md:block">
-            <Link
-              href="/free-tryon"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-berry px-5 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-            >
-              Try It on Your Hand
-              <ArrowRight className="size-4" strokeWidth={1.75} />
-            </Link>
+            {onTryOnClick ? (
+              <button
+                type="button"
+                onClick={onTryOnClick}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-berry px-5 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+              >
+                Try It on Your Hand
+                <ArrowRight className="size-4" strokeWidth={1.75} />
+              </button>
+            ) : (
+              <Link
+                href="/free-tryon"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-berry px-5 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+              >
+                Try It on Your Hand
+                <ArrowRight className="size-4" strokeWidth={1.75} />
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -1457,9 +1468,11 @@ function NailTechBriefShowcase({ onOpenPassport }: { onOpenPassport?: () => void
 }
 
 function ClosingBrandCta({
+  onTryOnClick,
   onSignInClick,
   onSignUpClick,
 }: {
+  onTryOnClick?: () => void;
   onSignInClick?: () => void;
   onSignUpClick?: () => void;
 }) {
@@ -1552,17 +1565,28 @@ function ClosingBrandCta({
             </div>
 
             <p className="max-w-xl text-xs sm:text-[15px] leading-relaxed text-stone-600">
-              Start with 1 instant guest preview, then unlock 3 free try-on credits and save your hand profile when you create a free account.
+              Start with 3 instant guest previews, then unlock 3 free try-on credits and save your hand profile when you create a free account.
             </p>
 
             <div className="flex w-full flex-col items-stretch justify-center gap-2.5 pt-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-              <Link
-                href="/free-tryon"
-                className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-berry px-6 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
-              >
-                Try On My Hand Free
-                <ArrowRight className="size-4" strokeWidth={1.75} />
-              </Link>
+              {onTryOnClick ? (
+                <button
+                  type="button"
+                  onClick={onTryOnClick}
+                  className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-berry px-6 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+                >
+                  Try On My Hand Free
+                  <ArrowRight className="size-4" strokeWidth={1.75} />
+                </button>
+              ) : (
+                <Link
+                  href="/free-tryon"
+                  className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-berry px-6 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                >
+                  Try On My Hand Free
+                  <ArrowRight className="size-4" strokeWidth={1.75} />
+                </Link>
+              )}
               {(onSignUpClick || onSignInClick) && (
                 <button
                   type="button"
@@ -1591,7 +1615,7 @@ const HOME_FAQS = [
   },
   {
     q: 'Do I need to download an iOS or Android app to use Finglora?',
-    a: 'No. Finglora works directly in Safari, Chrome, and desktop browsers with zero download. Try 1 instant preview without signing up, then claim 3 free credits when you create an account.',
+    a: 'No. Finglora works directly in Safari, Chrome, and desktop browsers with zero download. Try 3 instant previews without signing up, then claim 3 free credits when you create an account.',
   },
   {
     q: 'How is Finglora different from live AR nail cameras or NailMock?',
@@ -1629,6 +1653,21 @@ function HomeQuickFactsSection() {
               Built for browser speed with transparent credit packs, static hand-photo realism, and visual salon briefs.
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-2 text-xs font-medium text-stone-700">
+              <Link href="/styles" className="underline underline-offset-2 hover:text-berry">
+                All 20 Nail Styles
+              </Link>
+              <Link href="/styles/glazed" className="underline underline-offset-2 hover:text-berry">
+                Glazed Donut Nails
+              </Link>
+              <Link href="/styles/velvet-cat-eye" className="underline underline-offset-2 hover:text-berry">
+                Velvet Cat-Eye Nails
+              </Link>
+              <Link href="/styles/quiet-luxury-soap" className="underline underline-offset-2 hover:text-berry">
+                Quiet Luxury Soap Nails
+              </Link>
+              <Link href="/styles/modern-micro-french" className="underline underline-offset-2 hover:text-berry">
+                Micro French Tips
+              </Link>
               <Link href="/guides/browser-nail-try-on-pinterest-to-hand" className="underline underline-offset-2 hover:text-berry">
                 Pinterest-to-Hand Guide
               </Link>
@@ -1667,12 +1706,14 @@ function HomeQuickFactsSection() {
 }
 
 export function LandingProductSections({
+  onTryOnClick,
   onSignInClick,
   onSignUpClick,
   onOpenStudio,
   onOpenAskFriends,
   onOpenPassport,
 }: {
+  onTryOnClick?: () => void;
   onSignInClick?: () => void;
   onSignUpClick?: () => void;
   onOpenStudio?: () => void;
@@ -1681,11 +1722,15 @@ export function LandingProductSections({
 }) {
   return (
     <div className="bg-white text-[#181216]">
-      <VirtualTryOnShowcase />
+      <VirtualTryOnShowcase onTryOnClick={onTryOnClick} />
       <AiStudioShowcase onOpenStudio={onOpenStudio} />
       <AskFriendsShowcase onOpenAskFriends={onOpenAskFriends} />
       <NailTechBriefShowcase onOpenPassport={onOpenPassport} />
-      <ClosingBrandCta onSignInClick={onSignInClick} onSignUpClick={onSignUpClick} />
+      <ClosingBrandCta
+        onTryOnClick={onTryOnClick}
+        onSignInClick={onSignInClick}
+        onSignUpClick={onSignUpClick}
+      />
       <HomeQuickFactsSection />
     </div>
   );

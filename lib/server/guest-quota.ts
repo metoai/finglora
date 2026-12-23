@@ -1,8 +1,9 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
+import { GUEST_FREE_CREDITS } from '@/lib/credit-pricing';
 
 export const GUEST_TRYON_COOKIE_NAME = 'fgl_guest_tryon';
-export const MAX_GUEST_FREE_TRYONS = 1;
+export const MAX_GUEST_FREE_TRYONS = GUEST_FREE_CREDITS;
 const GUEST_COOKIE_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
 
 const EPHEMERAL_GUEST_SECRET = crypto.randomBytes(32).toString('hex');

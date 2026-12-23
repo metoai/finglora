@@ -10,16 +10,27 @@ import {
   ArrowUp,
   Camera,
   Check,
+  Download,
   ImagePlus,
+  LayoutGrid,
   RotateCcw,
   UploadCloud,
 } from 'lucide-react';
 import type { ExploreDesignSet, Finger } from '@/types/nail';
 import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
 import { HandCameraCaptureModal } from '@/components/common/HandCameraCaptureModal';
+import { UpgradePromptModal } from '@/components/common/UpgradePromptModal';
 import { validateHandImageFile } from '@/components/common/HandPhotoGuidance';
 import { IMAGE_ONLY_ERROR, extractImageFileFromDataTransfer, validateImageUploadFile } from '@/lib/imageUpload';
-import { BARE_HAND_URL } from '@/lib/landing/showcase-looks';
+import { BARE_HAND_URL, FREE_TRYON_TREND_LOOKS } from '@/lib/landing/showcase-looks';
+import { FREE_SIGNUP_CREDITS, getUserCreditStatus } from '@/lib/services/credits';
+import {
+  APPLY_MESSAGES,
+  executeFreeTryOn,
+  prepareTryOnPhoto,
+  type TryOnExecutionResult,
+} from '@/lib/services/free-tryon-runner';
+import { preloadManicureVerification } from '@/lib/services/manicure-request';
 import { prepareVisionImagePayload } from '@/lib/services/tryon-cache';
 import { trackEvent } from '@/lib/analytics/track';
 import { BrandLogoCursor } from '@/components/landing/BrandLogoCursor';
@@ -30,6 +41,13 @@ import {
   LacquerUnderline,
 } from './EditorialBox';
 import { LandingProductSections } from './LandingProductSections';
+
+const TREND_SHORT_TITLES: Record<string, string> = {
+  'velvet-cateye-dots': 'Cat-Eye Dots',
+  'jelly-plaid': 'Jelly Plaid',
+  'molten-3d-chrome': '3D Chrome',
+  'oxblood-starburst': 'Starburst',
+};
 
 const DESKTOP_SECTION_LINKS = [
   { id: 'top', label: 'Home', mobileLabel: 'Home' },
@@ -69,18 +87,78 @@ export function LandingSurface({
   const foldArrowIconRef = useRef<HTMLSpanElement | null>(null);
   const handInputRef = useRef<HTMLInputElement | null>(null);
   const inspoInputRef = useRef<HTMLInputElement | null>(null);
+  const inspoSlotRef = useRef<HTMLDivElement | null>(null);
+  const handSlotRef = useRef<HTMLDivElement | null>(null);
+  const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const inflightApplyRef = useRef<AbortController | null>(null);
+  const promptShownRef = useRef(false);
+  const highlightTimerRef = useRef<number | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const inspoObjectUrlRef = useRef<string | null>(null);
 
   const [uploadedHandUrl, setUploadedHandUrl] = useState<string | null>(null);
   const [uploadedInspoUrl, setUploadedInspoUrl] = useState<string | null>(null);
+  const [selectedTrendId, setSelectedTrendId] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isDraggingInspo, setIsDraggingInspo] = useState(false);
   const [isPreparingHand, setIsPreparingHand] = useState(false);
   const [isPreparingInspo, setIsPreparingInspo] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [studioHint, setStudioHint] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [activeNavId, setActiveNavId] = useState<string>('top');
+  const [applying, setApplying] = useState(false);
+  const [messageIndex, setMessageIndex] = useState(0);
+  const [tryOnUsed, setTryOnUsed] = useState(false);
+  const [tryOnResult, setTryOnResult] = useState<TryOnExecutionResult | null>(null);
+  const [upgradePromptOpen, setUpgradePromptOpen] = useState(false);
+  const [inspoPromptHighlight, setInspoPromptHighlight] = useState(false);
+  const [handPromptHighlight, setHandPromptHighlight] = useState(false);
+
+  const selectedTrendLook =
+    FREE_TRYON_TREND_LOOKS.find((look) => look.id === selectedTrendId) ?? null;
+  const activeInspoUrl = uploadedInspoUrl || selectedTrendLook?.inspoUrl || null;
+  const activeInspoLabel = uploadedInspoUrl
+    ? 'Uploaded look'
+    : selectedTrendLook?.title || '';
+  const matchedDemoLook = !uploadedHandUrl && selectedTrendLook ? selectedTrendLook : null;
+
+  useEffect(() => {
+    if (!applying) return;
+    const intervalMs = matchedDemoLook ? 850 : 3000;
+    const timer = window.setInterval(
+      () => setMessageIndex((index) => (index + 1) % APPLY_MESSAGES.length),
+      intervalMs
+    );
+    return () => window.clearInterval(timer);
+  }, [applying, matchedDemoLook]);
+
+  useEffect(() => {
+    if (activeInspoUrl && !matchedDemoLook && getUserCreditStatus().isGuest) {
+      preloadManicureVerification();
+    }
+  }, [activeInspoUrl, matchedDemoLook]);
+
+  useEffect(() => {
+    if (
+      !tryOnResult ||
+      !tryOnResult.guest ||
+      tryOnResult.isSamplePreview ||
+      promptShownRef.current
+    ) {
+      return;
+    }
+    promptShownRef.current = true;
+    const timer = window.setTimeout(() => setUpgradePromptOpen(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [tryOnResult]);
+
+  useEffect(() => {
+    return () => {
+      inflightApplyRef.current?.abort();
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
 
   const handleOpenStudio = () => {
     if (onOpenStudio) {
@@ -253,8 +331,11 @@ export function LandingSurface({
     }
     objectUrlRef.current = ownedObjectUrl ?? null;
     setUploadedHandUrl(sourceUrl);
+    setTryOnResult(null);
+    setHandPromptHighlight(false);
     setCameraOpen(false);
     setUploadError('');
+    setStudioHint('');
 
     try {
       const prepared = await prepareVisionImagePayload(sourceUrl, 1280, 0.9);
@@ -274,6 +355,7 @@ export function LandingSurface({
   const handleHandFile = async (file: File) => {
     setIsPreparingHand(true);
     setUploadError('');
+    setStudioHint('');
     try {
       const validation = await validateHandImageFile(file);
       if (!validation.valid) {
@@ -306,7 +388,7 @@ export function LandingSurface({
 
   useEffect(() => {
     const handleWindowPaste = (e: ClipboardEvent) => {
-      if (cameraOpen || isPreparingHand) return;
+      if (cameraOpen || isPreparingHand || isPreparingInspo || applying || tryOnResult || upgradePromptOpen) return;
       const targetEl = e.target as HTMLElement | null;
       if (
         targetEl &&
@@ -331,7 +413,9 @@ export function LandingSurface({
       objectUrlRef.current = null;
     }
     setUploadedHandUrl(null);
+    setTryOnResult(null);
     setUploadError('');
+    setStudioHint('');
     try {
       localStorage.removeItem('finglora_custom_hand_photo');
     } catch {}
@@ -342,8 +426,12 @@ export function LandingSurface({
       URL.revokeObjectURL(inspoObjectUrlRef.current);
     }
     inspoObjectUrlRef.current = ownedObjectUrl ?? null;
+    setSelectedTrendId(null);
     setUploadedInspoUrl(sourceUrl);
+    setTryOnResult(null);
+    setInspoPromptHighlight(false);
     setUploadError('');
+    setStudioHint('');
 
     try {
       const prepared = await prepareVisionImagePayload(sourceUrl, 1280, 0.9);
@@ -362,6 +450,7 @@ export function LandingSurface({
   const handleInspoFile = async (file: File) => {
     setIsPreparingInspo(true);
     setUploadError('');
+    setStudioHint('');
     try {
       const validation = await validateImageUploadFile(file, {
         minDimension: 120,
@@ -401,10 +490,136 @@ export function LandingSurface({
       inspoObjectUrlRef.current = null;
     }
     setUploadedInspoUrl(null);
+    setSelectedTrendId(null);
+    setTryOnResult(null);
     setUploadError('');
+    setStudioHint('');
     try {
       localStorage.removeItem('finglora_guest_inspo_photo');
     } catch {}
+  };
+
+  const handleSelectTrend = (trendId: string) => {
+    if (inspoObjectUrlRef.current) {
+      URL.revokeObjectURL(inspoObjectUrlRef.current);
+      inspoObjectUrlRef.current = null;
+    }
+    setUploadedInspoUrl(null);
+    setTryOnResult(null);
+    setInspoPromptHighlight(false);
+    setUploadError('');
+    setStudioHint('');
+    try {
+      localStorage.removeItem('finglora_guest_inspo_photo');
+    } catch {}
+    setSelectedTrendId((prev) => (prev === trendId ? null : trendId));
+  };
+
+  const flashStudioSlot = (target: 'inspo' | 'hand', hintMessage: string) => {
+    if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    setUploadError('');
+    setStudioHint(hintMessage);
+    if (target === 'inspo') {
+      setHandPromptHighlight(false);
+      setInspoPromptHighlight(true);
+      inspoSlotRef.current?.focus({ preventScroll: true });
+    } else {
+      setInspoPromptHighlight(false);
+      setHandPromptHighlight(true);
+      handSlotRef.current?.focus({ preventScroll: true });
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setInspoPromptHighlight(false);
+      setHandPromptHighlight(false);
+    }, 2200);
+  };
+
+  const handleFocusHeroStudio = (hintMessage?: string) => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTryOnResult(null);
+    if (hintMessage) {
+      flashStudioSlot(activeInspoUrl ? 'hand' : 'inspo', hintMessage);
+    } else {
+      setUploadError('');
+      setStudioHint('');
+      requestAnimationFrame(() => {
+        (activeInspoUrl ? handSlotRef.current : inspoSlotRef.current)?.focus({ preventScroll: true });
+      });
+    }
+  };
+
+  const handleSwitchToRealHand = () => {
+    setTryOnResult(null);
+    flashStudioSlot('hand', 'Capture or upload your own hand photo, then tap Apply.');
+  };
+
+  const handleOpenSignupFromResult = () => {
+    if (isAuthenticated) {
+      handleOpenStudio();
+      return;
+    }
+    if (onSignUpClick) {
+      onSignUpClick();
+      return;
+    }
+    if (onSignInClick) {
+      onSignInClick();
+      return;
+    }
+    router.push('/?signup=1');
+  };
+
+  const handleHeroApply = async () => {
+    if (applying || tryOnUsed || inflightApplyRef.current) return;
+    if (!activeInspoUrl) {
+      flashStudioSlot('inspo', 'Pick one of the 4 nail looks or upload an inspo photo first.');
+      return;
+    }
+
+    const controller = new AbortController();
+    inflightApplyRef.current = controller;
+    setApplying(true);
+    setUploadError('');
+    setStudioHint('');
+    setMessageIndex(0);
+
+    trackEvent('hero_sample_hand_clicked', {
+      has_inspo: true,
+      has_hand: Boolean(uploadedHandUrl),
+      ...(selectedTrendId ? { trend_id: selectedTrendId } : {}),
+    });
+
+    try {
+      const handInput = prepareTryOnPhoto(
+        uploadedHandUrl || BARE_HAND_URL,
+        uploadedHandUrl ? 'Your hand' : 'Demo hand'
+      );
+      const inspoInput = prepareTryOnPhoto(
+        activeInspoUrl,
+        uploadedInspoUrl ? 'Uploaded nail look' : selectedTrendLook?.title || 'Nail look'
+      );
+      const outcome = await executeFreeTryOn({
+        hand: handInput,
+        inspo: inspoInput,
+        matchedSampleLook: matchedDemoLook,
+        signal: controller.signal,
+      });
+
+      if (outcome.status === 'success') {
+        setTryOnResult(outcome.result);
+        requestAnimationFrame(() => resultHeadingRef.current?.focus({ preventScroll: true }));
+      } else if (outcome.status === 'limit_reached') {
+        setTryOnUsed(true);
+        setUploadError(outcome.error);
+      } else if (outcome.status === 'error') {
+        setUploadError(outcome.error);
+      }
+    } finally {
+      if (inflightApplyRef.current === controller) {
+        inflightApplyRef.current = null;
+        setApplying(false);
+      }
+    }
   };
 
   return (
@@ -504,13 +719,17 @@ export function LandingSurface({
                   {isAuthenticated ? 'Open Studio' : 'Sign In'}
                 </button>
               )}
-              <Link
-                href="/free-tryon"
+              <a
+                href="#top"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleFocusHeroStudio();
+                }}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-berry px-5 text-[13px] font-semibold text-white whitespace-nowrap shadow-sm transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
               >
                 <span>Try On Free</span>
                 <ArrowRight className="size-3.5" strokeWidth={2} />
-              </Link>
+              </a>
             </div>
           </div>
 
@@ -528,7 +747,7 @@ export function LandingSurface({
             aria-label="Playable Nail Try-On"
             className="relative flex min-h-[calc(100svh-76px)] flex-col justify-between overflow-hidden bg-white pt-2 pb-3 md:min-h-[calc(100svh-68px)] md:pt-8 md:pb-6"
           >
-            <div className="relative z-10 mx-auto my-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-4 sm:gap-8 px-5 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-16">
+            <div className="relative z-10 mx-auto my-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-4 sm:gap-8 px-4 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-16">
               {/* Left 6 cols: O-Emblem (mobile) / Wordmark (desktop) + Headline */}
               <div
                 data-hero-headline=""
@@ -568,14 +787,21 @@ export function LandingSurface({
                   </p>
 
                   <div className="hidden md:flex flex-wrap items-center justify-center gap-3.5 pt-1 lg:justify-start">
-                    <Link
-                      href={uploadedHandUrl ? '/free-tryon?hand=ready' : '/free-tryon'}
-                      onClick={() => trackEvent('hero_cta_clicked', { target: 'free_tryon' })}
-                      className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-berry px-8 text-[15px] font-semibold text-white whitespace-nowrap shadow-[0_12px_28px_-8px_rgba(224,36,106,0.42)] transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        trackEvent('hero_cta_clicked', { target: 'inline_apply' });
+                        if (activeInspoUrl) {
+                          void handleHeroApply();
+                        } else {
+                          handleFocusHeroStudio('Pick one of the 4 nail looks or upload yours, then click Apply.');
+                        }
+                      }}
+                      className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-berry px-8 text-[15px] font-semibold text-white whitespace-nowrap shadow-[0_12px_28px_-8px_rgba(224,36,106,0.42)] transition-colors duration-200 hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
                     >
-                      <span>Try On My Hand Free</span>
+                      <span>{activeInspoUrl ? 'Apply Now' : 'Try On My Hand Free'}</span>
                       <ArrowRight className="size-4" strokeWidth={1.85} />
-                    </Link>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -598,12 +824,12 @@ export function LandingSurface({
                 </div>
               </div>
 
-              {/* Right 6 cols: Minimal Creative Bare-Hand Studio Frame */}
+              {/* Right 6 cols: Two-Sided Try-On Studio Frame */}
               <div className="lg:col-span-6">
                 <div
                   data-hero-stage=""
                   data-cursor="stage"
-                  className="relative mx-auto w-full max-w-[500px] lg:ml-auto lg:mr-0 will-change-transform"
+                  className="relative mx-auto w-full max-w-[520px] lg:ml-auto lg:mr-0 will-change-transform"
                 >
                   {/* Sculpted rotated stone-porcelain studio backing */}
                   <div
@@ -616,7 +842,7 @@ export function LandingSurface({
                   <div
                     aria-hidden="true"
                     className={`pointer-events-none absolute -right-2 -top-4 sm:-right-3 sm:-top-5 z-30 transition-transform duration-300 ease-out ${
-                      uploadedHandUrl || isDraggingFile
+                      uploadedHandUrl || uploadedInspoUrl || selectedTrendLook || isDraggingFile || isDraggingInspo
                         ? 'scale-110 rotate-6'
                         : 'scale-100 rotate-0'
                     }`}
@@ -624,236 +850,502 @@ export function LandingSurface({
                     <InkSparkTicks className="size-7 sm:size-9" />
                   </div>
 
-                  <div className="relative z-10 rounded-[34px] border border-stone-200/90 bg-white/95 p-3.5 sm:p-4 shadow-[0_24px_56px_-18px_rgba(24,18,22,0.12)]">
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                      {/* Left side: Upload Inspo (Pinterest / IG / Gallery) */}
-                      <div
-                        tabIndex={0}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setIsDraggingInspo(true);
-                        }}
-                        onDragLeave={(e) => {
-                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                            setIsDraggingInspo(false);
-                          }
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setIsDraggingInspo(false);
-                          handleInspoDataTransfer(e.dataTransfer, true);
-                        }}
-                        onPaste={(e) => {
-                          e.stopPropagation();
-                          if (handleInspoDataTransfer(e.clipboardData, true)) {
-                            e.preventDefault();
-                          }
-                        }}
-                        className={`relative flex flex-col rounded-[24px] border border-dashed p-2.5 sm:p-3 text-center transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-berry ${
-                          isDraggingInspo
-                            ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
-                            : uploadedInspoUrl
-                              ? 'border-berry/40 bg-[#FAF7F3]'
-                              : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
-                        }`}
-                      >
-                        <div className="mb-1.5 flex items-center justify-between gap-1 px-0.5">
-                          <span className="text-[10.5px] sm:text-[11px] font-semibold text-stone-700 truncate">
-                            {uploadedInspoUrl ? 'Inspo ready' : '1. Nail inspo'}
+                  <div className="relative z-10 rounded-[32px] border border-stone-200/90 bg-white/95 p-2.5 sm:p-4 shadow-[0_24px_56px_-18px_rgba(24,18,22,0.12)]">
+                    {applying ? (
+                      <div className="space-y-3.5 py-2">
+                        <div className="flex items-center justify-between gap-2 px-0.5">
+                          <span className="text-xs sm:text-[13px] font-bold text-[#181216]">
+                            Applying manicure…
                           </span>
-                          {uploadedInspoUrl && (
-                            <button
-                              type="button"
-                              onClick={handleResetInspo}
-                              className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-stone-200 bg-white px-1.5 text-[10px] font-medium text-stone-600 hover:border-stone-300 hover:text-stone-900 cursor-pointer"
+                          <span className="rounded-full bg-berry-soft px-2 py-0.5 text-[10px] font-semibold text-berry-dark">
+                            {matchedDemoLook ? 'Demo hand' : 'AI Studio'}
+                          </span>
+                        </div>
+
+                        <div className="space-y-4 rounded-[22px] border border-stone-200/80 bg-[#FAF7F3] px-4 py-6 text-center">
+                          <div className="flex items-center justify-center gap-3">
+                            {activeInspoUrl && (
+                              <img
+                                src={activeInspoUrl}
+                                alt=""
+                                className="size-20 sm:size-24 rounded-2xl border border-stone-200 bg-white object-cover shadow-xs"
+                              />
+                            )}
+                            <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-berry" />
+                            <img
+                              src={uploadedHandUrl || BARE_HAND_URL}
+                              alt=""
+                              className="size-20 sm:size-24 rounded-2xl border border-stone-200 bg-white object-contain p-1 shadow-xs"
+                            />
+                          </div>
+
+                          <div className="space-y-2" role="status">
+                            <p className="text-xs sm:text-sm font-semibold text-[#181216]">
+                              {APPLY_MESSAGES[messageIndex]}
+                            </p>
+                            <div
+                              className="mx-auto h-1.5 max-w-xs overflow-hidden rounded-full bg-berry-soft"
+                              role="progressbar"
+                              aria-label="Applying your manicure"
                             >
-                              <RotateCcw className="size-2.5" strokeWidth={1.75} />
-                              <span>Edit</span>
-                            </button>
-                          )}
+                              <div className="free-tryon-progress h-full w-1/3 rounded-full bg-berry" />
+                            </div>
+                          </div>
                         </div>
 
                         <button
                           type="button"
-                          disabled={isPreparingInspo}
-                          onClick={() => inspoInputRef.current?.click()}
-                          className="group relative flex aspect-[4/4.6] w-full flex-col items-center justify-center overflow-hidden rounded-[18px] border border-stone-200/80 bg-white/85 transition-colors hover:border-berry/40 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                          disabled
+                          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white opacity-70 cursor-not-allowed"
                         >
-                          {uploadedInspoUrl ? (
-                            <>
-                              <img
-                                src={uploadedInspoUrl}
-                                alt="Uploaded nail inspiration preview"
-                                className="size-full object-cover"
-                              />
-                              <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-berry text-white shadow-xs">
-                                <Check className="size-3" strokeWidth={2.75} />
-                              </span>
-                            </>
-                          ) : (
-                            <div className="flex flex-col items-center gap-1.5 px-2">
-                              <span className="grid size-10 place-items-center rounded-full bg-berry-soft text-berry transition-transform group-hover:scale-105">
-                                <ImagePlus className="size-5" strokeWidth={1.75} />
-                              </span>
-                              <span className="text-xs sm:text-[13px] font-semibold text-stone-900">
-                                {isPreparingInspo ? 'Checking…' : 'Upload inspo'}
-                              </span>
-                              <span className="text-[10px] sm:text-[10.5px] leading-tight text-stone-500">
-                                Pinterest, IG, or photo
-                              </span>
-                            </div>
-                          )}
-                          {isDraggingInspo && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-white/90 text-xs font-semibold text-berry">
-                              Drop inspo photo
-                            </div>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={isPreparingInspo}
-                          onClick={() => inspoInputRef.current?.click()}
-                          className="mt-2 inline-flex min-h-6 items-center justify-center gap-1 text-[11px] font-semibold text-berry-dark hover:underline disabled:opacity-60 cursor-pointer"
-                        >
-                          <UploadCloud className="size-3 shrink-0" strokeWidth={1.9} />
-                          <span>{uploadedInspoUrl ? 'Change inspo' : 'Upload photo'}</span>
+                          Applying…
                         </button>
                       </div>
-
-                      {/* Right side: Demo Hand / Upload or Snap Your Hand */}
-                      <div
-                        tabIndex={0}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setIsDraggingFile(true);
-                        }}
-                        onDragLeave={(e) => {
-                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                            setIsDraggingFile(false);
-                          }
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setIsDraggingFile(false);
-                          handleHandDataTransfer(e.dataTransfer, true);
-                        }}
-                        onPaste={(e) => {
-                          e.stopPropagation();
-                          if (handleHandDataTransfer(e.clipboardData, true)) {
-                            e.preventDefault();
-                          }
-                        }}
-                        className={`relative flex flex-col rounded-[24px] border border-dashed p-2.5 sm:p-3 text-center transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-berry ${
-                          isDraggingFile
-                            ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/15'
-                            : uploadedHandUrl
-                              ? 'border-berry/40 bg-[#FAF7F3]'
-                              : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
-                        }`}
-                      >
-                        <div className="mb-1.5 flex items-center justify-between gap-1 px-0.5">
-                          <span className="text-[10.5px] sm:text-[11px] font-semibold text-stone-700 truncate">
-                            {uploadedHandUrl ? 'Your hand' : '2. Demo hand'}
-                          </span>
-                          {uploadedHandUrl && (
+                    ) : tryOnResult ? (
+                      <div>
+                        <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+                          <h2
+                            ref={resultHeadingRef}
+                            tabIndex={-1}
+                            className="font-serif text-lg sm:text-xl font-semibold text-[#181216] focus:outline-none"
+                          >
+                            Your look is ready
+                          </h2>
+                          {(tryOnResult.isSamplePreview || !tryOnResult.guest) && (
                             <button
                               type="button"
-                              onClick={handleResetHand}
-                              className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-stone-200 bg-white px-1.5 text-[10px] font-medium text-stone-600 hover:border-stone-300 hover:text-stone-900 cursor-pointer"
+                              onClick={() => setTryOnResult(null)}
+                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:border-stone-300 hover:text-stone-900 cursor-pointer"
                             >
-                              <RotateCcw className="size-2.5" strokeWidth={1.75} />
+                              <RotateCcw className="size-3" strokeWidth={1.85} />
                               <span>Edit</span>
                             </button>
                           )}
                         </div>
 
-                        <div className="relative aspect-[4/4.6] w-full overflow-hidden rounded-t-full rounded-b-[18px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F1EAE2_86%)] pt-1.5">
+                        <div className="relative aspect-[4/4.2] max-h-[290px] sm:max-h-[330px] w-full overflow-hidden rounded-[22px] border border-stone-200/85 bg-[#FAF7F3]">
                           <img
-                            src={uploadedHandUrl || BARE_HAND_URL}
-                            alt={uploadedHandUrl ? 'Uploaded bare hand preview' : 'Clean demo hand ready to try nail designs'}
-                            draggable={false}
-                            className="size-full object-contain object-bottom px-1 drop-shadow-[0_8px_14px_rgba(24,18,22,0.16)] select-none"
+                            src={tryOnResult.url}
+                            alt="Your hand with the selected nail look"
+                            className="size-full object-contain"
                           />
-                          {uploadedHandUrl && (
-                            <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-berry text-white shadow-xs">
-                              <Check className="size-3" strokeWidth={2.75} />
+                          {tryOnResult.isSamplePreview && (
+                            <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#181216] shadow-xs">
+                              Demo hand preview
                             </span>
                           )}
-                          {isDraggingFile && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-white/90 text-xs font-semibold text-berry">
-                              Drop hand photo
-                            </div>
+                        </div>
+
+                        <div className="mt-3 space-y-2">
+                          {tryOnResult.isSamplePreview ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={handleSwitchToRealHand}
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white shadow-[0_12px_24px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+                              >
+                                <span>Try on My Real Hand</span>
+                                <ArrowRight className="size-4" strokeWidth={2.2} />
+                              </button>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={handleResetInspo}
+                                  className="inline-flex min-h-10 items-center justify-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry cursor-pointer"
+                                >
+                                  Try Another Look
+                                </button>
+                                <a
+                                  href={tryOnResult.url}
+                                  download="finglora-try-on.webp"
+                                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+                                >
+                                  <Download aria-hidden="true" className="size-3.5" />
+                                  <span>Save Photo</span>
+                                </a>
+                              </div>
+                              {!isAuthenticated && tryOnResult.guest && (
+                                <button
+                                  type="button"
+                                  onClick={handleOpenSignupFromResult}
+                                  className="inline-flex min-h-8 w-full items-center justify-center text-xs font-semibold text-berry-dark hover:underline cursor-pointer"
+                                >
+                                  Or claim {FREE_SIGNUP_CREDITS} free credits to save looks →
+                                </button>
+                              )}
+                            </>
+                          ) : tryOnResult.guest ? (
+                            <>
+                              <div className="space-y-1.5 rounded-2xl border border-berry/25 bg-berry-soft/45 p-2.5 text-center">
+                                <button
+                                  type="button"
+                                  onClick={handleOpenSignupFromResult}
+                                  className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-berry px-5 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+                                >
+                                  <span>Save Look &amp; Claim {FREE_SIGNUP_CREDITS} Free Credits</span>
+                                  <ArrowRight className="size-4" strokeWidth={2.1} />
+                                </button>
+                                <p className="text-[11px] leading-snug text-stone-700">
+                                  Your hand photo and preview save automatically when you join.
+                                </p>
+                              </div>
+                              <a
+                                href={tryOnResult.url}
+                                download="finglora-try-on.jpg"
+                                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry"
+                              >
+                                <Download aria-hidden="true" className="size-3.5" />
+                                <span>Save Photo</span>
+                              </a>
+                            </>
+                          ) : (
+                            <>
+                              <a
+                                href={tryOnResult.url}
+                                download="finglora-try-on.jpg"
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white shadow-[0_12px_24px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                              >
+                                <Download aria-hidden="true" className="size-4" />
+                                <span>Save Photo</span>
+                              </a>
+                              <div className={isAuthenticated ? 'grid grid-cols-2 gap-1.5' : ''}>
+                                <button
+                                  type="button"
+                                  onClick={() => setTryOnResult(null)}
+                                  className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry cursor-pointer"
+                                >
+                                  Try Another Look
+                                </button>
+                                {isAuthenticated && (
+                                  <button
+                                    type="button"
+                                    onClick={handleOpenStudio}
+                                    className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry cursor-pointer"
+                                  >
+                                    Open Studio
+                                  </button>
+                                )}
+                              </div>
+                            </>
                           )}
                         </div>
-
-                        <div className="mt-2 flex min-h-6 items-center justify-center gap-1.5 text-[11px] font-semibold text-berry-dark">
-                          <button
-                            type="button"
-                            disabled={isPreparingHand}
-                            onClick={() => handInputRef.current?.click()}
-                            className="inline-flex items-center gap-0.5 whitespace-nowrap hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
-                          >
-                            <UploadCloud className="size-3 shrink-0" strokeWidth={1.9} />
-                            <span>{isPreparingHand ? 'Checking…' : 'Upload'}</span>
-                          </button>
-                          <span aria-hidden="true" className="text-stone-400">·</span>
-                          <button
-                            type="button"
-                            disabled={isPreparingHand}
-                            onClick={() => setCameraOpen(true)}
-                            className="inline-flex items-center gap-0.5 whitespace-nowrap hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
-                          >
-                            <Camera className="size-3 shrink-0" strokeWidth={1.9} />
-                            <span>Snap</span>
-                          </button>
-                        </div>
                       </div>
-                    </div>
-
-                    {(() => {
-                      const params = new URLSearchParams();
-                      params.set(uploadedHandUrl ? 'hand' : 'sample', uploadedHandUrl ? 'ready' : '1');
-                      if (uploadedInspoUrl) params.set('inspo', 'ready');
-                      const ctaHref = `/free-tryon?${params.toString()}`;
-                      const ctaLabel = uploadedInspoUrl
-                        ? uploadedHandUrl
-                          ? 'Preview on My Hand'
-                          : 'Try This Inspo'
-                        : uploadedHandUrl
-                          ? 'Choose Nail Look'
-                          : 'Try Demo Hand';
-                      return (
-                        <div className="mt-3.5 text-center">
-                          <Link
-                            href={ctaHref}
-                            onClick={() =>
-                              trackEvent('hero_sample_hand_clicked', {
-                                has_inspo: Boolean(uploadedInspoUrl),
-                                has_hand: Boolean(uploadedHandUrl),
-                              })
-                            }
-                            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white shadow-[0_12px_24px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-2 items-stretch gap-2 sm:gap-3">
+                          {/* Left side: Choose Trend Look or Upload Inspo (Pinterest / IG / Gallery) */}
+                          <div
+                            ref={inspoSlotRef}
+                            tabIndex={0}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              setIsDraggingInspo(true);
+                            }}
+                            onDragLeave={(e) => {
+                              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                                setIsDraggingInspo(false);
+                              }
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setIsDraggingInspo(false);
+                              handleInspoDataTransfer(e.dataTransfer, true);
+                            }}
+                            onPaste={(e) => {
+                              e.stopPropagation();
+                              if (handleInspoDataTransfer(e.clipboardData, true)) {
+                                e.preventDefault();
+                              }
+                            }}
+                            className={`relative flex flex-col rounded-[22px] border border-dashed p-2 sm:p-3 text-center transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-berry ${
+                              isDraggingInspo || inspoPromptHighlight
+                                ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/20'
+                                : activeInspoUrl
+                                  ? 'border-berry/45 bg-[#FAF7F3]'
+                                  : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
+                            }`}
                           >
-                            <span>{ctaLabel}</span>
-                            <ArrowRight className="size-4" strokeWidth={2.2} />
-                          </Link>
+                            <div className="mb-1.5 flex min-h-5 items-center justify-between gap-1 px-0.5">
+                              <span className="truncate text-[11px] sm:text-xs font-bold text-[#181216]">
+                                {uploadedInspoUrl
+                                  ? '1. Your inspo'
+                                  : selectedTrendLook
+                                    ? `1. ${TREND_SHORT_TITLES[selectedTrendLook.id] ?? selectedTrendLook.title}`
+                                    : '1. Nail inspo'}
+                              </span>
+                              {activeInspoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={handleResetInspo}
+                                  className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-stone-200 bg-white px-1.5 text-[10px] font-semibold text-stone-700 hover:border-stone-300 hover:text-stone-900 cursor-pointer"
+                                >
+                                  <RotateCcw className="size-2.5" strokeWidth={1.85} />
+                                  <span>Reset</span>
+                                </button>
+                              )}
+                            </div>
+
+                            <div
+                              className={`relative flex flex-1 min-h-[164px] sm:min-h-[214px] w-full flex-col overflow-hidden rounded-[18px] border bg-white ${
+                                activeInspoUrl ? 'border-berry/50 ring-1 ring-berry/20' : 'border-stone-200/80'
+                              }`}
+                            >
+                              {activeInspoUrl ? (
+                                <>
+                                  <img
+                                    src={activeInspoUrl}
+                                    alt={
+                                      uploadedInspoUrl
+                                        ? 'Uploaded nail inspiration preview'
+                                        : `${activeInspoLabel} nail inspiration`
+                                    }
+                                    className="absolute inset-0 size-full object-cover"
+                                  />
+                                  <span className="absolute right-1.5 top-1.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-berry px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                                    <Check className="size-3" strokeWidth={2.75} />
+                                    <span>Selected</span>
+                                  </span>
+                                  <span className="absolute bottom-1.5 left-1.5 z-10 max-w-[calc(100%-12px)] truncate rounded-full bg-[#181216]/80 px-2.5 py-0.5 text-[10px] sm:text-[10.5px] font-semibold text-white backdrop-blur-xs">
+                                    {activeInspoLabel}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="flex items-center justify-between px-2 pt-1.5 pb-1">
+                                    <span className="text-[10px] sm:text-[11px] font-bold text-[#181216]">
+                                      Pick a nail look
+                                    </span>
+                                  </div>
+                                  <div
+                                    role="group"
+                                    aria-label="Preset viral nail looks"
+                                    className="grid flex-1 grid-cols-2 gap-1.5 px-1.5 pb-1.5 sm:px-2 sm:pb-2"
+                                  >
+                                    {FREE_TRYON_TREND_LOOKS.map((look) => {
+                                      const shortLabel = TREND_SHORT_TITLES[look.id] ?? look.title;
+                                      return (
+                                        <button
+                                          key={look.id}
+                                          type="button"
+                                          aria-pressed={selectedTrendId === look.id}
+                                          onClick={() => handleSelectTrend(look.id)}
+                                          className="group relative overflow-hidden rounded-xl border border-stone-200/90 text-left transition-all hover:border-berry/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry cursor-pointer"
+                                        >
+                                          <img
+                                            src={look.inspoUrl}
+                                            alt={look.title}
+                                            draggable={false}
+                                            className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                          />
+                                          <span
+                                            aria-hidden="true"
+                                            className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/80 via-black/40 to-transparent"
+                                          />
+                                          <span className="relative z-10 mt-auto flex h-full items-end px-1.5 pb-1">
+                                            <span className="truncate text-[9.5px] sm:text-[10.5px] font-semibold leading-tight text-white">
+                                              {shortLabel}
+                                            </span>
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </>
+                              )}
+                              {isDraggingInspo && (
+                                <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/92 text-xs font-semibold text-berry">
+                                  Drop inspo photo
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="mt-2">
+                              <p className="mb-1 truncate text-[10.5px] sm:text-[11px] font-semibold text-stone-700">
+                                {activeInspoUrl ? 'Change or upload inspo:' : 'Or Pinterest / IG photo:'}
+                              </p>
+                              {activeInspoUrl ? (
+                                <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={handleResetInspo}
+                                    aria-label="View all 4 trend looks"
+                                    className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1 rounded-xl bg-[#181216] px-1.5 sm:px-2 text-[11px] sm:text-xs font-bold text-white shadow-xs transition-colors hover:bg-stone-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry cursor-pointer whitespace-nowrap"
+                                  >
+                                    <LayoutGrid className="size-3 sm:size-3.5 shrink-0" strokeWidth={2.1} />
+                                    <span>Looks</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isPreparingInspo}
+                                    onClick={() => inspoInputRef.current?.click()}
+                                    aria-label="Upload your own nail inspiration photo"
+                                    className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1 rounded-xl border-[1.5px] border-[#181216]/85 bg-white px-1.5 sm:px-2 text-[11px] sm:text-xs font-bold text-[#181216] shadow-xs transition-colors hover:border-berry hover:bg-[#FDF1F5] hover:text-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                                  >
+                                    <ImagePlus className="size-3 sm:size-3.5 shrink-0 text-berry" strokeWidth={2.1} />
+                                    <span>{isPreparingInspo ? 'Checking…' : 'Upload'}</span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isPreparingInspo}
+                                  onClick={() => inspoInputRef.current?.click()}
+                                  className="inline-flex min-h-9 sm:min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#181216]/85 bg-white px-2 text-[11px] sm:text-xs font-bold text-[#181216] shadow-xs transition-colors hover:border-berry hover:bg-[#FDF1F5] hover:text-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                                >
+                                  <ImagePlus className="size-3.5 shrink-0 text-berry" strokeWidth={2.1} />
+                                  <span>{isPreparingInspo ? 'Checking…' : 'Upload Inspo'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Right side: Demo Hand + Bold Capture / Upload Your Own Hand */}
+                          <div
+                            ref={handSlotRef}
+                            tabIndex={0}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              setIsDraggingFile(true);
+                            }}
+                            onDragLeave={(e) => {
+                              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                                setIsDraggingFile(false);
+                              }
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setIsDraggingFile(false);
+                              handleHandDataTransfer(e.dataTransfer, true);
+                            }}
+                            onPaste={(e) => {
+                              e.stopPropagation();
+                              if (handleHandDataTransfer(e.clipboardData, true)) {
+                                e.preventDefault();
+                              }
+                            }}
+                            className={`relative flex flex-col rounded-[22px] border border-dashed p-2 sm:p-3 text-center transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-berry ${
+                              isDraggingFile || handPromptHighlight
+                                ? 'border-berry bg-[#FDF1F5] ring-4 ring-berry/20'
+                                : uploadedHandUrl
+                                  ? 'border-berry/45 bg-[#FAF7F3]'
+                                  : 'border-stone-300/85 bg-[#FAF7F3] hover:border-berry/50'
+                            }`}
+                          >
+                            <div className="mb-1.5 flex min-h-5 items-center justify-between gap-1 px-0.5">
+                              <span className="truncate text-[11px] sm:text-xs font-bold text-[#181216]">
+                                {uploadedHandUrl ? '2. Your hand' : '2. Demo hand'}
+                              </span>
+                              {uploadedHandUrl ? (
+                                <button
+                                  type="button"
+                                  onClick={handleResetHand}
+                                  className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-stone-200 bg-white px-1.5 text-[10px] font-semibold text-stone-700 hover:border-stone-300 hover:text-stone-900 cursor-pointer"
+                                >
+                                  <RotateCcw className="size-2.5" strokeWidth={1.85} />
+                                  <span>Reset</span>
+                                </button>
+                              ) : (
+                                <span className="shrink-0 rounded-full bg-stone-200/80 px-1.5 py-0.5 text-[9.5px] font-semibold text-stone-700">
+                                  Ready
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="relative flex-1 min-h-[164px] sm:min-h-[214px] w-full overflow-hidden rounded-t-full rounded-b-[18px] border border-stone-200/80 bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#F1EAE2_86%)]">
+                              <img
+                                src={uploadedHandUrl || BARE_HAND_URL}
+                                alt={uploadedHandUrl ? 'Uploaded bare hand preview' : 'Clean demo hand ready to try nail designs'}
+                                draggable={false}
+                                className="absolute inset-0 size-full object-contain object-bottom px-1 pt-1.5 drop-shadow-[0_8px_14px_rgba(24,18,22,0.16)] select-none"
+                              />
+                              {uploadedHandUrl && (
+                                <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-berry text-white shadow-xs">
+                                  <Check className="size-3" strokeWidth={2.75} />
+                                </span>
+                              )}
+                              {isDraggingFile && (
+                                <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/92 text-xs font-semibold text-berry">
+                                  Drop hand photo
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="mt-2">
+                              <p className="mb-1 truncate text-[10.5px] sm:text-[11px] font-bold text-[#181216]">
+                                {uploadedHandUrl ? 'Update your hand:' : 'Or use your own hand:'}
+                              </p>
+                              <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isPreparingHand}
+                                  onClick={() => setCameraOpen(true)}
+                                  aria-label="Capture your hand photo with camera"
+                                  className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1 rounded-xl bg-[#181216] px-1.5 sm:px-2 text-[11px] sm:text-xs font-bold text-white shadow-xs transition-colors hover:bg-stone-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                                >
+                                  <Camera className="size-3 sm:size-3.5 shrink-0" strokeWidth={2.1} />
+                                  <span>Capture</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isPreparingHand}
+                                  onClick={() => handInputRef.current?.click()}
+                                  aria-label="Upload your hand photo"
+                                  className="inline-flex min-h-9 sm:min-h-10 items-center justify-center gap-1 rounded-xl border-[1.5px] border-[#181216]/85 bg-white px-1.5 sm:px-2 text-[11px] sm:text-xs font-bold text-[#181216] shadow-xs transition-colors hover:border-berry hover:bg-[#FDF1F5] hover:text-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                                >
+                                  <UploadCloud className="size-3 sm:size-3.5 shrink-0 text-berry" strokeWidth={2.1} />
+                                  <span>{isPreparingHand ? 'Checking…' : 'Upload'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 text-center">
+                          {tryOnUsed ? (
+                            <button
+                              type="button"
+                              onClick={handleOpenSignupFromResult}
+                              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white shadow-[0_12px_24px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry cursor-pointer"
+                            >
+                              <span>Sign Up &amp; Get {FREE_SIGNUP_CREDITS} Free Credits</span>
+                              <ArrowRight className="size-4" strokeWidth={2.2} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isPreparingHand || isPreparingInspo}
+                              onClick={() => void handleHeroApply()}
+                              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-berry px-6 text-sm sm:text-[15px] font-bold text-white shadow-[0_12px_24px_-10px_rgba(224,36,106,0.55)] transition-colors hover:bg-berry-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry disabled:opacity-60 cursor-pointer"
+                            >
+                              <span>Apply</span>
+                              <ArrowRight className="size-4" strokeWidth={2.2} />
+                            </button>
+                          )}
                           <p className="mt-2 text-[11px] font-medium text-stone-500 md:hidden">
                             No card · No signup to try
                           </p>
                         </div>
-                      );
-                    })()}
 
-                    {uploadError && (
-                      <p
-                        role="alert"
-                        className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-center text-xs font-medium text-rose-800"
-                      >
-                        {uploadError}
-                      </p>
+                        {studioHint && (
+                          <p
+                            role="status"
+                            className="mt-2.5 rounded-xl border border-berry/25 bg-[#FDF1F5] px-3 py-1.5 text-center text-xs font-medium text-berry-dark"
+                          >
+                            {studioHint}
+                          </p>
+                        )}
+
+                        {uploadError && (
+                          <p
+                            role="alert"
+                            className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-center text-xs font-medium text-rose-800"
+                          >
+                            {uploadError}
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -883,6 +1375,7 @@ export function LandingSurface({
           </section>
 
           <LandingProductSections
+            onTryOnClick={() => handleFocusHeroStudio()}
             onSignInClick={onSignInClick}
             onSignUpClick={onSignUpClick}
             onOpenStudio={handleOpenStudio}
@@ -907,12 +1400,16 @@ export function LandingSurface({
 
             <div className="contents md:flex md:items-center md:gap-6">
               <div className="order-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 font-medium md:order-none md:justify-end md:gap-6 md:pt-0">
-                <Link
-                  href="/free-tryon"
+                <a
+                  href="#top"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleFocusHeroStudio();
+                  }}
                   className="text-[12.5px] md:text-xs text-stone-600 transition-colors hover:text-berry focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry"
                 >
                   Free Try On
-                </Link>
+                </a>
                 <button
                   type="button"
                   onClick={handleOpenStudio}
@@ -1018,6 +1515,17 @@ export function LandingSurface({
           onUploadFileFallback={(file) => {
             setCameraOpen(false);
             void handleHandFile(file);
+          }}
+        />
+
+        <UpgradePromptModal
+          isOpen={upgradePromptOpen}
+          mode="post-free-tryon"
+          freeCredits={FREE_SIGNUP_CREDITS}
+          onSkip={() => setUpgradePromptOpen(false)}
+          onPrimaryAction={() => {
+            setUpgradePromptOpen(false);
+            handleOpenSignupFromResult();
           }}
         />
     </div>

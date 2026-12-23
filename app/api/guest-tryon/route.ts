@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if ((current?.used ?? 0) >= MAX_GUEST_FREE_TRYONS) {
     return NextResponse.json(
       {
-        error: `Sorry, you’ve used your free preview. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`,
+        error: `Sorry, you’ve used your ${MAX_GUEST_FREE_TRYONS} free previews. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`,
         paywall: true,
         isGuestFirstTry: true,
         credits: 0,
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   if (availability === 'used') {
     return NextResponse.json(
       {
-        error: `Sorry, you’ve used your free preview. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`,
+        error: `Sorry, you’ve used your ${MAX_GUEST_FREE_TRYONS} free previews. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`,
         paywall: true,
         isGuestFirstTry: true,
         credits: 0,

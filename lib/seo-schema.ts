@@ -22,20 +22,34 @@ function toDollars(cents: number): string {
   return (cents / 100).toFixed(2);
 }
 
+function getVerifiedSocialProfiles(): string[] {
+  const raw = process.env.NEXT_PUBLIC_SOCIAL_PROFILES?.trim();
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => /^https?:\/\//i.test(item));
+}
+
 /** Builds Organization JSON-LD describing Finglora for search and answer engines. */
 export function buildOrganizationSchema() {
+  const sameAs = getVerifiedSocialProfiles();
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
+    '@id': `${SITE_URL}/#organization`,
     name: SITE_NAME,
     url: SITE_URL,
     logo: `${SITE_URL}/assets/finglora-o-icon.png`,
+    description:
+      'Browser-based AI virtual nail try-on web app, per-finger AI Studio customization, anonymous friend voting polls, and #FGL salon Design Passports.',
     email: 'hello@finglora.com',
     contactPoint: {
       '@type': 'ContactPoint',
       email: 'hello@finglora.com',
       contactType: 'customer support',
     },
+    ...(sameAs.length > 0 ? { sameAs } : {}),
   };
 }
 
@@ -44,8 +58,12 @@ export function buildWebSiteSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': `${SITE_URL}/#website`,
     name: SITE_NAME,
     url: SITE_URL,
+    publisher: {
+      '@id': `${SITE_URL}/#organization`,
+    },
   };
 }
 
@@ -56,8 +74,13 @@ export function buildSoftwareApplicationSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
+    '@id': `${SITE_URL}/#software`,
     name: SITE_NAME,
     url: SITE_URL,
+    isAccessibleForFree: true,
+    provider: {
+      '@id': `${SITE_URL}/#organization`,
+    },
     applicationCategory: 'LifestyleApplication',
     applicationSubCategory: 'Virtual Nail Try-On & AI Manicure Studio',
     operatingSystem: 'Web Browser (iOS Safari, Android Chrome, Desktop)',
@@ -84,7 +107,7 @@ export function buildSoftwareApplicationSchema() {
           name: 'Free Starter Preview',
           price: '0.00',
           priceCurrency: 'USD',
-          description: `${GUEST_FREE_CREDITS} instant guest try-on without signing up, plus ${FREE_SIGNUP_CREDITS} complimentary credits when you create a free account.`,
+          description: `${GUEST_FREE_CREDITS} instant guest try-ons without signing up, plus ${FREE_SIGNUP_CREDITS} complimentary credits when you create a free account.`,
           url: `${SITE_URL}/free-tryon`,
         },
         ...CREDIT_PACKS.map((pack) => ({
@@ -178,16 +201,19 @@ export function buildArticleSchema({
     '@type': 'Article',
     headline: title,
     description,
+    image: `${SITE_URL}${DEFAULT_OG_IMAGE.url}`,
     url,
     datePublished,
     dateModified,
     author: {
       '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
       name: SITE_NAME,
       url: SITE_URL,
     },
     publisher: {
       '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
       name: SITE_NAME,
       url: SITE_URL,
       logo: {

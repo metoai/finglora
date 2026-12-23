@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
@@ -7,8 +8,22 @@ import { LacquerUnderline } from '@/components/surfaces/EditorialBox';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { EXPLORE_CATEGORIES } from '@/constants/explore-categories';
 import { fetchPublicStyleLooks, getStyleMeta } from '@/lib/server/public-styles';
-import { buildBreadcrumbSchema, buildFaqSchema, type FaqEntry } from '@/lib/seo-schema';
+import { buildBreadcrumbSchema, buildFaqSchema } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
+
+const CONFIGURED_IMAGE_HOSTS = new Set([
+  'xwfazcaxniogiyyaovau.supabase.co',
+  'images.unsplash.com',
+]);
+
+function isOptimizedImageSrc(src: string): boolean {
+  if (src.startsWith('/')) return true;
+  try {
+    return CONFIGURED_IMAGE_HOSTS.has(new URL(src).hostname);
+  } catch {
+    return false;
+  }
+}
 
 export const revalidate = 3600;
 
@@ -25,8 +40,8 @@ export async function generateMetadata({
   const meta = getStyleMeta(category);
   if (!meta) return {};
 
-  const title = `${meta.headline} Virtual Try-On & Salon Ideas (2026) | Finglora`;
-  const description = `${meta.summary} Preview ${meta.label} nail designs on your own hand photo in browser with no app download.`;
+  const title = `${meta.headline} Try-On (2026) | Finglora`;
+  const description = `${meta.summary} Preview ${meta.label} looks on your hand free in browser.`;
 
   return {
     title,
@@ -53,18 +68,10 @@ export default async function StyleCategoryPage({
   if (!meta) notFound();
 
   const looks = await fetchPublicStyleLooks(category);
-  const otherCategories = EXPLORE_CATEGORIES.filter((c) => c.id !== category).slice(0, 6);
-
-  const faqs: readonly FaqEntry[] = [
-    {
-      question: `How can I try ${meta.label} nails on my own hand without downloading an app?`,
-      answer: `Open Finglora Free Try-On in Safari or Chrome at finglora.com/free-tryon, upload a bare-hand photo, and preview ${meta.label} designs on your exact skin tone. You get 1 free guest preview without signing up plus 3 free credits on signup.`,
-    },
-    {
-      question: `Can I customize the nail shape or length of these ${meta.label} looks?`,
-      answer: `Yes. In Finglora AI Studio you can adjust shape (almond, oval, square, coffin, stiletto), length, and finish before exporting a #FGL Design Passport for your nail technician.`,
-    },
-  ];
+  const currentIdx = EXPLORE_CATEGORIES.findIndex((c) => c.id === category);
+  const otherCategories = Array.from({ length: 8 }, (_, offset) =>
+    EXPLORE_CATEGORIES[(currentIdx + 1 + offset) % EXPLORE_CATEGORIES.length]
+  );
 
   const collectionSchema = {
     '@context': 'https://schema.org',
@@ -72,7 +79,24 @@ export default async function StyleCategoryPage({
     name: `${meta.headline} Virtual Nail Try-On`,
     description: meta.summary,
     url: `${SITE_URL}/styles/${category}`,
+    isPartOf: {
+      '@id': `${SITE_URL}/#website`,
+    },
+    publisher: {
+      '@id': `${SITE_URL}/#organization`,
+    },
     numberOfItems: looks.length,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: looks.length,
+      itemListElement: looks.map((look, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: look.title,
+        image: look.photoUrl,
+        url: `${SITE_URL}/styles/${category}#${encodeURIComponent(look.passportCode)}`,
+      })),
+    },
   };
 
   return (
@@ -85,7 +109,7 @@ export default async function StyleCategoryPage({
             { name: 'Styles', path: '/styles' },
             { name: meta.label, path: `/styles/${category}` },
           ]),
-          buildFaqSchema(faqs),
+          buildFaqSchema(meta.faqs),
         ]}
       />
 
@@ -144,10 +168,10 @@ export default async function StyleCategoryPage({
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
             <Link
-              href="/explore"
+              href="/styles"
               className="inline-flex min-h-10 items-center rounded-full border border-stone-200 bg-white px-4 text-xs font-semibold text-stone-800 hover:border-berry/40"
             >
-              Open Full Studio Feed
+              Browse All 20 Styles
             </Link>
           </div>
         </header>
@@ -162,12 +186,14 @@ export default async function StyleCategoryPage({
                 key={look.id}
                 className="rounded-2xl border border-stone-200/80 bg-white overflow-hidden flex flex-col justify-between"
               >
-                <div className="relative aspect-[3/4] bg-stone-100">
-                  <img
+                <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden">
+                  <Image
                     src={look.photoUrl}
                     alt={`${look.title} ${look.shape} ${look.finish} manicure`}
-                    loading="lazy"
-                    className="h-full w-full object-cover"
+                    fill
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                    unoptimized={!isOptimizedImageSrc(look.photoUrl)}
+                    className="object-cover"
                   />
                   <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 font-mono text-[10px] text-white">
                     {look.passportCode}
@@ -186,6 +212,7 @@ export default async function StyleCategoryPage({
                     </Link>
                     <Link
                       href={`/p/${encodeURIComponent(look.passportCode)}`}
+                      rel="nofollow"
                       className="text-stone-500 hover:text-stone-900"
                     >
                       Passport
@@ -197,10 +224,44 @@ export default async function StyleCategoryPage({
           </div>
         </section>
 
+        <section aria-label={`${meta.label} Salon Ordering Guide`} className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-serif text-lg sm:text-xl text-[#181216]">
+              How to Order {meta.label} at the Salon
+            </h2>
+            <Link
+              href={`/guides/${meta.guideSlug}`}
+              className="text-xs font-semibold text-berry hover:underline"
+            >
+              {meta.guideLabel} →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+            <div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 space-y-1.5">
+              <h3 className="text-sm font-semibold text-[#181216]">Best Shapes &amp; Lengths</h3>
+              <p className="text-xs sm:text-[13px] leading-relaxed text-stone-600">
+                {meta.bestShapes}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 space-y-1.5">
+              <h3 className="text-sm font-semibold text-[#181216]">What to Ask Your Nail Tech</h3>
+              <p className="text-xs sm:text-[13px] leading-relaxed text-stone-600">
+                {meta.salonRequest}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 space-y-1.5">
+              <h3 className="text-sm font-semibold text-[#181216]">Wear &amp; Grow-Out Notes</h3>
+              <p className="text-xs sm:text-[13px] leading-relaxed text-stone-600">
+                {meta.wearNotes}
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section className="space-y-3">
           <h2 className="font-serif text-lg text-[#181216]">Questions About {meta.label} Previews</h2>
           <div className="divide-y divide-stone-200/80 rounded-2xl border border-stone-200/80 bg-white">
-            {faqs.map((faq) => (
+            {meta.faqs.map((faq) => (
               <div key={faq.question} className="p-4 sm:p-5 space-y-1">
                 <h3 className="text-sm font-semibold text-[#181216]">{faq.question}</h3>
                 <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">{faq.answer}</p>

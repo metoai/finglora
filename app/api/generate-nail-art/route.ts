@@ -56,7 +56,7 @@ const creditUnavailable = { error: 'We couldn’t check your credits right now. 
 const generationUnavailable = { error: 'We couldn’t finish this manicure. Please try again.' };
 const guestUnavailable = { error: 'Free previews are temporarily unavailable. Please try again soon.' };
 const guestUsedResponse = {
-  error: `Sorry, you’ve used your free preview. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`,
+  error: `Sorry, you’ve used your ${MAX_GUEST_FREE_TRYONS} free previews. Sign up for a free account to get ${FREE_SIGNUP_CREDITS} free try-ons!`,
   paywall: true,
   isGuestFirstTry: true,
   credits: 0,

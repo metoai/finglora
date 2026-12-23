@@ -11,7 +11,7 @@ import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
 const PAGE_TITLE = 'Explore 200+ Virtual Nail Styles & Categories (2026) | Finglora';
 const PAGE_DESCRIPTION =
-  'Browse 20 nail art and manicure style collections—Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Isolated Chrome, Tortoiseshell, and more—and try any look on your hand free in your browser.';
+  'Browse 20 nail art collections—Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Chrome, and more—and preview any look on your hand free in browser.';
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,

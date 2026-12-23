@@ -6,6 +6,7 @@ export { FREE_SIGNUP_CREDITS, GUEST_FREE_CREDITS };
 const CREDITS_STORAGE_KEY = 'finglora_tryon_credits';
 const SIGNUP_BONUS_KEY = 'finglora_signup_bonus_granted';
 const GUEST_CREDITS_USED_KEY = 'finglora_guest_credits_used';
+const GUEST_REMAINING_KEY = 'finglora_guest_remaining_credits';
 const PRO_STATUS_KEY = 'finglora_is_pro_subscriber';
 const PRO_PLAN_KEY = 'finglora_pro_plan';
 const USER_EMAIL_KEY = 'finglora_user_email';
@@ -49,7 +50,8 @@ export function syncCreditsFromProfile(
   if (typeof window === 'undefined') return;
   try {
     if (isGuest) {
-      const remaining = typeof credits === 'number' ? Math.max(0, credits) : 0;
+      const remaining = typeof credits === 'number' ? Math.max(0, Math.floor(credits)) : 0;
+      localStorage.setItem(GUEST_REMAINING_KEY, String(remaining));
       localStorage.setItem(GUEST_CREDITS_USED_KEY, remaining <= 0 ? 'true' : 'false');
       return;
     }
@@ -80,12 +82,19 @@ export function getUserCreditStatus(explicitIsAuthenticated?: boolean): UserCred
       : isAuthenticatedClientSession();
 
   if (!isAuth) {
-    const guestUsed = localStorage.getItem(GUEST_CREDITS_USED_KEY) === 'true';
+    const rawRemaining = localStorage.getItem(GUEST_REMAINING_KEY);
+    let credits = GUEST_FREE_CREDITS;
+    if (rawRemaining !== null) {
+      const parsed = Number.parseInt(rawRemaining, 10);
+      credits = Number.isFinite(parsed) ? Math.max(0, Math.min(GUEST_FREE_CREDITS, parsed)) : GUEST_FREE_CREDITS;
+    } else if (localStorage.getItem(GUEST_CREDITS_USED_KEY) === 'true') {
+      credits = 0;
+    }
     return {
-      credits: guestUsed ? 0 : GUEST_FREE_CREDITS,
+      credits,
       isPro: false,
       isGuest: true,
-      hasUsedGuestCredit: guestUsed,
+      hasUsedGuestCredit: credits <= 0,
       hasReceivedSignupBonus: false,
     };
   }
@@ -119,7 +128,9 @@ export function useTryOnCredit(): boolean {
   }
 
   if (status.isGuest) {
-    localStorage.setItem(GUEST_CREDITS_USED_KEY, 'true');
+    const remaining = Math.max(0, status.credits - 1);
+    localStorage.setItem(GUEST_REMAINING_KEY, String(remaining));
+    localStorage.setItem(GUEST_CREDITS_USED_KEY, remaining <= 0 ? 'true' : 'false');
     return true;
   }
 

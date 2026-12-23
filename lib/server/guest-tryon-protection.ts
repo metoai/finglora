@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { callSupabaseServerRpc, getAdminRpcSecret, getSupabaseRpcCredentials } from '@/lib/server/admin-auth';
-import { getGuestSigningSecret } from '@/lib/server/guest-quota';
+import { getGuestSigningSecret, MAX_GUEST_FREE_TRYONS } from '@/lib/server/guest-quota';
 
 const TEST_SECRET_KEY = '1x0000000000000000000000000000000AA';
 const ACTION = 'guest_tryon';
@@ -148,6 +148,7 @@ export async function checkGuestTryOnAvailability(
     const result = await callGuestRpc('check_guest_tryon_availability', {
       p_guest_id: guestId || null,
       p_daily_limit: getGuestDailyLimit(),
+      p_max_per_guest: MAX_GUEST_FREE_TRYONS,
     });
     if (result === 'used' || result === 'daily_limit' || result === 'available') return result;
   } catch (error) {
@@ -171,6 +172,7 @@ export async function reserveGuestTryOn(id: string, leaseId: string, token: stri
         p_lease_id: leaseId,
         p_token_hash: tokenHash,
         p_daily_limit: dailyLimit,
+        p_max_per_guest: MAX_GUEST_FREE_TRYONS,
       });
       if (result === 'reserved' || result === 'used' || result === 'busy' || result === 'daily_limit' || result === 'challenge_used') {
         return result;
@@ -191,7 +193,11 @@ export async function reserveGuestTryOn(id: string, leaseId: string, token: stri
   const dailyAllowed = await callRateLimitRpc(`guest-daily:${utcDay}`, dailyLimit, 24 * 60 * 60 * 1000);
   if (!dailyAllowed) return 'daily_limit';
 
-  const guestAllowed = await callRateLimitRpc(`guest-used:${id}`, 1, 14 * 24 * 60 * 60 * 1000);
+  const guestAllowed = await callRateLimitRpc(
+    `guest-used:${id}`,
+    MAX_GUEST_FREE_TRYONS,
+    14 * 24 * 60 * 60 * 1000
+  );
   if (!guestAllowed) return 'used';
 
   return 'reserved';

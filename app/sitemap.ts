@@ -7,25 +7,25 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const coreRoutes: MetadataRoute.Sitemap = [
     {
       url: SITE_URL,
-      lastModified: '2026-12-18',
+      lastModified: '2026-12-23',
       changeFrequency: 'weekly',
       priority: 1,
     },
     {
       url: `${SITE_URL}/free-tryon`,
-      lastModified: '2026-12-18',
+      lastModified: '2026-12-23',
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
       url: `${SITE_URL}/styles`,
-      lastModified: '2026-12-18',
+      lastModified: '2026-12-23',
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
       url: `${SITE_URL}/pricing`,
-      lastModified: '2026-12-18',
+      lastModified: '2026-12-23',
       changeFrequency: 'weekly',
       priority: 0.85,
     },
@@ -57,7 +57,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const styleRoutes: MetadataRoute.Sitemap = EXPLORE_CATEGORIES.map((cat) => ({
     url: `${SITE_URL}/styles/${cat.id}`,
-    lastModified: '2026-12-18',
+    lastModified: '2026-12-23',
     changeFrequency: 'weekly',
     priority: 0.85,
   }));

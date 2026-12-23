@@ -1,4 +1,19 @@
+import {
+  CREDIT_PACKS,
+  FREE_SIGNUP_CREDITS,
+  GUEST_FREE_CREDITS,
+  MONTHLY_PLANS,
+  formatUsd,
+} from '@/lib/credit-pricing';
 import type { FaqEntry } from '@/lib/seo-schema';
+
+const MINI_PRICE = formatUsd(CREDIT_PACKS[0].cents);
+const CLASSIC_PRICE = formatUsd(CREDIT_PACKS[1].cents);
+const DELUXE_PRICE = formatUsd(CREDIT_PACKS[2].cents);
+const ESSENTIAL_PRICE = formatUsd(MONTHLY_PLANS[0].cents);
+const SIGNATURE_PRICE = formatUsd(MONTHLY_PLANS[1].cents);
+const STUDIO_PRICE = formatUsd(MONTHLY_PLANS[2].cents);
+const STARTER_TRIAL_SUMMARY = `${GUEST_FREE_CREDITS} guest + ${FREE_SIGNUP_CREDITS} free signup credits`;
 
 export type ArticleSectionKind = 'compare' | 'guide';
 
@@ -45,9 +60,9 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     description:
       'Compare Finglora and NailMock on price, free trials, browser try-on features, per-finger editing, friend polls, salon design passports, and pedicure support.',
     datePublished: '2026-12-18',
-    dateModified: '2026-12-18',
+    dateModified: '2026-12-23',
     directAnswer:
-      'Both Finglora and NailMock run directly in your browser with no app download, turning an uploaded bare-hand photo and inspiration screenshot into an AI manicure mockup. Pick NailMock if you also want toenail/pedicure previews ($9–$58 tiers); pick Finglora if you want lower entry pricing ($0 free starter + $3.99 Mini packs), per-finger AI Studio customization, 1-tap anonymous friend voting polls, or a #FGL salon Design Passport.',
+      `Both Finglora and NailMock run directly in your browser with no app download, turning an uploaded bare-hand photo and inspiration screenshot into an AI manicure mockup. Pick NailMock if you also want toenail/pedicure previews ($9–$58 tiers); pick Finglora if you want lower entry pricing ($0 free starter + ${MINI_PRICE} Mini packs), per-finger AI Studio customization, 1-tap anonymous friend voting polls, or a #FGL salon Design Passport.`,
     disclosure:
       'Published by Finglora. Pricing and public capability notes for NailMock reflect nailmock.com as checked December 18, 2026.',
     table: {
@@ -60,14 +75,14 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         {
           feature: 'Free preview before paying',
           values: [
-            '1 instant guest preview + 3 free credits on signup (no card)',
+            `${GUEST_FREE_CREDITS} instant guest previews + ${FREE_SIGNUP_CREDITS} free credits on signup (no card)`,
             'Promoted packages; check active promo terms on site',
           ],
         },
         {
           feature: 'Public USD pricing (Dec 2026)',
           values: [
-            'Packs from $3.99 (12 credits) to $18.99 (75); Monthly from $7.99 (30 credits/mo)',
+            `Packs from ${MINI_PRICE} (${CREDIT_PACKS[0].credits} credits) to ${DELUXE_PRICE} (${CREDIT_PACKS[2].credits}); Monthly from ${ESSENTIAL_PRICE} (${MONTHLY_PLANS[0].credits} credits/mo)`,
             '$9 to $58 tiers listed on nailmock.com/pricing',
           ],
         },
@@ -98,7 +113,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         heading: 'How Finglora differs in workflow',
         paragraphs: [
           'NailMock focuses cleanly on static hand and foot inspiration mockups. Finglora pairs a 200-look curated Explore library and custom inspiration upload with downstream tools for finishing decisions before you sit in the chair: tweaking individual nails (such as shortening almond tips or switching to chrome glaze in AI Studio), sending an A/B voting poll to friends who do not need an account, and exporting a #FGL Design Passport for your technician.',
-          'For occasional personal try-ons, Finglora lets you run 1 guest preview with zero registration and buy 12-credit packs for $3.99 ($0.33/credit) instead of committing to higher bundle minimums.',
+          `For occasional personal try-ons, Finglora lets you run ${GUEST_FREE_CREDITS} guest previews with zero registration and buy ${CREDIT_PACKS[0].credits}-credit packs for ${MINI_PRICE} ($0.33/credit) instead of committing to higher bundle minimums.`,
         ],
       },
       {
@@ -127,7 +142,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       {
         question: 'Can I test Finglora free before choosing between Finglora and NailMock?',
         answer:
-          'Yes. Finglora lets you generate 1 guest try-on preview immediately with no account or credit card, and grants 3 additional free credits when you create a free account.',
+          'Yes. Finglora lets you generate 3 guest try-on previews immediately with no account or credit card, and grants 3 additional free credits when you create a free account.',
       },
       {
         question: 'Which tool is better for collaborating with friends or a nail tech?',
@@ -169,7 +184,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         {
           feature: 'Pricing transparency (Dec 2026)',
           values: [
-            '1 free guest + 3 free signup; Packs from $3.99; Monthly $7.99–$29.99',
+            '3 free guest + 3 free signup; Packs from $3.99; Monthly $7.99–$29.99',
             'Free app download + in-app purchases/subscriptions (web /pricing returns 404)',
           ],
         },
@@ -192,7 +207,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         heading: 'Web-first studio vs all-in-one mobile app',
         paragraphs: [
           'If you do not want to install another mobile app or give App Store permissions just to test one manicure before an appointment, Finglora opens straight from any browser link. Upload a bare hand photo plus an Instagram or Pinterest reference—or pick from 200 curated sets across 20 trending aesthetics—and preview the result in seconds.',
-          'Unlike CutieCure, Finglora does not require a subscription gate to inspect exact pricing or buy a one-off pack for special occasions like weddings or holidays: you can start with 1 guest try-on + 3 free signup credits and top up $3.99 for 12 credits whenever needed.',
+          'Unlike CutieCure, Finglora does not require a subscription gate to inspect exact pricing or buy a one-off pack for special occasions like weddings or holidays: you can start with 3 guest try-ons + 3 free signup credits and top up $3.99 for 12 credits whenever needed.',
         ],
       },
     ],
@@ -232,7 +247,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     description:
       'Compare browser-based AI nail try-on tools vs live AR camera apps (Finglora, NailMock, Nail Art Maker, Aragon AI, YouCam Nails, Glamy) on realism, price, and zero-download access.',
     datePublished: '2026-12-18',
-    dateModified: '2026-12-18',
+    dateModified: '2026-12-23',
     directAnswer:
       'Browser-based photo AI tools like Finglora and NailMock produce the most realistic previews when you want to change nail length, extend shapes (almond, coffin, square), or test complex Instagram inspiration on your real hand with zero app download. Live AR camera apps like YouCam Nails stay better if you only want instant solid-color swatches on your existing nail length, while Lacquergram stays unmatched for real-world bottle swatch photos.',
     disclosure:
@@ -245,7 +260,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
           values: [
             'Yes (browser)',
             'Hand photo AI + per-finger studio + polls',
-            '1 guest + 3 free signup credits; Packs from $3.99; $7.99/mo',
+            `${STARTER_TRIAL_SUMMARY}; Packs from ${MINI_PRICE}; ${ESSENTIAL_PRICE}/mo`,
             'Testing Pinterest inspo, shapes, polls & salon #FGL briefs without an app',
           ],
         },
@@ -315,7 +330,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       {
         question: 'Can I preview nail designs on my hand without downloading an app or entering a credit card?',
         answer:
-          'Yes. On finglora.com/free-tryon you get 1 instant guest try-on with no account or credit card, and 3 additional free credits upon free signup.',
+          'Yes. On finglora.com/free-tryon you get 3 instant guest try-ons with no account or credit card, and 3 additional free credits upon free signup.',
       },
       {
         question: 'Which option is cheapest if I only visit a nail salon once a month?',
@@ -333,15 +348,15 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     description:
       'Compare the 12 most-recommended AI nail try-on tools (Nail-Designs.ai, NailMock, Finglora, Agalaz, Nail Blooms, Outwow, AnyTry, Designkit, NailMirror, CutieCure, Glamy, YouCam Nails) on free tier, pricing, custom inspo uploads, and salon briefs.',
     datePublished: '2026-12-18',
-    dateModified: '2026-12-18',
+    dateModified: '2026-12-23',
     directAnswer:
-      'For free quick no-signup previews, Nail-Designs.ai (800+ preset ideas), Nail Blooms (7 shapes), and Agalaz stand out. For full pre-salon decisions with lower pay-as-you-go pricing ($3.99 credit packs / $7.99 monthly vs $9/mo–$29 packs on NailMock or $3.99/wk subscriptions on Glamy), Finglora pairs custom Pinterest upload, per-finger AI Studio editing, anonymous friend polls, and a #FGL nail-tech brief with 1 free guest + 3 signup credits.',
+      `For free quick no-signup previews, Nail-Designs.ai (800+ preset ideas), Nail Blooms (7 shapes), and Agalaz stand out. For full pre-salon decisions with lower pay-as-you-go pricing (${MINI_PRICE} credit packs / ${ESSENTIAL_PRICE} monthly vs $9/mo–$29 packs on NailMock or $3.99/wk subscriptions on Glamy), Finglora pairs custom Pinterest upload, per-finger AI Studio editing, anonymous friend polls, and a #FGL nail-tech brief with ${STARTER_TRIAL_SUMMARY}.`,
     disclosure:
       'Published by Finglora. Third-party catalog counts and starting prices reflect public listings and vendor pages checked December 18, 2026.',
     table: {
       headers: ['Tool', 'Platform', 'Free Entry', 'Paid Price (Dec 2026)', 'Custom Inspo & Key Niche'],
       rows: [
-        { feature: 'Finglora', values: ['Web (browser)', '1 guest + 3 free signup credits', 'Packs from $3.99 · $7.99/mo', 'IG/Pinterest upload, per-finger AI Studio, Ask Friends polls, #FGL salon passport'] },
+        { feature: 'Finglora', values: ['Web (browser)', STARTER_TRIAL_SUMMARY, `Packs from ${MINI_PRICE} · ${ESSENTIAL_PRICE}/mo`, 'IG/Pinterest upload, per-finger AI Studio, Ask Friends polls, #FGL salon passport'] },
         { feature: 'Nail-Designs.ai', values: ['Web (browser)', 'Free starter, no signup', 'Web plans on site', '800+ browseable nail design styles & shape picker'] },
         { feature: 'NailMock', values: ['Web (browser)', 'Free tier on site', 'Starter $9/mo · Pro $29/mo · packs from $29', 'Still mockups for both hands and pedicure/toenails'] },
         { feature: 'Agalaz', values: ['Web (browser)', 'Free first render, no download/card', 'Credit tiers on site', 'Clean girl & custom Pinterest inspiration upload'] },
@@ -374,13 +389,13 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     },
     honestLimits: [
       'Finglora supports still hand photos only (no live AR video and no pedicures).',
-      'Finglora requires account signup after your first guest preview to claim your 3 free signup credits.',
+      `Finglora prompts free signup after your initial guest preview to unlock your ${FREE_SIGNUP_CREDITS} complimentary account credits (up to ${GUEST_FREE_CREDITS} guest previews before signup).`,
     ],
     faqs: [
       {
         question: 'Which AI nail try-on website avoids weekly App Store subscriptions?',
         answer:
-          'Finglora, Nail-Designs.ai, Nail Blooms, Agalaz, and NailMock all work in the browser without weekly app subscriptions. Finglora offers pay-as-you-go credit packs starting at $3.99 alongside $7.99/mo plans.',
+          `Finglora, Nail-Designs.ai, Nail Blooms, Agalaz, and NailMock all work in the browser without weekly app subscriptions. Finglora offers pay-as-you-go credit packs starting at ${MINI_PRICE} alongside ${ESSENTIAL_PRICE}/mo plans.`,
       },
       {
         question: 'Which tools accept your own Instagram or Pinterest nail photo?',
@@ -398,9 +413,9 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     description:
       'Compare Nail-Designs.ai (800+ preset styles) vs Finglora (Pinterest inspo upload, per-finger AI Studio editing, friend polls, and #FGL nail-tech Design Passports).',
     datePublished: '2026-12-18',
-    dateModified: '2026-12-18',
+    dateModified: '2026-12-23',
     directAnswer:
-      'Nail-Designs.ai stands out for fast no-signup browsing across 800+ preset nail ideas, whereas Finglora pairs 200+ curated styles across 20 editorial collections with per-finger AI Studio edits, anonymous Ask Friends voting polls, and shareable #FGL nail-tech briefs starting with 1 guest + 3 free signup previews and $3.99 packs.',
+      `Nail-Designs.ai stands out for fast no-signup browsing across 800+ preset nail ideas, whereas Finglora pairs 200+ curated styles across 20 editorial collections with per-finger AI Studio edits, anonymous Ask Friends voting polls, and shareable #FGL nail-tech briefs starting with ${STARTER_TRIAL_SUMMARY} and ${MINI_PRICE} packs.`,
     disclosure:
       'Published by Finglora. Nail-Designs.ai notes reflect public listings checked December 18, 2026.',
     table: {
@@ -411,7 +426,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         { feature: 'Per-finger editing & specs', values: ['Yes (AI Studio per-finger shape/finish/notes)', 'Full-set preset & prompt focus'] },
         { feature: 'Built-in friend voting poll', values: ['Yes (1-tap anonymous Ask Friends link)', 'Not built in'] },
         { feature: 'Salon brief / passport card', values: ['Yes (#FGL Design Passport)', 'Download preview image'] },
-        { feature: 'Entry price', values: ['1 guest + 3 signup credits free; $3.99 mini pack', 'Free to start, no card needed'] },
+        { feature: 'Entry price', values: [`${STARTER_TRIAL_SUMMARY}; ${MINI_PRICE} mini pack`, 'Free to start, no card needed'] },
       ],
     },
     sections: [
@@ -454,7 +469,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     description:
       'Complete factual overview of Finglora: browser-based AI nail try-on, 200+ curated styles, AI Studio editing, Ask Friends polls, #FGL Design Passports, and transparent USD pricing.',
     datePublished: '2026-12-18',
-    dateModified: '2026-12-18',
+    dateModified: '2026-12-23',
     directAnswer:
       'Finglora (finglora.com) is a browser-based AI virtual nail try-on studio where users upload a bare-hand photo, test inspiration photos or 200+ curated designs on their real skin tone, refine shape/length/finish per finger, poll friends anonymously, and export a #FGL Design Passport for their nail tech—with no app download required.',
     table: {
@@ -464,9 +479,9 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
         { feature: 'Try-on method', values: ['AI rendering on static uploaded bare-hand photo (not live camera AR)'] },
         { feature: 'Curated library', values: ['200+ looks across 20 editorial & classic nail styles'] },
         { feature: 'Supported shapes & finishes', values: ['Almond, Coffin, Oval, Square, Stiletto · Glossy, Matte, Chrome, Glitter'] },
-        { feature: 'Free starter tier', values: ['1 instant guest preview + 3 free signup credits (no card required)'] },
-        { feature: 'One-time credit packs', values: ['Mini 12 ($3.99) · Classic 35 ($9.99) · Deluxe 75 ($18.99) · Custom 12–300'] },
-        { feature: 'Monthly subscriptions', values: ['Essential 30/mo ($7.99) · Signature 70/mo ($15.99) · Studio 150/mo ($29.99)'] },
+        { feature: 'Free starter tier', values: [`${GUEST_FREE_CREDITS} instant guest previews + ${FREE_SIGNUP_CREDITS} free signup credits (no card required)`] },
+        { feature: 'One-time credit packs', values: [`Mini ${CREDIT_PACKS[0].credits} (${MINI_PRICE}) · Classic ${CREDIT_PACKS[1].credits} (${CLASSIC_PRICE}) · Deluxe ${CREDIT_PACKS[2].credits} (${DELUXE_PRICE}) · Custom 12–300`] },
+        { feature: 'Monthly subscriptions', values: [`Essential ${MONTHLY_PLANS[0].credits}/mo (${ESSENTIAL_PRICE}) · Signature ${MONTHLY_PLANS[1].credits}/mo (${SIGNATURE_PRICE}) · Studio ${MONTHLY_PLANS[2].credits}/mo (${STUDIO_PRICE})`] },
         { feature: 'Salon workflow', values: ['#FGL Design Passport card + 1-tap anonymous Ask Friends vote poll'] },
       ],
     },
@@ -494,7 +509,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
       {
         question: 'How many credits does one manicure preview use?',
         answer:
-          'Each AI virtual try-on or studio generation costs 1 credit. Guests get 1 free preview right away, and free accounts receive 3 additional credits.',
+          `Each AI virtual try-on or studio generation costs 1 credit. Guests get ${GUEST_FREE_CREDITS} free previews right away, and free accounts receive ${FREE_SIGNUP_CREDITS} additional credits.`,
       },
     ],
   },
@@ -507,7 +522,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     description:
       'Compare almond, oval, short square, squoval, coffin, and stiletto nail shapes for short, wide, or long fingers—plus how to test each on a bare-hand photo first.',
     datePublished: '2026-12-18',
-    dateModified: '2026-12-18',
+    dateModified: '2026-12-23',
     directAnswer:
       'To find the most flattering nail shape for your fingers, match the tip contour to your cuticle curve and finger proportions, then preview 2–3 silhouettes directly on a photo of your own bare hand in a browser tool like Finglora (supporting short to long almond, oval, square, coffin, and stiletto). Testing on your actual knuckle-to-tip ratio prevents paying $60–$120 for extensions that feel too narrow or bulky in real life.',
     table: {
@@ -543,7 +558,82 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
       {
         question: 'How can I test almond vs oval on my real hand for free?',
         answer:
-          'Visit finglora.com/free-tryon in your phone browser, upload a bare-hand photo, and run your complimentary guest try-on preview (plus 3 free signup credits to compare extra lengths).',
+          `Visit finglora.com/free-tryon in your phone browser, upload a bare-hand photo, and run ${GUEST_FREE_CREDITS} complimentary guest try-on previews (plus ${FREE_SIGNUP_CREDITS} free signup credits to compare extra lengths).`,
+      },
+    ],
+  },
+  {
+    slug: 'nail-shape-color-by-finger-skin-tone',
+    section: 'guide',
+    eyebrow: 'Undertone & Fit Playbook · 2026',
+    title: 'What Nail Shapes & Colors Suit Short Fingers and Different Skin Tones (2026)',
+    seoTitle: 'Best Nail Shapes & Colors for Short Fingers and Skin Undertones | Finglora',
+    description:
+      'Match short, wide, or long fingers and fair, warm olive, tan, or deep skin undertones with flattering gel shapes, sheer milky pinks, cherry reds, and glazed chromes.',
+    datePublished: '2026-12-23',
+    dateModified: '2026-12-23',
+    directAnswer:
+      'For short or wider fingers, short oval, squoval, and tapered soft almond create natural vertical length without harsh horizontal cut-offs. For color, match polish undertone rather than lightness alone: sheer cool pinks flatter rosy fair skin, warm caramel and glazed peach pop on golden/olive hands, and cherry mocha, espresso velvet, and bright chrome pop crisply on deep skin tones.',
+    table: {
+      headers: ['Hand Profile / Skin Tone', 'Most Flattering Shapes', 'High-Payoff Shades & Finishes', 'Common Mismatch to Avoid'],
+      rows: [
+        {
+          feature: 'Short or wider fingers',
+          values: ['Short oval, squoval, soft short almond', 'Vertical micro-French, monochrome nudes matching skin depth', 'Heavy blunt square tips with thick dark horizontal bands'],
+        },
+        {
+          feature: 'Cool / rosy fair undertone',
+          values: ['Short almond, squoval, medium oval', 'Quiet luxury sheer rose soap, cool pearl glaze, blue-based berry red', 'Flat orange-leaning yellows that make knuckles read redder'],
+        },
+        {
+          feature: 'Warm olive or golden undertone',
+          values: ['Medium almond, oval, tapered coffin', 'Milky warm beige, tortoiseshell amber, terracotta, champagne chrome', 'Chalky blue-white pastels that leave skin looking dull grey'],
+        },
+        {
+          feature: 'Deep / rich undertone',
+          values: ['Soft almond, long oval, clean square', 'Cherry mocha, burgundy cat-eye velvet, gold/copper chrome, crisp glazed ivory', 'Streaky 1-coat opaque milky whites with cool ash undertones'],
+        },
+      ],
+    },
+    sections: [
+      {
+        heading: 'Why Pinterest saves disappoint once painted on your actual hand',
+        paragraphs: [
+          'Salon clients routinely bring a trending Pinterest photo—such as milky pink glazed donut or dark cherry mocha—without accounting for ring-light color grading or cuticle-to-knuckle proportions. A sheer milky soap base formulated for cool pale fingers can turn ash-chalky over warm olive undertones, while a flat wide square nail tip visually shortens broader fingers.',
+          `Checking two competing colors or shapes directly over your own bare-hand daylight photo before sitting down eliminates guesswork: on finglora.com/free-tryon you can test ${GUEST_FREE_CREDITS} combinations free in your browser (plus ${FREE_SIGNUP_CREDITS} credits after free signup) before locking in a $60–$120 structured gel set.`,
+        ],
+      },
+      {
+        heading: 'Simple 3-question check when choosing between two trending shades',
+        paragraphs: [
+          'Use these quick contrasts whenever you are stuck between glazed chrome, velvet cat-eye, and classic French:',
+        ],
+        bullets: [
+          'Low contrast for length: Picking a translucent base close to your nail-bed depth blurs the free edge so shorter fingers read sleeker and longer.',
+          'Micro-French tip scale: Keep French tip thickness under ~1.5 mm on short nails; wide chalky tips split the nail plate visually.',
+          'Finish under real light: Velvet cat-eye and mirror chrome reflect warm vs cool undertones dramatically—compare glossy berry vs magnetized cherry cat-eye on the same photo before ordering.',
+        ],
+      },
+    ],
+    honestLimits: [
+      'Overhead still previews evaluate shade harmony and length ratios well, though indoor warm salon lamps always shift translucent pearl chromes slightly compared to window daylight.',
+      'True natural cuticle width dictates how slim a stiletto or coffin apex can safely be filed without pinching sidewalls.',
+    ],
+    faqs: [
+      {
+        question: 'Which nail shape makes short wide fingers look slimmer?',
+        answer:
+          'Short oval and softly tapered almond elongate short wide fingers best because curved sidewalls draw the eye vertically instead of ending in a flat horizontal block.',
+      },
+      {
+        question: 'Why does milky white or baby pink gel sometimes look chalky on olive or tan skin?',
+        answer:
+          'Opaque cool white pigments contrast harshly against warm yellow or olive undertones. Switching to warm neutral milky soap, sheer beige, or adding a warm pearl glazed finish blends cleanly with warm skin.',
+      },
+      {
+        question: 'How can I check whether burgundy red or glazed pink looks better on my skin tone first?',
+        answer:
+          `Upload a daylight bare-hand photo at finglora.com/free-tryon and render both finishes directly onto your skin tone (${GUEST_FREE_CREDITS} guest previews free with no app or signup required).`,
       },
     ],
   },
@@ -558,7 +648,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     datePublished: '2026-12-18',
     dateModified: '2026-12-18',
     directAnswer:
-      'You can transfer any saved Pinterest or Instagram nail photo onto a picture of your bare hand directly inside Safari or Chrome using a browser tool like Finglora (1 free guest preview with no signup) or NailMock. Because studio lighting and skin undertones shift how sheer milky pinks, glazed chromes, and cherry reds read in person, checking the look on your own hand avoids shade clashes before buying gel.',
+      'You can transfer any saved Pinterest or Instagram nail photo onto a picture of your bare hand directly inside Safari or Chrome using a browser tool like Finglora (3 free guest previews with no signup) or NailMock. Because studio lighting and skin undertones shift how sheer milky pinks, glazed chromes, and cherry reds read in person, checking the look on your own hand avoids shade clashes before buying gel.',
     sections: [
       {
         heading: 'Why Pinterest nail photos mislead salon clients',

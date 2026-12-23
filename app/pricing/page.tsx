@@ -6,7 +6,7 @@ import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
 const PAGE_TITLE = 'Plans & Credits | Finglora';
 const PAGE_DESCRIPTION =
-  'Compare Finglora virtual nail try-on credit packs and monthly studio plans. Start with 3 complimentary credits.';
+  'Compare Finglora virtual nail try-on credit packs from $3.99 and monthly studio plans. Start with 3 free guest previews and 3 signup credits.';
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,

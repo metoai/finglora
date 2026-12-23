@@ -12,7 +12,7 @@ import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
 const DEFAULT_TITLE = 'Finglora | See any nail look on your hand before you book';
 const DEFAULT_DESCRIPTION =
-  'Upload any existing Pinterest or Instagram nail photo and transfer that exact design onto your own hand photo in seconds. Customize shades and shapes in AI Studio, ask friends to vote, and share a brief with your nail tech.';
+  'Upload any Pinterest or Instagram nail photo and preview that exact shade, shape, and finish on your real hand photo in seconds before you book.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

@@ -216,7 +216,7 @@ export function EditorialPageShell({
                 Test a look on your own hand first
               </h2>
               <p className="text-xs text-stone-600">
-                1 instant guest preview with no signup, plus 3 free credits when you create an account.
+                3 instant guest previews with no signup, plus 3 free credits when you create an account.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">

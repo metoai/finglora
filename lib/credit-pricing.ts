@@ -1,4 +1,4 @@
-export const GUEST_FREE_CREDITS = 1;
+export const GUEST_FREE_CREDITS = 3;
 export const FREE_SIGNUP_CREDITS = 3;
 
 export const CREDIT_PACKS = [

@@ -128,7 +128,7 @@ export function CreditPricingModal({
             <p className="text-xs text-stone-600 max-w-xs mx-auto leading-relaxed">
               {guestDailyLimitReached
                 ? `Sorry, there are no free guest previews left today. Sign up for a free account in seconds to get ${FREE_SIGNUP_CREDITS} free try-ons and save your hand photo.`
-                : `Sorry, your free guest preview is used. Sign up for a free account in seconds to get ${FREE_SIGNUP_CREDITS} free try-ons and save your hand photo.`}
+                : `Sorry, your free guest previews are used. Sign up for a free account in seconds to get ${FREE_SIGNUP_CREDITS} free try-ons and save your hand photo.`}
             </p>
           </div>
 
