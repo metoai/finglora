@@ -18,19 +18,19 @@ export const revalidate = 3600;
 export async function GET() {
   const packLines = CREDIT_PACKS.map((pack) => {
     const perCredit = formatUsd(Math.round(pack.cents / pack.credits));
-    return `- **${pack.name} Pack (${pack.credits} credits):** ${formatUsd(pack.cents)} one-time (${perCredit}/preview) — ${SITE_URL}/pricing?offer=${pack.id}`;
+    return `- **${pack.name} Pack (${pack.credits} credits):** ${formatUsd(pack.cents)} one-time (${perCredit}/preview): ${SITE_URL}/pricing#${pack.id}`;
   }).join('\n');
 
   const monthlyLines = MONTHLY_PLANS.map((plan) => {
     const perCredit = formatUsd(Math.round(plan.cents / plan.credits));
-    return `- **${plan.name} Monthly (${plan.credits} credits/month):** ${formatUsd(plan.cents)}/month (${perCredit}/preview) — ${SITE_URL}/pricing?offer=${plan.id}`;
+    return `- **${plan.name} Monthly (${plan.credits} credits/month):** ${formatUsd(plan.cents)}/month (${perCredit}/preview): ${SITE_URL}/pricing#${plan.id}`;
   }).join('\n');
 
   const customMinPrice = formatUsd(customPackPrice(MIN_CUSTOM_CREDITS) ?? CREDIT_PACKS[0].cents);
   const customMaxPrice = formatUsd(customPackPrice(MAX_CUSTOM_CREDITS) ?? 0);
 
   const markdown = [
-    `# Pricing — ${SITE_NAME}`,
+    `# Pricing: ${SITE_NAME}`,
     '',
     `> Source of truth for ${SITE_NAME} (${SITE_URL}/pricing). 1 credit = 1 AI virtual nail preview or studio customization.`,
     '',
@@ -40,7 +40,7 @@ export async function GET() {
     '',
     '## One-Time Credit Packs (Never Expire)',
     packLines,
-    `- **Custom Slider (${MIN_CUSTOM_CREDITS}–${MAX_CUSTOM_CREDITS} credits):** ${customMinPrice} base (${MIN_CUSTOM_CREDITS} credits) + ${formatUsd(EXTRA_CUSTOM_CREDIT_CENTS)} per additional credit (up to ${customMaxPrice} for ${MAX_CUSTOM_CREDITS} credits)`,
+    `- **Custom Slider (${MIN_CUSTOM_CREDITS}-${MAX_CUSTOM_CREDITS} credits):** ${customMinPrice} base (${MIN_CUSTOM_CREDITS} credits) + ${formatUsd(EXTRA_CUSTOM_CREDIT_CENTS)} per additional credit (up to ${customMaxPrice} for ${MAX_CUSTOM_CREDITS} credits)`,
     '',
     '## Monthly Studio Subscriptions (Cancel Anytime)',
     monthlyLines,

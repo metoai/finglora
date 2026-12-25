@@ -115,7 +115,46 @@ export default function FreeTryOnPage() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="font-serif text-lg text-[#181216]">Try-On Questions &amp; Answers</h2>
+            <h2 className="font-serif text-lg text-[#181216]">
+              How does browser virtual nail try-on work on Finglora?
+            </h2>
+            <div className="overflow-x-auto rounded-2xl border border-stone-200/90 bg-white">
+              <table className="w-full text-left text-xs sm:text-[13px]">
+                <caption className="sr-only">Finglora free browser virtual nail try-on specifications</caption>
+                <thead className="border-b border-stone-200 bg-stone-50/80 text-stone-700">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Feature</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Included in Free Try-On</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  <tr>
+                    <th scope="row" className="px-4 py-3 font-semibold text-stone-900">Device &amp; install</th>
+                    <td className="px-4 py-3 text-stone-600">iOS Safari, Android Chrome, desktop browser (no app download)</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-4 py-3 font-semibold text-stone-900">Free starter credits</th>
+                    <td className="px-4 py-3 text-stone-600">3 guest previews + 3 free account credits (no card required)</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-4 py-3 font-semibold text-stone-900">Inspo input</th>
+                    <td className="px-4 py-3 text-stone-600">Curated library or upload/paste any Pinterest or Instagram nail photo</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-4 py-3 font-semibold text-stone-900">Shapes &amp; finishes</th>
+                    <td className="px-4 py-3 text-stone-600">Almond, oval, coffin, square, stiletto; glossy, matte, chrome, cat-eye, glitter</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-4 py-3 font-semibold text-stone-900">Scope limits</th>
+                    <td className="px-4 py-3 text-stone-600">Static hand-photo rendering only (no live moving AR video or pedicures)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h2 className="font-serif text-lg text-[#181216]">Try-on questions &amp; answers</h2>
             <div className="divide-y divide-stone-200/80 rounded-2xl border border-stone-200/80 bg-white">
               {TRYON_FAQS.map((faq) => (
                 <div key={faq.question} className="p-4 sm:p-5 space-y-1">

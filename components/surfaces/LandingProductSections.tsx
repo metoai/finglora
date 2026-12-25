@@ -1615,7 +1615,7 @@ const HOME_FAQS = [
   },
   {
     q: 'How much do extra nail previews cost after free credits?',
-    a: 'One-time packs start at $3.99 (12 credits — $0.33 each), Classic 35 ($9.99), Deluxe 75 ($18.99), or custom 12–300 credits. Monthly plans start at $7.99/mo (Essential 30 credits). 1 credit = 1 preview.',
+    a: 'One-time packs start at $3.99 (12 credits, $0.33 each), Classic 35 ($9.99), Deluxe 75 ($18.99), or custom 12-300 credits. Monthly plans start at $7.99/mo (Essential 30 credits). 1 credit equals 1 preview.',
   },
   {
     q: 'What nail shapes, lengths, and finishes can I preview?',
@@ -1645,6 +1645,12 @@ function HomeQuickFactsSection() {
               Built for browser speed with transparent credit packs, static hand-photo realism, and visual salon briefs.
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-2 text-xs font-medium text-stone-700">
+              <Link href="/free-tryon" className="underline underline-offset-2 hover:text-berry">
+                Free Browser Try-On
+              </Link>
+              <Link href="/pricing" className="underline underline-offset-2 hover:text-berry">
+                Plans &amp; Pricing
+              </Link>
               <Link href="/styles" className="underline underline-offset-2 hover:text-berry">
                 All Nail Styles
               </Link>
@@ -1662,6 +1668,9 @@ function HomeQuickFactsSection() {
               </Link>
               <Link href="/styles/modern-micro-french" className="underline underline-offset-2 hover:text-berry">
                 Micro French Tips
+              </Link>
+              <Link href="/guides/nail-shape-color-by-finger-skin-tone" className="underline underline-offset-2 hover:text-berry">
+                Shape &amp; Skin Tone Guide
               </Link>
               <Link href="/guides/browser-nail-try-on-pinterest-to-hand" className="underline underline-offset-2 hover:text-berry">
                 Pinterest-to-Hand Guide

@@ -62,7 +62,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     datePublished: '2026-12-18',
     dateModified: '2026-12-23',
     directAnswer:
-      `Both Finglora and NailMock run directly in your browser with no app download, turning an uploaded bare-hand photo and inspiration screenshot into an AI manicure mockup. Pick NailMock if you also want toenail/pedicure previews ($9–$58 tiers); pick Finglora if you want lower entry pricing ($0 free starter + ${MINI_PRICE} Mini packs), per-finger AI Studio customization, 1-tap anonymous friend voting polls, or a #FGL salon Design Passport.`,
+      `Both Finglora and NailMock run directly in your browser with no app download, turning an uploaded bare-hand photo and inspiration screenshot into an AI manicure mockup. Pick NailMock if you also want toenail/pedicure previews ($9-$58 tiers); pick Finglora if you want lower entry pricing ($0 free starter + ${MINI_PRICE} Mini packs), per-finger AI Studio customization, 1-tap anonymous friend voting polls, or a #FGL salon Design Passport.`,
     disclosure:
       'Published by Finglora. Pricing and public capability notes for NailMock reflect nailmock.com as checked December 18, 2026.',
     table: {
@@ -119,7 +119,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       {
         heading: 'Pricing & value breakdown',
         paragraphs: [
-          'Finglora supports both pay-as-you-go packs (Mini 12 credits at $3.99, Classic 35 at $9.99, Deluxe 75 at $18.99, or a custom 12–300 credit slider) and monthly Studio plans (Essential 30/mo at $7.99, Signature 70/mo at $15.99, Studio 150/mo at $29.99). Every preview consumes 1 credit.',
+          'Finglora supports both pay-as-you-go packs (Mini 12 credits at $3.99, Classic 35 at $9.99, Deluxe 75 at $18.99, or a custom 12-300 credit slider) and monthly Studio plans (Essential 30/mo at $7.99, Signature 70/mo at $15.99, Studio 150/mo at $29.99). Every preview consumes 1 credit.',
         ],
       },
     ],
@@ -167,7 +167,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     datePublished: '2026-12-18',
     dateModified: '2026-12-18',
     directAnswer:
-      'CutieCure is a native iPhone and Android mobile app pairing photo-based AI nail try-ons with a 0–100 nail health check and salon booking software, while Finglora is a zero-download web app focused on hand-photo inspiration testing, per-finger editing, friend polls, and salon #FGL specs. Pick CutieCure if you want a dedicated mobile app with nail health tracking; pick Finglora if you want instant browser access with transparent $3.99–$29.99 web pricing.',
+      'CutieCure is a native iPhone and Android mobile app pairing photo-based AI nail try-ons with a 0-100 nail health check and salon booking software, while Finglora is a zero-download web app focused on hand-photo inspiration testing, per-finger editing, friend polls, and salon #FGL specs. Pick CutieCure if you want a dedicated mobile app with nail health tracking; pick Finglora if you want instant browser access with transparent $3.99-$29.99 web pricing.',
     disclosure:
       'Published by Finglora. CutieCure details reflect cutiecure.app and public App Store listings checked December 18, 2026.',
     table: {
@@ -175,7 +175,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       rows: [
         {
           feature: 'Platform',
-          values: ['Web browser (Safari, Chrome, Desktop — 0 MB download)', 'iOS & Android native mobile apps (App Store & Google Play)'],
+          values: ['Web browser (Safari, Chrome, Desktop, 0 MB download)', 'iOS & Android native mobile apps (App Store & Google Play)'],
         },
         {
           feature: 'Try-on mode',
@@ -184,13 +184,13 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         {
           feature: 'Pricing transparency (Dec 2026)',
           values: [
-            '3 free guest + 3 free signup; Packs from $3.99; Monthly $7.99–$29.99',
+            '3 free guest + 3 free signup; Packs from $3.99; Monthly $7.99-$29.99',
             'Free app download + in-app purchases/subscriptions (web /pricing returns 404)',
           ],
         },
         {
           feature: 'Nail health diagnostics',
-          values: ['No (focuses strictly on visual design & salon specs)', 'Yes (AI nail photo score 0–100 + care recommendations)'],
+          values: ['No (focuses strictly on visual design & salon specs)', 'Yes (AI nail photo score 0-100 + care recommendations)'],
         },
         {
           feature: 'Per-finger AI edits & friend voting',
@@ -206,7 +206,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       {
         heading: 'Web-first studio vs all-in-one mobile app',
         paragraphs: [
-          'If you do not want to install another mobile app or give App Store permissions just to test one manicure before an appointment, Finglora opens straight from any browser link. Upload a bare hand photo plus an Instagram or Pinterest reference—or pick from 200 curated sets across 20 trending aesthetics—and preview the result in seconds.',
+          'If you do not want to install another mobile app or give App Store permissions just to test one manicure before an appointment, Finglora opens straight from any browser link. Upload a bare hand photo plus an Instagram or Pinterest reference (or pick from 200 curated sets across 20 styles), and preview the result in seconds.',
           'Unlike CutieCure, Finglora does not require a subscription gate to inspect exact pricing or buy a one-off pack for special occasions like weddings or holidays: you can start with 3 guest try-ons + 3 free signup credits and top up $3.99 for 12 credits whenever needed.',
         ],
       },
@@ -217,7 +217,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         {
           name: 'CutieCure (cutiecure.app)',
           reason:
-            'Choose CutieCure if you specifically want an AI nail health severity score (0–100), prefer an iOS/Android native app available in 12 languages, or are a salon looking for appointment-booking software.',
+            'Choose CutieCure if you specifically want an AI nail health severity score (0-100), prefer an iOS/Android native app available in 12 languages, or are a salon looking for appointment-booking software.',
         },
       ],
     },
@@ -266,7 +266,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         },
         {
           feature: 'NailMock (nailmock.com)',
-          values: ['Yes (browser)', 'Static hand/foot AI photo mockup', 'Listed packages $9–$58 on site', 'Previewing both hands and pedicure/toenail looks'],
+          values: ['Yes (browser)', 'Static hand/foot AI photo mockup', 'Listed packages $9-$58 on site', 'Previewing both hands and pedicure/toenail looks'],
         },
         {
           feature: 'Nail Art Maker',
@@ -335,7 +335,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       {
         question: 'Which option is cheapest if I only visit a nail salon once a month?',
         answer:
-          'One-time credit packs such as Finglora Mini ($3.99 for 12 try-on previews) or free preset tools like Nail Art Maker cost significantly less than $3.99–$4.99 weekly mobile app subscriptions.',
+          'One-time credit packs such as Finglora Mini ($3.99 for 12 try-on previews) or free preset tools like Nail Art Maker cost far less than $3.99-$4.99 weekly mobile app subscriptions.',
       },
     ],
   },
@@ -350,7 +350,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
     datePublished: '2026-12-18',
     dateModified: '2026-12-23',
     directAnswer:
-      `For free quick no-signup previews, Nail-Designs.ai (800+ preset ideas), Nail Blooms (7 shapes), and Agalaz stand out. For full pre-salon decisions with lower pay-as-you-go pricing (${MINI_PRICE} credit packs / ${ESSENTIAL_PRICE} monthly vs $9/mo–$29 packs on NailMock or $3.99/wk subscriptions on Glamy), Finglora pairs custom Pinterest upload, per-finger AI Studio editing, anonymous friend polls, and a #FGL nail-tech brief with ${STARTER_TRIAL_SUMMARY}.`,
+      `For free quick no-signup previews, Nail-Designs.ai (800+ preset ideas), Nail Blooms (7 shapes), and Agalaz stand out. For full pre-salon decisions with lower pay-as-you-go pricing (${MINI_PRICE} credit packs / ${ESSENTIAL_PRICE} monthly vs $9/mo-$29 packs on NailMock or $3.99/wk subscriptions on Glamy), Finglora pairs custom Pinterest upload, per-finger AI Studio editing, anonymous friend polls, and a #FGL nail-tech brief with ${STARTER_TRIAL_SUMMARY}.`,
     disclosure:
       'Published by Finglora. Third-party catalog counts and starting prices reflect public listings and vendor pages checked December 18, 2026.',
     table: {
@@ -365,9 +365,9 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         { feature: 'AnyTry', values: ['Web (browser)', 'Free no-signup test', 'Web credit tiers', 'Quick single-photo browser try-on'] },
         { feature: 'Designkit', values: ['Web (browser)', 'Free trial generator', 'Subscription / credits', 'Prompt-based AI nail image generator'] },
         { feature: 'NailMirror / Nail Mirror', values: ['iOS app', 'Free download / limited', 'In-app subscriptions', 'iPhone photo mockup generator'] },
-        { feature: 'CutieCure', values: ['iOS & Android', 'Free download', 'In-app purchases', 'AI try-on + 0–100 nail health check + salon booking'] },
-        { feature: 'Glamy', values: ['iOS app', '3 free try-ons', 'Pro $3.99/wk · $49.99–$79.99/yr', 'Weekly mobile subscription + appointment reminders'] },
-        { feature: 'YouCam Nails', values: ['iOS & Android', 'Free base shades', '$5.99–$31.99 in-app', 'Real-time live AR camera mirror using built-in 1,000+ catalog'] },
+        { feature: 'CutieCure', values: ['iOS & Android', 'Free download', 'In-app purchases', 'AI try-on + 0-100 nail health check + salon booking'] },
+        { feature: 'Glamy', values: ['iOS app', '3 free try-ons', 'Pro $3.99/wk · $49.99-$79.99/yr', 'Weekly mobile subscription + appointment reminders'] },
+        { feature: 'YouCam Nails', values: ['iOS & Android', 'Free base shades', '$5.99-$31.99 in-app', 'Real-time live AR camera mirror using built-in 1,000+ catalog'] },
       ],
     },
     sections: [
@@ -375,7 +375,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
         heading: 'Picks by actual buyer job',
         paragraphs: [
           'Pick YouCam Nails if you only want real-time moving camera color checks on your existing nail length. Pick NailMock if you specifically want pedicure/toenail previews on feet photos. Pick Nail-Designs.ai or Nail Blooms for quick unauthenticated shape/style browsing.',
-          'Pick Finglora when you are preparing for a real $60–$120 salon appointment and want to upload any Pinterest screenshot, adjust individual fingers (almond, oval, coffin, square, stiletto), run a 1-tap vote with friends, or hand your tech an exact #FGL Design Passport without paying weekly App Store fees.',
+          'Pick Finglora when you are preparing for a real $60-$120 salon appointment and want to upload any Pinterest screenshot, adjust individual fingers (almond, oval, coffin, square, stiletto), run a 1-tap vote with friends, or hand your tech an exact #FGL Design Passport without paying weekly App Store fees.',
         ],
       },
     ],
@@ -433,7 +433,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       {
         heading: 'Choosing between a large preset gallery and a salon consultation workflow',
         paragraphs: [
-          'If you strictly want to scroll a massive inspiration gallery and test quick text ideas with zero registration, Nail-Designs.ai is fast and convenient. Once you narrow down to two finalists or want exact per-finger specifications—such as shortening one accent finger, testing chrome glaze vs velvet cat-eye, or letting friends vote before paying for gel extensions—Finglora covers the complete consultation loop through to your salon chair.',
+          'If you strictly want to scroll a massive inspiration gallery and test quick text ideas with zero registration, Nail-Designs.ai is fast and convenient. Once you narrow down to two finalists or want exact per-finger specifications (such as shortening one accent finger, comparing chrome glaze vs velvet cat-eye, or letting friends vote before booking gel extensions), Finglora covers the complete consultation loop through to your salon chair.',
         ],
       },
     ],
@@ -447,7 +447,7 @@ export const COMPARE_ARTICLES: readonly AeoArticle[] = [
       ],
     },
     honestLimits: [
-      'Finglora offers 200+ curated styles (fewer preset templates than Nail-Designs.ai’s 800+), prioritizing depth via custom IG/Pinterest upload and per-finger AI Studio customization.',
+      'Finglora offers 200+ curated styles (fewer preset templates than Nail-Designs.ai\'s 800+), prioritizing depth via custom IG/Pinterest upload and per-finger AI Studio customization.',
     ],
     faqs: [
       {
@@ -471,16 +471,16 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     datePublished: '2026-12-18',
     dateModified: '2026-12-23',
     directAnswer:
-      'Finglora (finglora.com) is a browser-based AI virtual nail try-on studio where users upload a bare-hand photo, test inspiration photos or 200+ curated designs on their real skin tone, refine shape/length/finish per finger, poll friends anonymously, and export a #FGL Design Passport for their nail tech—with no app download required.',
+      'Finglora (finglora.com) is a browser-based AI virtual nail try-on studio where users upload a bare-hand photo, test inspiration photos or 200+ curated designs on their real skin tone, refine shape/length/finish per finger, poll friends anonymously, and export a #FGL Design Passport for their nail tech, with no app download required.',
     table: {
       headers: ['Attribute', 'Verified Specification'],
       rows: [
-        { feature: 'Platform', values: ['Web app (iOS Safari, Android Chrome, Desktop) — zero install'] },
+        { feature: 'Platform', values: ['Web app (iOS Safari, Android Chrome, Desktop), zero install'] },
         { feature: 'Try-on method', values: ['AI rendering on static uploaded bare-hand photo (not live camera AR)'] },
         { feature: 'Curated library', values: ['200+ looks across 20 editorial & classic nail styles'] },
         { feature: 'Supported shapes & finishes', values: ['Almond, Coffin, Oval, Square, Stiletto · Glossy, Matte, Chrome, Glitter'] },
         { feature: 'Free starter tier', values: [`${GUEST_FREE_CREDITS} instant guest previews + ${FREE_SIGNUP_CREDITS} free signup credits (no card required)`] },
-        { feature: 'One-time credit packs', values: [`Mini ${CREDIT_PACKS[0].credits} (${MINI_PRICE}) · Classic ${CREDIT_PACKS[1].credits} (${CLASSIC_PRICE}) · Deluxe ${CREDIT_PACKS[2].credits} (${DELUXE_PRICE}) · Custom 12–300`] },
+        { feature: 'One-time credit packs', values: [`Mini ${CREDIT_PACKS[0].credits} (${MINI_PRICE}) · Classic ${CREDIT_PACKS[1].credits} (${CLASSIC_PRICE}) · Deluxe ${CREDIT_PACKS[2].credits} (${DELUXE_PRICE}) · Custom 12-300`] },
         { feature: 'Monthly subscriptions', values: [`Essential ${MONTHLY_PLANS[0].credits}/mo (${ESSENTIAL_PRICE}) · Signature ${MONTHLY_PLANS[1].credits}/mo (${SIGNATURE_PRICE}) · Studio ${MONTHLY_PLANS[2].credits}/mo (${STUDIO_PRICE})`] },
         { feature: 'Salon workflow', values: ['#FGL Design Passport card + 1-tap anonymous Ask Friends vote poll'] },
       ],
@@ -490,7 +490,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
         heading: 'Core features built around avoiding $80 salon regret',
         paragraphs: [
           '1. Try On & Inspiration Extraction: Upload your bare hand photo and pair it with any Instagram or Pinterest nail photo, or pick a curated look from Explore (covering Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Isolated Chrome, Tortoiseshell, Aura Airbrush, and more).',
-          '2. AI Studio Per-Finger Control: Adjust any look using plain text prompts or shape/length/finish controls—so you can preview how a trending almond chrome set translates onto shorter oval or square nails before booking.',
+          '2. AI Studio Per-Finger Control: Adjust any look using plain text prompts or shape/length/finish controls, letting you preview how a trending almond chrome set translates onto shorter oval or square nails before booking.',
           '3. Ask Friends Polling & #FGL Design Passport: Share a 1-tap A/B comparison card so friends vote without signing up, then bring the final #FGL Design Passport card directly to your salon chair.',
         ],
       },
@@ -520,11 +520,11 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     title: 'How to Know Which Nail Shape Suits Your Fingers Before Booking',
     seoTitle: 'Preview Nail Shapes on Your Hand | Finglora',
     description:
-      'Compare almond, oval, short square, squoval, coffin, and stiletto nail shapes for short, wide, or long fingers—plus how to test each on a bare-hand photo first.',
+      'Compare almond, oval, short square, squoval, coffin, and stiletto nail shapes for short, wide, or long fingers, plus how to test each on a bare-hand photo first.',
     datePublished: '2026-12-18',
     dateModified: '2026-12-23',
     directAnswer:
-      'To find the most flattering nail shape for your fingers, match the tip contour to your cuticle curve and finger proportions, then preview 2–3 silhouettes directly on a photo of your own bare hand in a browser tool like Finglora (supporting short to long almond, oval, square, coffin, and stiletto). Testing on your actual knuckle-to-tip ratio prevents paying $60–$120 for extensions that feel too narrow or bulky in real life.',
+      'To find the most flattering nail shape for your fingers, match the tip contour to your cuticle curve and finger proportions, then preview 2-3 silhouettes directly on a photo of your own bare hand in a browser tool like Finglora (supporting short to long almond, oval, square, coffin, and stiletto). Testing on your actual knuckle-to-tip ratio prevents paying $60-$120 for extensions that feel too narrow or bulky in real life.',
     table: {
       headers: ['Shape', 'Visual Effect on Fingers', 'Best Hand / Finger Fit', 'Salon Maintenance Note'],
       rows: [
@@ -540,8 +540,8 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
         heading: 'Three-step check before your appointment',
         paragraphs: [
           '1. Check your cuticle arc: If your base cuticle forms a soft U-shape, oval or almond tips create continuous visual length. If your cuticle line is flatter and squared, squoval or crisp short square aligns naturally.',
-          '2. Upload one straight-on daylight photo of your bare hand: Guessing off someone else’s Instagram hand misleads you because lighting, camera lens distance, and palm width distort scale.',
-          '3. Compare two finalists side by side: Preview short oval vs medium almond on your real fingers (for example using Finglora’s shape & length selector on finglora.com/free-tryon) before telling your nail tech.',
+          '2. Upload one straight-on daylight photo of your bare hand: Guessing off someone else\'s Instagram hand misleads you because lighting, camera lens distance, and palm width distort scale.',
+          '3. Compare two finalists side by side: Preview short oval vs medium almond on your real fingers (for example using Finglora\'s shape & length selector on finglora.com/free-tryon) before telling your nail tech.',
         ],
       },
     ],
@@ -553,7 +553,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
       {
         question: 'Can almond nails work on short or chubby fingers?',
         answer:
-          'Yes—short-to-medium soft almond is one of the best shapes for visually slimming and elongating shorter or wider fingers because tapered sides draw the eye upward.',
+          'Yes. Short-to-medium soft almond is one of the best shapes for visually slimming and elongating shorter or wider fingers because tapered sides draw the eye upward.',
       },
       {
         question: 'How can I test almond vs oval on my real hand for free?',
@@ -599,8 +599,8 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
       {
         heading: 'Why Pinterest saves disappoint once painted on your actual hand',
         paragraphs: [
-          'Salon clients routinely bring a trending Pinterest photo—such as milky pink glazed donut or dark cherry mocha—without accounting for ring-light color grading or cuticle-to-knuckle proportions. A sheer milky soap base formulated for cool pale fingers can turn ash-chalky over warm olive undertones, while a flat wide square nail tip visually shortens broader fingers.',
-          `Checking two competing colors or shapes directly over your own bare-hand daylight photo before sitting down eliminates guesswork: on finglora.com/free-tryon you can test ${GUEST_FREE_CREDITS} combinations free in your browser (plus ${FREE_SIGNUP_CREDITS} credits after free signup) before locking in a $60–$120 structured gel set.`,
+          'Salon clients routinely bring a trending Pinterest photo (such as milky pink glazed donut or dark cherry mocha) without accounting for ring-light color grading or cuticle-to-knuckle proportions. A sheer milky soap base formulated for cool pale fingers can turn ash-chalky over warm olive undertones, while a flat wide square nail tip visually shortens broader fingers.',
+          `Checking two competing colors or shapes directly over your own bare-hand daylight photo before sitting down eliminates guesswork: on finglora.com/free-tryon you can test ${GUEST_FREE_CREDITS} combinations free in your browser (plus ${FREE_SIGNUP_CREDITS} credits after free signup) before locking in a $60-$120 structured gel set.`,
         ],
       },
       {
@@ -611,7 +611,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
         bullets: [
           'Low contrast for length: Picking a translucent base close to your nail-bed depth blurs the free edge so shorter fingers read sleeker and longer.',
           'Micro-French tip scale: Keep French tip thickness under ~1.5 mm on short nails; wide chalky tips split the nail plate visually.',
-          'Finish under real light: Velvet cat-eye and mirror chrome reflect warm vs cool undertones dramatically—compare glossy berry vs magnetized cherry cat-eye on the same photo before ordering.',
+          'Finish under real light: Velvet cat-eye and mirror chrome reflect warm vs cool undertones sharply. Compare glossy berry vs magnetized cherry cat-eye on the same photo before ordering.',
         ],
       },
     ],
@@ -653,7 +653,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
       {
         heading: 'Why Pinterest nail photos mislead salon clients',
         paragraphs: [
-          'Most viral Pinterest nail pictures use ring lights, color grading, and hands with a completely different skin undertone (warm, olive, rosy, or deep) and nail-bed length than yours. A milky soap shade that looks luminous on cool fair skin can look chalky on warm olive tones—while deep cherry mocha or espresso chrome pops differently across every undertone.',
+          'Most viral Pinterest nail pictures use ring lights, color grading, and hands with a completely different skin undertone (warm, olive, rosy, or deep) and nail-bed length than yours. A milky soap shade that looks luminous on cool fair skin can look chalky on warm olive tones, while deep cherry mocha or espresso chrome pops differently across every undertone.',
         ],
       },
       {
@@ -662,9 +662,9 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
           'Take 10 seconds to capture a reference photo you can reuse across looks:',
         ],
         bullets: [
-          'Stand near indirect natural window light—avoid dim bathroom bulbs or harsh orange lamps.',
+          'Stand near indirect natural window light. Avoid dim bathroom bulbs or harsh orange lamps.',
           'Hold your bare hand flat over a plain neutral tabletop or linen surface with fingers slightly separated.',
-          'Keep your camera roughly 10–14 inches above your knuckles so fingers stay unwarped by wide-angle distortion.',
+          'Keep your camera roughly 10-14 inches above your knuckles so fingers stay unwarped by wide-angle distortion.',
           'If copying from Instagram or Pinterest, crop closely onto the manicure photo so the model reads the nail texture cleanly.',
         ],
       },
@@ -693,11 +693,11 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     title: 'How to Show Your Nail Tech Exactly What You Want Without Miscommunication',
     seoTitle: 'How to Brief Your Nail Tech Clearly | Finglora',
     description:
-      'Learn the 5 exact details nail technicians look for beyond a Pinterest photo—and how to share a #FGL Nail Design Passport before sitting in the chair.',
+      'Learn the 5 exact details nail technicians look for beyond a Pinterest photo, and how to share a #FGL Nail Design Passport before sitting in the chair.',
     datePublished: '2026-12-18',
     dateModified: '2026-12-18',
     directAnswer:
-      'Showing a random Pinterest photo often leads to chair confusion because techs cannot tell which element you actually want—the length, the shape, the sheer base, or the accent art. Sending a single visual mockup on your own hand alongside 5 explicit specs (shape, length, base opacity, finish, and per-finger accents—such as Finglora’s #FGL Design Passport) lets both client and artist align in 30 seconds.',
+      'Showing a random Pinterest photo often leads to chair confusion because techs cannot tell which element you actually want: the length, the shape, the sheer base, or the accent art. Sending a single visual mockup on your own hand alongside 5 explicit specs (shape, length, base opacity, finish, and per-finger accents, such as Finglora\'s #FGL Design Passport) lets both client and artist align in 30 seconds.',
     table: {
       headers: ['Consultation Spec', 'Common Mistake', 'Exact Note Your Tech Needs'],
       rows: [
@@ -713,7 +713,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
         heading: 'How to prepare before booking complex nail art',
         paragraphs: [
           '1. Narrow down to 1 final look before your appointment: If you are torn between two designs (for instance Tortoiseshell vs Micro French), run a quick A/B poll (`Ask Friends` in Finglora) so your group chat settles it before you sit down.',
-          '2. Clarify time & Tier-3 art early: Intricate hand-painted 3D glass ridges, chrome isolation, or celestial botanical art adds 20–45 minutes to a standard gel appointment. Sharing your visual brief before booking helps your nail tech price accurately and block enough chair time.',
+          '2. Clarify time & Tier-3 art early: Detailed hand-painted 3D glass ridges, chrome isolation, or celestial botanical art adds 20-45 minutes to a standard gel appointment. Sharing your visual brief before booking helps your nail tech price accurately and block enough chair time.',
         ],
       },
     ],
@@ -724,7 +724,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
       {
         question: 'Can nail techs use Finglora for client consultations?',
         answer:
-          'Yes. Nail artists and salon clients can generate custom previews per finger in AI Studio and export a shareable #FGL Design Passport card summarizing every finger’s shape, finish, and prep notes.',
+          'Yes. Nail artists and salon clients can generate custom previews per finger in AI Studio and export a shareable #FGL Design Passport card summarizing every finger\'s shape, finish, and prep notes.',
       },
       {
         question: 'Do my friends or nail artist need an account to view a poll or brief?',
@@ -740,7 +740,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
     title: 'How to Let Friends Vote on Two Different Nail Set Ideas Before Your Appointment',
     seoTitle: 'Let Friends Vote on Two Nail Sets | Finglora',
     description:
-      'Generate two manicure previews on your own hand photo and share a 1-tap anonymous comparison poll—instead of manually saving screenshots into Instagram Stories.',
+      'Generate two manicure previews on your own hand photo and share a 1-tap anonymous comparison poll instead of manually saving screenshots into Instagram Stories.',
     datePublished: '2026-12-18',
     dateModified: '2026-12-18',
     directAnswer:
@@ -770,7 +770,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
       {
         heading: 'Why side-by-side voting beats sending Pinterest links in group chats',
         paragraphs: [
-          'Sending two separate Pinterest links only tells friends which stranger’s hand looks nicer. Generating both finishes (for example Milky Soap Oval vs Cherry Mocha Almond) onto your own hand photo first keeps skin undertone and finger width constant, so votes reflect how the set will actually look on you.',
+          'Sending two separate Pinterest links only tells friends which stranger\'s hand looks nicer. Generating both finishes (for example Milky Soap Oval vs Cherry Mocha Almond) onto your own hand photo first keeps skin undertone and finger width constant, so votes reflect how the set will actually look on you.',
         ],
       },
     ],
@@ -827,7 +827,7 @@ export const GUIDE_ARTICLES: readonly AeoArticle[] = [
       {
         heading: 'What looks closest to salon reality vs what still varies',
         paragraphs: [
-          'Solid cremes, sheer milky soaps, classic French tips, and subtle glazed chromes typically render closest to real gel polish in both systems. Ultra-fine hand-painted botanicals, heavy 3D water droplets, and multichrome glitters should always be treated as a styling guide rather than an exact pixel guarantee—especially under indoor vs outdoor lighting.',
+          'Solid cremes, sheer milky soaps, classic French tips, and subtle glazed chromes typically render closest to real gel polish in both systems. Ultra-fine hand-painted botanicals, heavy 3D water droplets, and multichrome glitters should always be treated as a styling guide rather than an exact pixel guarantee, especially under indoor vs outdoor lighting.',
         ],
       },
     ],

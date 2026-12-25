@@ -142,7 +142,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
       },
       {
         question: 'Should soap nails be opaque enough to hide the free edge?',
-        answer: 'Usually no—one to two translucent syrup coats let roughly 20–30% of the natural smile line show through softly. Use Finglora AI Studio to compare one vs two coats against your skin tone.',
+        answer: 'Usually no. One to two translucent syrup coats let roughly 20-30% of the natural smile line show through softly. Use Finglora AI Studio to compare one vs two coats against your skin tone.',
       },
     ],
   },
@@ -153,7 +153,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     tip: 'Preview both oval and medium almond silhouettes on your hand before booking magnetized cat-eye gels.',
     bestShapes: 'Medium almond, oval, and gentle squoval nails create enough curved C-arch for magnetic silk particles to catch multi-directional light.',
     salonRequest: 'Request fine glass-bead magnetic gel over a neutral or deep jelly undercoat, polarized around the perimeter so the velvet glow fills the entire nail.',
-    wearNotes: 'Velvet magnetic finishes hide minor surface scuffs well and hold mirror depth for 2–3 weeks when sealed with a thicker non-wipe builder top coat.',
+    wearNotes: 'Velvet magnetic finishes hide minor surface scuffs well and hold mirror depth for 2-3 weeks when sealed with a thicker non-wipe builder top coat.',
     guideSlug: 'salon-nail-brief-for-nail-techs',
     guideLabel: 'How to specify cat-eye sweep & base depth for your nail tech',
     faqs: [
@@ -173,14 +173,14 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
       'Ultra-thin hairline tips in classic ivory, espresso, cherry, or metallic foil over sheer neutral bases.',
     tip: 'Test hairline tip thickness against your real nail-bed length so the smile line never looks crowded.',
     bestShapes: 'Short squoval, crisp short square, and tapered short-to-medium almond keep ultra-thin tip lines balanced without shrinking visual finger length.',
-    salonRequest: 'Specify a 0.5mm–1mm hairline French tip hand-painted with a liner brush over one coat of sheer neutral BIAB matching your nail bed.',
+    salonRequest: 'Specify a 0.5mm-1mm hairline French tip hand-painted with a liner brush over one coat of sheer neutral BIAB matching your nail bed.',
     wearNotes: 'Free-edge wear can show faster on high-contrast dark tips; capping the edge carefully with hard gel top coat keeps hairline corners crisp through week three.',
     guideSlug: 'browser-nail-try-on-pinterest-to-hand',
     guideLabel: 'Previewing Pinterest micro-French thickness on your real nail width',
     faqs: [
       {
         question: 'How wide should a modern micro-French tip be on short nails?',
-        answer: 'Aim for roughly 1mm along the natural free edge—wide enough for crisp color payoff without cutting your nail bed visually in half.',
+        answer: 'Aim for roughly 1mm along the natural free edge: wide enough for crisp color payoff without cutting your nail bed visually in half.',
       },
       {
         question: 'Which tip color works best besides stark opaque white?',
@@ -222,7 +222,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     faqs: [
       {
         question: 'Should ribbed 3D texture cover all ten nails or accent nails?',
-        answer: 'Putting raised grooves on 2–4 accent nails (commonly ring and index or thumb) delivers editorial drama while keeping high-contact index/thumb tips smooth.',
+        answer: 'Putting raised grooves on 2-4 accent nails (commonly ring and index or thumb) delivers editorial drama while keeping high-contact index/thumb tips smooth.',
       },
       {
         question: 'Do clear 3D ripples stain from hair dye or self-tanner?',
@@ -235,7 +235,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     summary:
       'Soft gradient halo centers in blush pink, lavender, peach, or cherry diffusing smoothly toward neutral edges.',
     tip: 'Check halo contrast on deep, warm, and fair skin tones before deciding center pigment intensity.',
-    bestShapes: 'Oval, soft round, and medium almond showcase centered radial color blooms symmetrically without chopping the halo halo edges.',
+    bestShapes: 'Oval, soft round, and medium almond frame centered radial color blooms evenly without cutting off the halo edges.',
     salonRequest: 'Ask for true cosmetic airbrush pigment spray or dual-bloom sponge ombre layered over a sheer neutral base and sealed with builder top coat.',
     wearNotes: 'Soft outer edges mean grow-out looks gentle through week three; well-sealed airbrush paint avoids lifting along the free edge when capped properly.',
     guideSlug: 'browser-nail-try-on-pinterest-to-hand',
@@ -247,7 +247,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
       },
       {
         question: 'Can I pair aura centers with silver chrome stars or micro tips?',
-        answer: 'Yes—fine silver starbursts or micro-French outlines layered atop a flushed blush center remain one of the highest-requested 2026 salon combos.',
+        answer: 'Yes. Fine silver starbursts or micro-French outlines layered atop a flushed blush center remain one of the highest-requested 2026 salon combos.',
       },
     ],
   },
@@ -297,12 +297,12 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     headline: 'Jelly Plaid & Editorial Tartan',
     summary:
       'Translucent syrup jellies layered with fine editorial plaid lines and tonal micro-checks.',
-    tip: 'Share the visual #FGL Design Passport early—plaid linework typically requires Tier 2–3 salon art time.',
+    tip: 'Share the visual #FGL Design Passport early. Plaid linework usually needs Tier 2-3 salon art time.',
     bestShapes: 'Short square, squoval, and clean rounded nails give vertical and horizontal check lines straight geometry without pinching near pointed tips.',
     salonRequest: 'Request sheer colored jelly syrup (cherry, matcha, or mocha tint) crossed with ultra-fine semi-sheer striping gel and crisp metallic micro-accents.',
-    wearNotes: 'Hand-drawn plaid checks take extra salon booking time (often +25–40 minutes); sending your Design Passport when scheduling keeps appointments on time.',
+    wearNotes: 'Hand-drawn plaid checks take extra salon booking time (often +25-40 minutes); sending your Design Passport when scheduling keeps appointments on time.',
     guideSlug: 'salon-nail-brief-for-nail-techs',
-    guideLabel: 'How to share intricate plaid art specs before your salon slot',
+    guideLabel: 'How to share detailed plaid art specs before your salon slot',
     faqs: [
       {
         question: 'Why does jelly plaid suit rounded or square nails better than sharp stiletto?',
@@ -321,7 +321,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     tip: 'Preview both oval and almond shapes to check how delicate motifs sit within your real nail width.',
     bestShapes: 'Medium oval and classic almond elongate delicate crescent moons, four-point stars, and fine foliage clusters gracefully.',
     salonRequest: 'Ask for sheer rosewater or lilac milk jelly paired with delicate gold-foil starbursts or encapsulated pressed floral wisps under clear top coat.',
-    wearNotes: 'Metal charm stars snag more easily than hand-painted foil or sticker encapsulation; sealing flat metallic decals beneath builder gel ensures zero catching.',
+    wearNotes: 'Metal charm stars snag faster than hand-painted foil or encapsulated stickers. Sealing flat decals under builder gel keeps edges smooth.',
     guideSlug: 'browser-nail-try-on-pinterest-to-hand',
     guideLabel: 'Testing delicate star and floral scale on your actual hand',
     faqs: [
@@ -330,8 +330,8 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
         answer: 'Ultra-thin metallic foil stickers sealed under two top-coat layers deliver razor-sharp chrome glint without adding any thickness.',
       },
       {
-        question: 'Do sheer celestial bases stain easily over three weeks?',
-        answer: 'High-gloss non-wipe top coats keep sheer lilac or milk bases crisp for 2–3 weeks when rinsed cleanly after hair color or dark makeup application.',
+        question: 'Do sheer celestial bases pick up stains over three weeks?',
+        answer: 'High-gloss non-wipe top coats keep sheer lilac or milk bases crisp for 2-3 weeks when rinsed after hair color or dark makeup application.',
       },
     ],
   },
@@ -352,7 +352,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
       },
       {
         question: 'Can I put pearl glaze over neutral nude instead of sheer white?',
-        answer: 'Yes—champagne peach, ballet pink, and soft cocoa bases warm up pearlescent powder cleanly across medium and deep skin undertones.',
+        answer: 'Yes. Champagne peach, ballet pink, and soft cocoa bases warm up pearlescent powder cleanly across medium and deep skin undertones.',
       },
     ],
   },
@@ -361,9 +361,9 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     summary:
       'Crisp classic white, colored tip, cherry wine, and V-cut French manicures across every length.',
     tip: 'Compare curved classic smiles vs sharp V-tips directly on your bare-hand photo.',
-    bestShapes: 'Short squoval suits crisp shallow smiles, oval flatters deep contoured French curves, and medium almond showcases dramatic V-cut tips.',
+    bestShapes: 'Short squoval suits crisp shallow smiles, oval flatters deep contoured French curves, and medium almond fits dramatic V-cut tips.',
     salonRequest: 'Indicate exact base shade (warm ivory vs cool rosy sheer), smile-line depth (high vs shallow curve), and tip tone (soft ivory white vs opaque bright white).',
-    wearNotes: 'French manicures age gracefully because the base mimics natural pink nail beds, cleanly disguising 2–3 weeks of growth at the cuticle.',
+    wearNotes: 'French manicures age gracefully because the base mimics natural pink nail beds, hiding 2-3 weeks of growth at the cuticle.',
     guideSlug: 'how-to-preview-nail-shapes-on-your-hand',
     guideLabel: 'Matching classic French curve depth to short vs long fingers',
     faqs: [
@@ -389,8 +389,8 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     guideLabel: 'Picking ribbon placement before booking with Ask Friends',
     faqs: [
       {
-        question: 'Do 3D nail bows and pearls fall off easily during normal work?',
-        answer: 'Small flat-back pearls embedded into hard builder gel hold through three weeks of regular wear, while oversized raised bows catch more easily on pockets and hair.',
+        question: 'Do 3D nail bows and pearls pop off during normal work?',
+        answer: 'Small flat-back pearls embedded into hard builder gel hold through three weeks of regular wear, while oversized raised bows catch on pockets and hair.',
       },
       {
         question: 'How do I keep coquette sets chic rather than overly busy?',
@@ -426,7 +426,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     tip: 'Ideal for testing barely-there translucent pinks that match warm, olive, or deep undertones.',
     bestShapes: 'Short rounded, natural squoval, and slim oval lengths deliver polished cleanliness with minimal snagging or breakage.',
     salonRequest: 'Ask for a structured neutral builder manicure (BIAB) matched to your skin tone plus a single tiny gold micro-dot or subtle milky gloss.',
-    wearNotes: 'Minimal neutral builders remain the lowest-maintenance salon style—safe for healthcare, typing, hospitality, and effortless 3-week fills.',
+    wearNotes: 'Minimal neutral builders remain the lowest-maintenance salon style, well suited to healthcare, typing, hospitality, and simple 3-week fills.',
     guideSlug: 'finglora-at-a-glance',
     guideLabel: 'Testing bare neutral shades across undertones in Finglora',
     faqs: [
@@ -436,7 +436,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
       },
       {
         question: 'Is builder gel better than regular gel polish for minimal short sets?',
-        answer: 'Yes—a thin structured builder base reinforces thin natural nail tips against splitting while keeping an effortless bare appearance.',
+        answer: 'Yes. A thin structured builder base keeps thin natural nail tips from splitting and still looks natural.',
       },
     ],
   },
@@ -478,7 +478,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
       },
       {
         question: 'Does glossy or matte cherry mocha hold up better for three weeks?',
-        answer: 'Glossy gel stays cleaner longer; dark matte finishes tend to develop shiny friction spots on the tips after 7–10 days of hand washing and lotions.',
+        answer: 'Glossy gel stays cleaner longer; dark matte finishes tend to develop shiny friction spots on the tips after 7-10 days of hand washing and lotions.',
       },
     ],
   },
@@ -489,13 +489,13 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     tip: 'See whether crisp short square jet black or almond black tips flatter your knuckles most.',
     bestShapes: 'Short razor-crisp square, tidy squoval, and clean short stiletto bring architectural edge to stark black without appearing overly heavy.',
     salonRequest: 'Ask for intensely pigmented one-coat black gel cured thoroughly under full LED output (or translucent smoke-black jelly for sheer depth).',
-    wearNotes: 'Black polish requires slightly longer or thinner coat curing so dark pigment doesn’t wrinkle inside the UV/LED lamp.',
+    wearNotes: 'Black polish requires slightly longer or thinner coat curing so dark pigment does not wrinkle inside the UV/LED lamp.',
     guideSlug: 'how-to-preview-nail-shapes-on-your-hand',
     guideLabel: 'Choosing between short black square and tapered almond',
     faqs: [
       {
         question: 'What is sheer black jelly ("pantyhose nails") compared to opaque onyx?',
-        answer: 'Sheer smoke jelly lets your natural nail show slightly through translucent charcoal ink—softer and more architectural than solid opaque lacquer.',
+        answer: 'Sheer smoke jelly lets your natural nail show slightly through translucent charcoal ink, softer and cleaner than solid opaque lacquer.',
       },
       {
         question: 'How do matte black nails with glossy black French tips stay defined?',
@@ -510,13 +510,13 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     tip: 'Great starting point if you work with your hands or want zero acrylic maintenance.',
     bestShapes: 'Short round following your fingertip pad and neat softly beveled squoval give maximum break resistance with natural proportion.',
     salonRequest: 'Request natural-nail structured BIAB overlay (no tips or forms) with delicate micro-art, sheer gloss, or bold clean short creme.',
-    wearNotes: 'Without overhanging extensions, stress at the apex stays low—minimizing lifting and letting natural nails grow evenly beneath protective gel.',
+    wearNotes: 'Without overhanging extensions, stress at the apex stays low, cutting down lifting and letting natural nails grow evenly beneath protective gel.',
     guideSlug: 'how-to-preview-nail-shapes-on-your-hand',
     guideLabel: 'Finding the cleanest short shape for natural fingers',
     faqs: [
       {
-        question: 'Can intricate nail art still fit on short natural nails?',
-        answer: 'Yes—micro-French lines, chrome cuffs, glazed pearl, aura gradients, and small tortoiseshell or cherry details scale cleanly onto short plates.',
+        question: 'Can detailed nail art still fit on short natural nails?',
+        answer: 'Yes. Micro-French lines, chrome cuffs, glazed pearl, aura gradients, and small tortoiseshell or cherry details scale cleanly onto short plates.',
       },
       {
         question: 'Do short round or squoval nails make fingers look longer?',
@@ -531,7 +531,7 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
     tip: 'Test short vs medium almond on your real fingers before committing to extension length.',
     bestShapes: 'Almond tapers smoothly from sidewalls into a soft rounded peak; coffin/ballerina tapers toward a sharp flat squared-off tip for graphic art.',
     salonRequest: 'Specify full-cover Gel-X soft gel tips or hard sculpted forms with balanced apex support, choosing short, medium, or long extension grade.',
-    wearNotes: 'Extension length amplifies leverage at the free edge; getting fills every 2.5–3 weeks keeps the stress point centered safely over your nail bed.',
+    wearNotes: 'Extension length adds bending stress at the free edge; getting fills every 2.5-3 weeks keeps the stress point centered safely over your nail bed.',
     guideSlug: 'how-to-preview-nail-shapes-on-your-hand',
     guideLabel: 'Comparing medium almond vs tapered coffin on your hand',
     faqs: [

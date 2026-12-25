@@ -249,7 +249,7 @@ export default async function StyleCategoryPage({
         <section aria-label={`${meta.label} Salon Ordering Guide`} className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-serif text-lg sm:text-xl text-[#181216]">
-              How to Order {meta.label} at the Salon
+              How do you order {meta.label} at the salon?
             </h2>
             <Link
               href={`/guides/${meta.guideSlug}`}
@@ -258,30 +258,53 @@ export default async function StyleCategoryPage({
               {meta.guideLabel} →
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-            <div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 space-y-1.5">
-              <h3 className="text-sm font-semibold text-[#181216]">Best Shapes &amp; Lengths</h3>
-              <p className="text-xs sm:text-[13px] leading-relaxed text-stone-600">
-                {meta.bestShapes}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 space-y-1.5">
-              <h3 className="text-sm font-semibold text-[#181216]">What to Ask Your Nail Tech</h3>
-              <p className="text-xs sm:text-[13px] leading-relaxed text-stone-600">
-                {meta.salonRequest}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 space-y-1.5">
-              <h3 className="text-sm font-semibold text-[#181216]">Wear &amp; Grow-Out Notes</h3>
-              <p className="text-xs sm:text-[13px] leading-relaxed text-stone-600">
-                {meta.wearNotes}
-              </p>
-            </div>
+          <div className="overflow-x-auto rounded-2xl border border-stone-200/80 bg-white">
+            <table className="w-full text-left text-xs sm:text-[13px]">
+              <caption className="sr-only">
+                Salon ordering specifications for {meta.label} manicures
+              </caption>
+              <thead className="border-b border-stone-200 bg-stone-50/80 text-stone-700">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap sm:w-52">
+                    Salon Spec
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-semibold">
+                    What Works Best
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 align-top">
+                <tr>
+                  <th scope="row" className="px-4 py-3.5 font-semibold text-[#181216]">
+                    Best shapes &amp; lengths
+                  </th>
+                  <td className="px-4 py-3.5 leading-relaxed text-stone-600">
+                    {meta.bestShapes}
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row" className="px-4 py-3.5 font-semibold text-[#181216]">
+                    What to ask your nail tech
+                  </th>
+                  <td className="px-4 py-3.5 leading-relaxed text-stone-600">
+                    {meta.salonRequest}
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row" className="px-4 py-3.5 font-semibold text-[#181216]">
+                    Wear &amp; grow-out notes
+                  </th>
+                  <td className="px-4 py-3.5 leading-relaxed text-stone-600">
+                    {meta.wearNotes}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </section>
 
         <section className="space-y-3">
-          <h2 className="font-serif text-lg text-[#181216]">Questions About {meta.label} Previews</h2>
+          <h2 className="font-serif text-lg text-[#181216]">Common questions about {meta.label} previews</h2>
           <div className="divide-y divide-stone-200/80 rounded-2xl border border-stone-200/80 bg-white">
             {meta.faqs.map((faq) => (
               <div key={faq.question} className="p-4 sm:p-5 space-y-1">
