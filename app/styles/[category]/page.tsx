@@ -6,8 +6,11 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
 import { LacquerUnderline } from '@/components/surfaces/EditorialBox';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { EXPLORE_CATEGORIES } from '@/constants/explore-categories';
-import { fetchPublicStyleLooks, getStyleMeta } from '@/lib/server/public-styles';
+import {
+  ALL_PUBLIC_STYLE_CATEGORIES,
+  fetchPublicStyleLooks,
+  getStyleMeta,
+} from '@/lib/server/public-styles';
 import { buildBreadcrumbSchema, buildFaqSchema } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
@@ -28,7 +31,7 @@ function isOptimizedImageSrc(src: string): boolean {
 export const revalidate = 3600;
 
 export function generateStaticParams() {
-  return EXPLORE_CATEGORIES.map((c) => ({ category: c.id }));
+  return ALL_PUBLIC_STYLE_CATEGORIES.map((c) => ({ category: c.id }));
 }
 
 export async function generateMetadata({
@@ -68,9 +71,10 @@ export default async function StyleCategoryPage({
   if (!meta) notFound();
 
   const looks = await fetchPublicStyleLooks(category);
-  const currentIdx = EXPLORE_CATEGORIES.findIndex((c) => c.id === category);
+  const currentIdx = ALL_PUBLIC_STYLE_CATEGORIES.findIndex((c) => c.id === category);
+  const safeIdx = currentIdx >= 0 ? currentIdx : 0;
   const otherCategories = Array.from({ length: 8 }, (_, offset) =>
-    EXPLORE_CATEGORIES[(currentIdx + 1 + offset) % EXPLORE_CATEGORIES.length]
+    ALL_PUBLIC_STYLE_CATEGORIES[(safeIdx + 1 + offset) % ALL_PUBLIC_STYLE_CATEGORIES.length]
   );
 
   const collectionSchema = {
@@ -152,7 +156,7 @@ export default async function StyleCategoryPage({
           <p className="text-xs font-semibold text-[#B51652]">Browser Try-On Collection · 2026</p>
           <div className="flex flex-col items-start">
             <h1 className="font-display text-3xl font-semibold tracking-[-0.03em] text-[#181216] sm:text-4xl">
-              {meta.headline} — Try On Your Hand
+              {meta.headline}: Try On Your Hand
             </h1>
             <LacquerUnderline className="mt-2 w-36 sm:w-44" />
           </div>
@@ -171,7 +175,7 @@ export default async function StyleCategoryPage({
               href="/styles"
               className="inline-flex min-h-10 items-center rounded-full border border-stone-200 bg-white px-4 text-xs font-semibold text-stone-800 hover:border-berry/40"
             >
-              Browse All 20 Styles
+              Browse All Styles
             </Link>
           </div>
         </header>
@@ -223,6 +227,24 @@ export default async function StyleCategoryPage({
             ))}
           </div>
         </section>
+
+        {meta.editorialNotes && meta.editorialNotes.length > 0 && (
+          <section aria-label={`${meta.label} Editorial Notes`} className="space-y-5">
+            {meta.editorialNotes.map((note) => (
+              <div
+                key={note.heading}
+                className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 space-y-2.5"
+              >
+                <h2 className="font-serif text-lg sm:text-xl text-[#181216]">{note.heading}</h2>
+                {note.paragraphs.map((para, idx) => (
+                  <p key={idx} className="text-xs sm:text-sm leading-relaxed text-stone-700">
+                    {para}
+                  </p>
+                ))}
+              </div>
+            ))}
+          </section>
+        )}
 
         <section aria-label={`${meta.label} Salon Ordering Guide`} className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

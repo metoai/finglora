@@ -5,13 +5,13 @@ import { BrandLogo, BrandLogoIcon } from '@/components/common/BrandLogo';
 import { LacquerUnderline } from '@/components/surfaces/EditorialBox';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { EXPLORE_CATEGORIES } from '@/constants/explore-categories';
-import { getStyleMeta } from '@/lib/server/public-styles';
+import { getStyleMeta, SEASONAL_STYLE_CATEGORIES } from '@/lib/server/public-styles';
 import { buildBreadcrumbSchema } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
-const PAGE_TITLE = '200+ Virtual Nail Styles & Categories | Finglora';
+const PAGE_TITLE = 'Virtual Nail Styles, Christmas Sets & Categories | Finglora';
 const PAGE_DESCRIPTION =
-  'Browse 20 nail art collections—Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Chrome, and more—and preview any look on your hand free in browser.';
+  'Browse Christmas holiday nails, Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Chrome, and 20+ nail collections, and try any look on your hand free.';
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,
@@ -28,6 +28,7 @@ export const metadata: Metadata = {
 };
 
 export default function StylesHubPage() {
+  const seasonal = SEASONAL_STYLE_CATEGORIES;
   const editorial = EXPLORE_CATEGORIES.filter((c) => c.group === 'editorial');
   const classic = EXPLORE_CATEGORIES.filter((c) => c.group === 'classic');
 
@@ -73,7 +74,7 @@ export default function StylesHubPage() {
 
       <main className="mx-auto max-w-5xl px-5 py-12 sm:px-8 space-y-10">
         <div className="space-y-3 border-b border-stone-200/80 pb-8">
-          <p className="text-xs font-semibold text-[#B51652]">200+ Curated Sets · 20 Categories</p>
+          <p className="text-xs font-semibold text-[#B51652]">200+ Curated Sets · Classic, Editorial &amp; Holiday</p>
           <div className="flex flex-col items-start">
             <h1 className="font-display text-3xl font-semibold tracking-[-0.03em] text-[#181216] sm:text-4xl">
               Virtual Nail Styles &amp; Manicure Collections (2026)
@@ -81,9 +82,29 @@ export default function StylesHubPage() {
             <LacquerUnderline className="mt-2 w-36 sm:w-48" />
           </div>
           <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
-            Finglora curates 200+ manicure sets across 20 classic and editorial nail categories. Pick any category below to inspect real `#FGL` designs and try them directly on your own hand photo in Safari or Chrome with zero app download.
+            Browse holiday editions alongside 20 classic and editorial nail categories. Pick any collection below to inspect real #FGL designs and test them directly on your own hand photo in Safari or Chrome.
           </p>
         </div>
+
+        <section className="space-y-4">
+          <h2 className="font-serif text-xl text-[#181216]">Christmas &amp; Holiday Nails</h2>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            {seasonal.map((cat) => {
+              const meta = getStyleMeta(cat.id);
+              return (
+                <Link
+                  key={cat.id}
+                  href={`/styles/${cat.id}`}
+                  className="rounded-2xl border border-berry/25 bg-white p-5 space-y-2 hover:border-berry/60 transition-colors"
+                >
+                  <h3 className="font-serif text-lg text-[#181216]">{meta?.headline || cat.label}</h3>
+                  <p className="text-xs leading-relaxed text-stone-600">{meta?.summary}</p>
+                  <p className="text-[11px] font-semibold text-berry pt-1">Browse seasonal looks →</p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
 
         <section className="space-y-4">
           <h2 className="font-serif text-xl text-[#181216]">2026 Editorial Collection</h2>

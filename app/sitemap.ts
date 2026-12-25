@@ -1,13 +1,15 @@
 import type { MetadataRoute } from 'next';
-import { EXPLORE_CATEGORIES } from '@/constants/explore-categories';
 import { ALL_COMPARE_SLUGS, ALL_GUIDE_SLUGS, getCompareArticle, getGuideArticle } from '@/lib/aeo-articles';
+import { ALL_PUBLIC_STYLE_CATEGORIES, SEASONAL_STYLE_CATEGORIES } from '@/lib/server/public-styles';
 import { SITE_URL } from '@/lib/site';
+
+const SEASONAL_STYLE_IDS = new Set(SEASONAL_STYLE_CATEGORIES.map((c) => c.id));
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const coreRoutes: MetadataRoute.Sitemap = [
     {
       url: SITE_URL,
-      lastModified: '2026-12-23',
+      lastModified: '2026-12-25',
       changeFrequency: 'weekly',
       priority: 1,
     },
@@ -19,7 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/styles`,
-      lastModified: '2026-12-23',
+      lastModified: '2026-12-25',
       changeFrequency: 'weekly',
       priority: 0.9,
     },
@@ -37,7 +39,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/guides`,
-      lastModified: '2026-12-18',
+      lastModified: '2026-12-23',
       changeFrequency: 'monthly',
       priority: 0.8,
     },
@@ -55,11 +57,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  const styleRoutes: MetadataRoute.Sitemap = EXPLORE_CATEGORIES.map((cat) => ({
+  const styleRoutes: MetadataRoute.Sitemap = ALL_PUBLIC_STYLE_CATEGORIES.map((cat) => ({
     url: `${SITE_URL}/styles/${cat.id}`,
-    lastModified: '2026-12-23',
+    lastModified: SEASONAL_STYLE_IDS.has(cat.id) ? '2026-12-25' : '2026-12-23',
     changeFrequency: 'weekly',
-    priority: 0.85,
+    priority: cat.id === 'christmas' ? 0.9 : 0.85,
   }));
 
   const compareRoutes: MetadataRoute.Sitemap = ALL_COMPARE_SLUGS.map((slug) => ({

@@ -1646,7 +1646,10 @@ function HomeQuickFactsSection() {
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-2 text-xs font-medium text-stone-700">
               <Link href="/styles" className="underline underline-offset-2 hover:text-berry">
-                All 20 Nail Styles
+                All Nail Styles
+              </Link>
+              <Link href="/styles/christmas" className="underline underline-offset-2 hover:text-berry">
+                Christmas Nails
               </Link>
               <Link href="/styles/glazed" className="underline underline-offset-2 hover:text-berry">
                 Glazed Donut Nails

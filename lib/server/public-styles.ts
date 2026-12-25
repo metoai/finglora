@@ -1,4 +1,4 @@
-import { EXPLORE_CATEGORY_MAP } from '@/constants/explore-categories';
+import { EXPLORE_CATEGORIES, EXPLORE_CATEGORY_MAP, type ExploreCategoryDef } from '@/constants/explore-categories';
 import { CURATED_EDITORIAL_DESIGNS } from '@/constants/nail-data';
 import type { FaqEntry } from '@/lib/seo-schema';
 import type { NailShape } from '@/types/nail';
@@ -14,6 +14,103 @@ export interface PublicStyleLook {
   finish: string;
 }
 
+export interface EditorialNoteBlock {
+  heading: string;
+  paragraphs: readonly string[];
+}
+
+export interface SeasonalStyleDef {
+  id: string;
+  label: string;
+  group: 'seasonal';
+  passportCodes: readonly string[];
+  fallbackCategories: readonly string[];
+}
+
+export const SEASONAL_STYLE_CATEGORIES: readonly SeasonalStyleDef[] = [
+  {
+    id: 'christmas',
+    label: 'Christmas Nails',
+    group: 'seasonal',
+    passportCodes: [
+      'FGL-4001',
+      'FGL-6003',
+      'FGL-4005',
+      'FGL-10183',
+      'FGL-10162',
+      'FGL-10010',
+      'FGL-2005',
+      'FGL-10191',
+      'FGL-3001',
+      'FGL-10137',
+    ],
+    fallbackCategories: ['Velvet', 'Glazed', 'Coquette', 'French'],
+  },
+  {
+    id: 'christmas-red-velvet',
+    label: 'Red Velvet & Emerald Christmas',
+    group: 'seasonal',
+    passportCodes: [
+      'FGL-4001',
+      'FGL-4002',
+      'FGL-4003',
+      'FGL-4004',
+      'FGL-4005',
+      'FGL-6003',
+      'FGL-2004',
+      'FGL-10162',
+      'FGL-10166',
+      'FGL-10169',
+    ],
+    fallbackCategories: ['Velvet', 'Cherry Mocha', 'Cat-Eye'],
+  },
+  {
+    id: 'christmas-gold-champagne',
+    label: 'Champagne, Gold & Silver Holiday',
+    group: 'seasonal',
+    passportCodes: [
+      'FGL-10010',
+      'FGL-10112',
+      'FGL-10137',
+      'FGL-2005',
+      'FGL-10197',
+      'FGL-10191',
+      'FGL-10193',
+      'FGL-10131',
+      'FGL-3001',
+      'FGL-10008',
+    ],
+    fallbackCategories: ['Glazed', 'Chrome Metals', 'Coquette'],
+  },
+  {
+    id: 'christmas-plaid-short',
+    label: 'Short Christmas & Tartan Plaid',
+    group: 'seasonal',
+    passportCodes: [
+      'FGL-10183',
+      'FGL-10182',
+      'FGL-10190',
+      'FGL-10161',
+      'FGL-10114',
+      'FGL-10199',
+      'FGL-10122',
+      'FGL-10104',
+      'FGL-3003',
+      'FGL-9003',
+    ],
+    fallbackCategories: ['Short & Natural', 'Minimal', 'French'],
+  },
+];
+
+export const SEASONAL_STYLE_MAP: Record<string, SeasonalStyleDef> = Object.fromEntries(
+  SEASONAL_STYLE_CATEGORIES.map((c) => [c.id, c])
+);
+
+export const ALL_PUBLIC_STYLE_CATEGORIES: ReadonlyArray<ExploreCategoryDef | SeasonalStyleDef> = [
+  ...EXPLORE_CATEGORIES,
+  ...SEASONAL_STYLE_CATEGORIES,
+];
+
 interface StyleCategoryCopy {
   headline: string;
   summary: string;
@@ -21,6 +118,7 @@ interface StyleCategoryCopy {
   bestShapes: string;
   salonRequest: string;
   wearNotes: string;
+  editorialNotes?: readonly EditorialNoteBlock[];
   guideSlug: string;
   guideLabel: string;
   faqs: readonly FaqEntry[];
@@ -447,26 +545,199 @@ const CATEGORY_COPY: Record<string, StyleCategoryCopy> = {
       },
     ],
   },
+  christmas: {
+    headline: 'Christmas Nails',
+    summary:
+      'Ruby velvet, evergreen magnetic shimmer, champagne chrome, and cozy berry tartan looks you can preview on your hand before salon rush week.',
+    tip: 'If you book around Dec 19 to 23, pick a look that still reads clean in early January so it does not feel outdated by New Year weekend.',
+    bestShapes:
+      'Medium almond and short squoval carry holiday reds, greens, and metallic rims without pinching linework or chipping corners while you wrap gifts.',
+    salonRequest:
+      'Decide up front whether you want all ten fingers painted solid velvet or two patterned accent nails with sheer milky bases on the rest.',
+    wearNotes:
+      'Deep reds show nail regrowth near the cuticle around day 10 to 12. If you want your set to coast past Jan 5, anchor the cuticles with sheer blush or clear negative-space framing.',
+    editorialNotes: [
+      {
+        heading: 'How to pick a Christmas set that lasts past Dec 26',
+        paragraphs: [
+          'The biggest mistake people make around Dec 20 is booking literal candy canes, bright cartoon reindeer, or neon red tips across all ten fingers, then wanting them gone four days later when work starts back up.',
+          'Deep cranberry velvet, pine-green cat-eye, warm champagne swirls, and sheer tortoiseshell tartan scratch the holiday itch completely while looking normal at dinner on Jan 3. Put a screenshot on your own bare hand first so you see whether dark wine or soft milky gold flatters your skin tone better under normal lighting.',
+        ],
+      },
+      {
+        heading: 'Salon rush-week reality check',
+        paragraphs: [
+          'Most nail studios run tight 45-to-60 minute gel slots the week before Christmas. Walking in with an uncropped Pinterest collage forces your tech to guess shapes and skim curing time.',
+          'Keep any hand-painted plaid or tiny gold star foil on just your ring and middle fingers, and leave the remaining nails in one unified sheer or velvet shade. You save twenty minutes in the chair and get cleaner cuticle sealing.',
+        ],
+      },
+    ],
+    guideSlug: 'nail-shape-color-by-finger-skin-tone',
+    guideLabel: 'Match holiday reds, greens & champagne tones to your skin undertone',
+    faqs: [
+      {
+        question: 'Which Christmas nail colors do not clash with winter outfits?',
+        answer:
+          'Deep oxblood burgundy, emerald cat-eye, milky ivory with gold wire tips, and sheer champagne shimmer pair cleanly with black coats, cream knits, and gold jewelry without looking overly bright.',
+      },
+      {
+        question: 'Can I preview Christmas designs on my own hand without downloading an app?',
+        answer:
+          'Yes. Open finglora.com/free-tryon in Safari or Chrome, snap or upload a bare-hand photo, and try any seasonal look directly on your fingers.',
+      },
+    ],
+  },
+  'christmas-red-velvet': {
+    headline: 'Red Velvet & Emerald Christmas',
+    summary:
+      'Crushed ruby magnetic velvet, bordeaux glass gloss, and pine emerald gemstone nails built for warm holiday dinner light.',
+    tip: 'Ask your tech to tilt the hand magnet toward the cuticle and sidewalls so dark ruby lights up cleanly instead of reading flat brown.',
+    bestShapes:
+      'Almond, oval, and tapered coffin catch curved magnetic reflections across the nail apex way better than completely flat square plates.',
+    salonRequest:
+      'Ask for a dark black or jelly-plum base coat underneath ruby or emerald cat-eye pigment, topped with a glass-clear builder gel cap.',
+    wearNotes:
+      'True dark crimson stains dry cuticles if polish floods the skin edge. Dabbing a tiny drop of cuticle oil daily prevents lifting around the sidewalls when winter air dries your hands out.',
+    editorialNotes: [
+      {
+        heading: 'Why ruby velvet looks totally different in candlelight vs salon LEDs',
+        paragraphs: [
+          'Under harsh overhead nail-desk lamps, cheap red magnetic polish sometimes looks dusty or coppery. Step outside or sit under warm yellow dining bulbs and a true ruby velvet set suddenly shifts into deep silk satin.',
+          'The secret is what sits underneath. Pure red magnetic gel painted straight over clear rubber base often pulls translucent pink along the edges. Putting one thin coat of deep cherry-black jelly down first locks the velvet shimmer inside a rich jewel backdrop.',
+        ],
+      },
+      {
+        heading: 'Emerald vs burgundy if you wear silver or gold rings',
+        paragraphs: [
+          'Warm blue-toned merlot and cherry-black gloss lean cozy beside gold bands and warm beige sweaters. Pine emerald magnetic velvet looks sharper next to white gold, platinum, and crisp black eveningwear.',
+          'If you keep going back and forth between the two, render both shades onto a single bare-hand photo and drop the link into an Ask Friends poll before your booking.',
+        ],
+      },
+    ],
+    guideSlug: 'salon-nail-brief-for-nail-techs',
+    guideLabel: 'Exact wording so your tech mixes rich ruby velvet instead of brick orange',
+    faqs: [
+      {
+        question: 'How do I stop Christmas red nails from looking too orange on warm skin?',
+        answer:
+          'Stick to blue-based cranberry, garnet, or cherry mocha syrup shades rather than coral-reds. Testing on a bare-hand photo under natural window light shows immediately whether the red warms up or cools down your knuckles.',
+      },
+      {
+        question: 'Does velvet cat-eye take longer to remove after the holidays?',
+        answer:
+          'Standard magnetic gel soaks off in roughly the same 10 to 15 minutes as normal color gel as long as it is not buried under heavy hard builder acrylic.',
+      },
+    ],
+  },
+  'christmas-gold-champagne': {
+    headline: 'Champagne, Gold & Silver Holiday',
+    summary:
+      'Milky gold swirls, isolated silver foil rims, pearl champagne velvet, and star-charms designed to carry from Christmas Eve straight through New Year night.',
+    tip: 'If you wear wool sweaters or tights a lot in December, skip sharp 3D gems near the cuticle and choose flat gold foil or isolated chrome drips instead.',
+    bestShapes:
+      'Almond, slim oval, and clean squoval give isolated chrome ribbons and thin double-gold French tips room to breathe.',
+    salonRequest:
+      'Request matte top coat buffed smooth before tracing non-wipe clear gel for isolated gold chrome drips, or milky ivory jelly under crushed champagne sparkle.',
+    wearNotes:
+      'Sheer champagne, pearl white, and isolated metallic drips hide two weeks of nail growth far better than solid opaque dark greens or reds.',
+    editorialNotes: [
+      {
+        heading: 'The one set that handles both Christmas and New Year Eve',
+        paragraphs: [
+          'Most people do not want to pay for two separate $70 salon trips six days apart. Translucent champagne velvet, milky gold crescents, and brushed silver chrome solve that cleanly because nothing about them expires on Dec 26.',
+          'When you pick a warm milky pink or sheer porcelain base near your skin depth, even two weeks of growth near the cuticle blends right in while the metallic tips still catch party lights on Dec 31.',
+        ],
+      },
+      {
+        heading: 'Flat metallic vs 3D pearl bows when wearing winter knits',
+        paragraphs: [
+          'Sculpted 3D pearl ribbon charms look adorable in photos, though tiny gaps under the edges can catch thick knit sleeves, fleece, and sheer tights the second you reach into a bag.',
+          'If you love bow and star details without daily snags, ask for hand-painted fine-line ribbon art or embedded gold leaf sealed completely flush under glossy top coat.',
+        ],
+      },
+    ],
+    guideSlug: 'how-to-let-friends-vote-on-nail-sets',
+    guideLabel: 'Compare milky gold chrome vs champagne velvet with a quick poll',
+    faqs: [
+      {
+        question: 'Why does isolated gold chrome stick to the whole nail sometimes?',
+        answer:
+          'Chrome powder clings wherever uncured sheen or slick residue lingers. Techs apply a matte top coat first, cure it, trace the gold swirl using non-wipe gel, rub chrome only onto that raised line, brush away dust, and lock it in with glossy top coat.',
+      },
+      {
+        question: 'Does silver chrome or gold chrome flatter cool vs warm undertones?',
+        answer:
+          'Liquid platinum and pewter silver pop against cool rosy undertones, while warm champagne gold and bronze pearl harmonize with olive, neutral-warm, and deep skin.',
+      },
+    ],
+  },
+  'christmas-plaid-short': {
+    headline: 'Short Christmas & Tartan Plaid',
+    summary:
+      'Short squoval tartan plaid jellies, delicate red micro-French tips, cocoa shorties, and tidy winter accents built for busy hands.',
+    tip: 'Keep plaid accents on two nails per hand so fine horizontal checks look intentional and do not triple your salon appointment bill.',
+    bestShapes:
+      'Short square, soft squoval, and clean rounded shorties straight past the fingertip keep horizontal tartan stripes even and crisp.',
+    salonRequest:
+      'Ask for sheer berry or caramel jelly base coats on short nails with ultra-thin striping brush plaid on the ring fingers and plain glossy nails elsewhere.',
+    wearNotes:
+      'Avoid matte top coats on short holiday sets if you are cooking berry sauces, peeling clementines, or unwrapping dark dyed ribbons. Matte gel grabs stains quickly, whereas high-gloss wipe-top cleans with soap in seconds.',
+    editorialNotes: [
+      {
+        heading: 'Why short nails wear tartan plaid better than long stilettos',
+        paragraphs: [
+          'Tartan check relies on straight intersecting lines. On long narrow stiletto or pointy almond tips, those vertical lines slam together near the point and warp the grid pattern.',
+          'On short squoval or clean rounded nails, your nail plate creates a balanced square canvas where thin cream, berry, and metallic gold plaid lines sit cleanly without crowding.',
+        ],
+      },
+      {
+        heading: 'Built for luggage, tape guns, and holiday dishes',
+        paragraphs: [
+          'Long extensions are tough when you are tearing packing tape, scraping baked roasting pans, or hauling carry-on handles through winter travel. Short structured builder gel gives natural nails real snap resistance at fingertip length.',
+          'Pairing sheer rose micro-French or dark cherry espresso shorties with two tartan check accent nails keeps things festive while leaving zero annoying overhangs.',
+        ],
+      },
+    ],
+    guideSlug: 'browser-nail-try-on-pinterest-to-hand',
+    guideLabel: 'Test short plaid and micro-French ratios directly on your fingers',
+    faqs: [
+      {
+        question: 'Can nail techs paint tartan plaid on very short natural nails?',
+        answer:
+          'Yes. As long as your tech uses a fine 7mm or 9mm liner brush and semi-sheer syrup colors instead of thick opaque paint, crisp check lines look super neat even on zero-length short nails.',
+      },
+      {
+        question: 'Will dark shorties chip fast while wrapping gifts and cooking?',
+        answer:
+          'Ask your tech to cap the free tip edge cleanly with flexible rubber base or builder gel rather than hard brittle lacquer, which keeps dark shades chip-free for two to three weeks.',
+      },
+    ],
+  },
 };
 
 export function getStyleMeta(categoryId: string) {
-  const def = EXPLORE_CATEGORY_MAP[categoryId];
+  const def = EXPLORE_CATEGORY_MAP[categoryId] || SEASONAL_STYLE_MAP[categoryId];
   const copy = CATEGORY_COPY[categoryId];
   if (!def || !copy) return null;
   return { ...def, ...copy };
 }
 
 export async function fetchPublicStyleLooks(categoryId: string): Promise<PublicStyleLook[]> {
+  const seasonal = SEASONAL_STYLE_MAP[categoryId];
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
 
   if (supabaseUrl && anonKey) {
     try {
-      const endpoint =
-        `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/nail_sets` +
-        `?select=id,passport_code,title,category,photo_url,likes_count,nails` +
-        `&is_curated=eq.true&category=eq.${encodeURIComponent(categoryId)}` +
-        `&order=likes_count.desc&limit=24`;
+      const endpoint = seasonal
+        ? `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/nail_sets` +
+          `?select=id,passport_code,title,category,photo_url,likes_count,nails` +
+          `&is_curated=eq.true&passport_code=in.(${seasonal.passportCodes.map((c) => encodeURIComponent(c)).join(',')})` +
+          `&limit=24`
+        : `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/nail_sets` +
+          `?select=id,passport_code,title,category,photo_url,likes_count,nails` +
+          `&is_curated=eq.true&category=eq.${encodeURIComponent(categoryId)}` +
+          `&order=likes_count.desc&limit=24`;
 
       const res = await fetch(endpoint, {
         headers: {
@@ -488,7 +759,15 @@ export async function fetchPublicStyleLooks(categoryId: string): Promise<PublicS
         }>;
 
         if (Array.isArray(rows) && rows.length > 0) {
-          return rows.map((row) => {
+          const orderedRows = seasonal
+            ? [...rows].sort(
+                (a, b) =>
+                  seasonal.passportCodes.indexOf(a.passport_code) -
+                  seasonal.passportCodes.indexOf(b.passport_code)
+              )
+            : rows;
+
+          return orderedRows.map((row) => {
             const firstFinger = row.nails?.index || row.nails?.thumb || Object.values(row.nails || {})[0];
             return {
               id: row.id,
@@ -508,8 +787,10 @@ export async function fetchPublicStyleLooks(categoryId: string): Promise<PublicS
     }
   }
 
-  return CURATED_EDITORIAL_DESIGNS.filter(
-    (item) => item.category.toLowerCase() === categoryId.toLowerCase()
+  return CURATED_EDITORIAL_DESIGNS.filter((item) =>
+    seasonal
+      ? seasonal.fallbackCategories.some((cat) => cat.toLowerCase() === item.category.toLowerCase())
+      : item.category.toLowerCase() === categoryId.toLowerCase()
   )
     .slice(0, 12)
     .map((item) => {
