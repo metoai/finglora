@@ -1,11 +1,14 @@
 import type { MetadataRoute } from 'next';
 import { ALL_COMPARE_SLUGS, ALL_GUIDE_SLUGS, getCompareArticle, getGuideArticle } from '@/lib/aeo-articles';
-import { ALL_PUBLIC_STYLE_CATEGORIES, SEASONAL_STYLE_CATEGORIES } from '@/lib/server/public-styles';
+import {
+  ALL_PUBLIC_STYLE_CATEGORIES,
+  fetchCuratedPassportSummaryList,
+} from '@/lib/server/public-styles';
 import { SITE_URL } from '@/lib/site';
 
-const SEASONAL_STYLE_IDS = new Set(SEASONAL_STYLE_CATEGORIES.map((c) => c.id));
+export const revalidate = 3600;
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const coreRoutes: MetadataRoute.Sitemap = [
     {
       url: SITE_URL,
@@ -15,7 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/free-tryon`,
-      lastModified: '2026-12-23',
+      lastModified: '2026-12-25',
       changeFrequency: 'weekly',
       priority: 0.9,
     },
@@ -27,7 +30,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/pricing`,
-      lastModified: '2026-12-23',
+      lastModified: '2026-12-25',
       changeFrequency: 'weekly',
       priority: 0.85,
     },
@@ -59,24 +62,32 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const styleRoutes: MetadataRoute.Sitemap = ALL_PUBLIC_STYLE_CATEGORIES.map((cat) => ({
     url: `${SITE_URL}/styles/${cat.id}`,
-    lastModified: SEASONAL_STYLE_IDS.has(cat.id) ? '2026-12-25' : '2026-12-23',
+    lastModified: '2026-12-25',
     changeFrequency: 'weekly',
     priority: cat.id === 'christmas' ? 0.9 : 0.85,
   }));
 
   const compareRoutes: MetadataRoute.Sitemap = ALL_COMPARE_SLUGS.map((slug) => ({
     url: `${SITE_URL}/compare/${slug}`,
-    lastModified: getCompareArticle(slug)?.dateModified || '2026-12-18',
+    lastModified: getCompareArticle(slug)?.dateModified || '2026-12-23',
     changeFrequency: 'monthly',
     priority: 0.8,
   }));
 
   const guideRoutes: MetadataRoute.Sitemap = ALL_GUIDE_SLUGS.map((slug) => ({
     url: `${SITE_URL}/guides/${slug}`,
-    lastModified: getGuideArticle(slug)?.dateModified || '2026-12-18',
+    lastModified: getGuideArticle(slug)?.dateModified || '2026-12-23',
     changeFrequency: 'monthly',
     priority: 0.75,
   }));
 
-  return [...coreRoutes, ...styleRoutes, ...compareRoutes, ...guideRoutes];
+  const curatedPassports = await fetchCuratedPassportSummaryList();
+  const passportRoutes: MetadataRoute.Sitemap = curatedPassports.map((item) => ({
+    url: `${SITE_URL}/p/${encodeURIComponent(item.passportCode)}`,
+    lastModified: '2026-12-25',
+    changeFrequency: 'monthly',
+    priority: 0.65,
+  }));
+
+  return [...coreRoutes, ...styleRoutes, ...compareRoutes, ...guideRoutes, ...passportRoutes];
 }

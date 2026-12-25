@@ -10,23 +10,10 @@ import {
   ALL_PUBLIC_STYLE_CATEGORIES,
   fetchPublicStyleLooks,
   getStyleMeta,
+  isOptimizedImageSrc,
 } from '@/lib/server/public-styles';
 import { buildBreadcrumbSchema, buildFaqSchema } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
-
-const CONFIGURED_IMAGE_HOSTS = new Set([
-  'xwfazcaxniogiyyaovau.supabase.co',
-  'images.unsplash.com',
-]);
-
-function isOptimizedImageSrc(src: string): boolean {
-  if (src.startsWith('/')) return true;
-  try {
-    return CONFIGURED_IMAGE_HOSTS.has(new URL(src).hostname);
-  } catch {
-    return false;
-  }
-}
 
 export const revalidate = 3600;
 
@@ -98,7 +85,7 @@ export default async function StyleCategoryPage({
         position: index + 1,
         name: look.title,
         image: look.photoUrl,
-        url: `${SITE_URL}/styles/${category}#${encodeURIComponent(look.passportCode)}`,
+        url: `${SITE_URL}/p/${encodeURIComponent(look.passportCode)}`,
       })),
     },
   };
@@ -216,7 +203,6 @@ export default async function StyleCategoryPage({
                     </Link>
                     <Link
                       href={`/p/${encodeURIComponent(look.passportCode)}`}
-                      rel="nofollow"
                       className="text-stone-500 hover:text-stone-900"
                     >
                       Passport

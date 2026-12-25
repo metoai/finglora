@@ -6,8 +6,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/free-tryon', '/styles', '/pricing', '/pricing.md', '/compare', '/guides', '/llms.txt', '/privacy', '/terms'],
-        disallow: ['/api/', '/auth/', '/ops-9f3k-vault', '/p/', '/poll/', '/look'],
+        allow: ['/', '/free-tryon', '/styles', '/p/', '/pricing', '/pricing.md', '/compare', '/guides', '/llms.txt', '/privacy', '/terms'],
+        disallow: ['/api/', '/auth/', '/ops-9f3k-vault', '/poll/', '/look'],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

@@ -807,3 +807,66 @@ export async function fetchPublicStyleLooks(categoryId: string): Promise<PublicS
       };
     });
 }
+
+const CONFIGURED_IMAGE_HOSTS = new Set([
+  'xwfazcaxniogiyyaovau.supabase.co',
+  'images.unsplash.com',
+]);
+
+/** Returns true when an image URL is local or served from a configured Next.js image host. */
+export function isOptimizedImageSrc(src: string): boolean {
+  if (src.startsWith('/')) return true;
+  try {
+    return CONFIGURED_IMAGE_HOSTS.has(new URL(src).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export interface CuratedPassportSummary {
+  passportCode: string;
+  category: string;
+}
+
+/** Fetches curated #FGL passport codes for sitemap generation via anon Supabase REST. */
+export async function fetchCuratedPassportSummaryList(): Promise<CuratedPassportSummary[]> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+
+  if (supabaseUrl && anonKey) {
+    try {
+      const endpoint =
+        `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/nail_sets` +
+        `?select=passport_code,category&is_curated=eq.true&order=passport_code.asc&limit=500`;
+      const res = await fetch(endpoint, {
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+        },
+        next: { revalidate: 3600 },
+      });
+
+      if (res.ok) {
+        const rows = (await res.json()) as Array<{ passport_code: string; category: string }>;
+        if (Array.isArray(rows) && rows.length > 0) {
+          const seen = new Set<string>();
+          const result: CuratedPassportSummary[] = [];
+          for (const row of rows) {
+            const code = row.passport_code?.trim();
+            if (!code || seen.has(code)) continue;
+            seen.add(code);
+            result.push({ passportCode: code, category: row.category });
+          }
+          return result;
+        }
+      }
+    } catch {
+      // Fall back to static curated bundle below
+    }
+  }
+
+  return CURATED_EDITORIAL_DESIGNS.map((item) => ({
+    passportCode: item.passportCode,
+    category: item.category,
+  }));
+}
