@@ -9,7 +9,7 @@ import { getStyleMeta, SEASONAL_STYLE_CATEGORIES } from '@/lib/server/public-sty
 import { buildBreadcrumbSchema } from '@/lib/seo-schema';
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
 
-const PAGE_TITLE = 'Virtual Nail Styles, Christmas Sets & Categories | Finglora';
+const PAGE_TITLE = 'Virtual Nail Styles & Holiday Sets | Finglora';
 const PAGE_DESCRIPTION =
   'Browse Christmas holiday nails, Quiet Luxury Soap, Velvet Cat-Eye, Micro French, Chrome, and 20+ nail collections, and try any look on your hand free.';
 

@@ -29,3 +29,46 @@ export const DEFAULT_OG_IMAGE = {
   height: 630,
   alt: 'Finglora | See any nail look on your hand before you book',
 };
+
+/** Trims a page title cleanly at a word boundary within Bing/Google display limits. */
+export function fitMetaTitle(raw: string, maxLength = 53): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+
+  const brandSuffix = ` | ${SITE_NAME}`;
+  if (clean.endsWith(brandSuffix) && maxLength > brandSuffix.length + 8) {
+    const bodyMax = maxLength - brandSuffix.length;
+    const body = clean.slice(0, clean.length - brandSuffix.length).trim();
+    const sliced = body.slice(0, bodyMax);
+    const lastSpace = sliced.lastIndexOf(' ');
+    const trimmed = (lastSpace > 8 ? sliced.slice(0, lastSpace) : sliced).replace(/[,:;|–—-]+$/, '').trim();
+    return `${trimmed}${brandSuffix}`;
+  }
+
+  const sliced = clean.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return (lastSpace > 12 ? sliced.slice(0, lastSpace) : sliced).replace(/[,:;|–—-]+$/, '').trim();
+}
+
+/** Clamps a meta description cleanly at a sentence or word boundary within maxLength. */
+export function fitMetaDescription(raw: string, maxLength = 155): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+
+  const withinLimit = clean.slice(0, maxLength);
+  const sentenceBreak = Math.max(
+    withinLimit.lastIndexOf('. '),
+    withinLimit.lastIndexOf('! '),
+    withinLimit.lastIndexOf('? ')
+  );
+  if (sentenceBreak >= Math.floor(maxLength * 0.58)) {
+    return withinLimit.slice(0, sentenceBreak + 1).trim();
+  }
+
+  const sliced = clean.slice(0, maxLength - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const trimmed = (lastSpace > 40 ? sliced.slice(0, lastSpace) : sliced)
+    .replace(/[,:;–—-]+$/, '')
+    .trim();
+  return `${trimmed}…`;
+}

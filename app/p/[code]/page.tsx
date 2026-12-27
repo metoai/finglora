@@ -6,12 +6,17 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildBreadcrumbSchema } from '@/lib/seo-schema';
-import { getStyleMeta, isOptimizedImageSrc } from '@/lib/server/public-styles';
-import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
+import { fetchCuratedPassportSummaryList, getStyleMeta, isOptimizedImageSrc } from '@/lib/server/public-styles';
+import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL, fitMetaDescription, fitMetaTitle } from '@/lib/site';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import type { Finger, NailDesign } from '@/types/nail';
 
 export const revalidate = 3600;
+
+export async function generateStaticParams() {
+  const curated = await fetchCuratedPassportSummaryList();
+  return curated.map((item) => ({ code: item.passportCode }));
+}
 
 const FINGER_ORDER: readonly { key: Finger; label: string }[] = [
   { key: 'thumb', label: 'Thumb' },
@@ -120,8 +125,13 @@ export async function generateMetadata({
     refNail?.clientNote ||
     `${shape} shape, ${length} length with a ${finish} finish.`;
 
-  const pageTitle = `${matchedSet.title} (${matchedSet.passport_code}) Nail Design | Finglora`;
-  const pageDescription = `${categoryLabel} manicure spec ${matchedSet.passport_code}: ${noteText} Preview it on your hand in browser with no app download.`;
+  const codeTitle = `${matchedSet.title} (${matchedSet.passport_code}) | ${SITE_NAME}`;
+  const fallbackTitle = `${matchedSet.title} | ${SITE_NAME}`;
+  const pageTitle = fitMetaTitle(codeTitle.length <= 53 ? codeTitle : fallbackTitle, 53);
+  const pageDescription = fitMetaDescription(
+    `${categoryLabel} manicure ${matchedSet.passport_code}: ${noteText} Try on your hand free in browser.`,
+    155
+  );
   const canonicalPath = `/p/${encodeURIComponent(matchedSet.passport_code)}`;
   const ogImage = matchedSet.photo_url
     ? { url: matchedSet.photo_url, alt: `${matchedSet.title} ${shape} ${finish} manicure` }

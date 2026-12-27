@@ -13,7 +13,7 @@ import {
   isOptimizedImageSrc,
 } from '@/lib/server/public-styles';
 import { buildBreadcrumbSchema, buildFaqSchema } from '@/lib/seo-schema';
-import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site';
+import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL, fitMetaDescription, fitMetaTitle } from '@/lib/site';
 
 export const revalidate = 3600;
 
@@ -30,8 +30,12 @@ export async function generateMetadata({
   const meta = getStyleMeta(category);
   if (!meta) return {};
 
-  const title = `${meta.headline} Try-On | Finglora`;
-  const description = `${meta.summary} Preview ${meta.label} looks on your hand free in browser.`;
+  const title = fitMetaTitle(`${meta.headline} Try-On | ${SITE_NAME}`, 53);
+  const fullDescription = `${meta.summary} Preview ${meta.label} looks on your hand free in browser.`;
+  const description = fitMetaDescription(
+    fullDescription.length <= 155 ? fullDescription : meta.summary,
+    155
+  );
 
   return {
     title,
